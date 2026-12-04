@@ -28,3 +28,7 @@ next steps.
 `original/` holds the material the package started from: the script `generic_gabls1_scm-v2.jl` and the
 notes `generic_gabls1_scm-v3` (GABLS literature and model) and `generic_tke_geophysical_fluids-v3`
 (TKE, total energy and the GENERIC formalism), LaTeX sources and PDFs.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

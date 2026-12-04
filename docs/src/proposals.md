@@ -62,7 +62,7 @@ the energy accounting of `:consistent` carries over directly.
 ## 7. Repository
 
 * GitHub Actions: tests and documentation deployment (`docs/make.jl` already calls `deploydocs`).
-* License to be chosen.
+* License: MIT.
 * Clean up the two notes: correct the energy functional (``c_p Π θ``), remove ``-P_b/c_p``,
   make the model description match the code, remove the draft passage in Sect. 4.2, verify the
   references.
