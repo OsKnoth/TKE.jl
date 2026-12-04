@@ -9,9 +9,8 @@ makedocs(;
                              mathengine = Documenter.MathJax3(), size_threshold = 400_000),
     pages = ["Home" => "index.md",
              "Model and energetics" => "theory.md",
-             "Review of the original material" => "review.md",
              "GABLS1 results" => "gabls1.md",
-             "Proposals" => "proposals.md",
+             "Outlook" => "proposals.md",
              "API" => "api.md"],
     warnonly = [:missing_docs],
 )

@@ -1,0 +1,723 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\geometry{margin=2.4cm}
+\graphicspath{{figures/}}
+
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\ub}{\mathbf{u}}
+
+\title{\textbf{An Energy-Consistent Single-Column TKE Model\\for the GABLS1 Stable Boundary Layer}}
+\author{Oswald Knoth}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We describe a single-column model with a prognostic turbulent kinetic energy (TKE) for the stably
+stratified atmospheric boundary layer and its application to the first GEWEX Atmospheric Boundary
+Layer Study case (GABLS1). The turbulent fluxes are written as a metriplectic (GENERIC) system: the
+column energy -- kinetic energy, TKE, internal and potential energy -- is conserved by all
+turbulent processes, and the entropy $s = c_p \ln\theta$ is produced only by dissipation and by the
+mixing of potential temperature. The time discretization inherits both properties: with a
+$\vartheta$-weighted implicit vertical diffusion, buoyancy and shear production built from the
+fluxes of the step, a fully implicit dissipation whose realized rate heats the air, and implicit
+bulk surface fluxes, the discrete energy budget closes to round-off. The scheme is stable for grid
+spacings from 12.5\,m to 0.4\,m and time steps up to 60\,s. For GABLS1 we report the boundary-layer
+evolution, the energy budget, and the sensitivity to resolution and to the closure constants; grid
+independence requires the log-law condition $c_k^3 = c_\varepsilon$. The model is implemented in the
+Julia package \texttt{TKE.jl}.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{The GABLS intercomparisons}
+% ==============================================================================
+
+Stably stratified boundary layers occur over polar ice sheets, over continents in winter and at
+night over land. Weak and intermittent turbulence, strong coupling to the surface, gravity waves
+and inertial oscillations make them one of the hardest regimes for weather and climate models
+\cite{Mahrt1998,Mahrt2014,Holtslag2013}. The GEWEX Atmospheric Boundary Layer Study (GABLS)
+organized a sequence of intercomparisons of large-eddy simulations (LES) and single-column models
+(SCM) \cite{Holtslag2006}.
+
+\begin{table}[h]
+\centering\small
+\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{p{1.6cm} p{5.2cm} p{6.6cm}}
+\toprule
+case & setting & focus \\
+\midrule
+GABLS1 & idealized Arctic boundary layer over sea ice, prescribed surface cooling, 9\,h
+\cite{Kosovic2000,Beare2006,Cuxart2006} & moderately stable, continuously turbulent boundary
+layer; LES at 12.5\,m to 1\,m resolution as reference for SCMs \\
+GABLS2 & diurnal cycle of CASES-99 (Kansas) with prescribed surface temperature
+\cite{Poulos2002,Svensson2011} & evening transition, nocturnal jet, morning growth \\
+GABLS3 & diurnal cycle at Cabauw with interactive land surface and radiation
+\cite{Bosveld2014a,Bosveld2014b} & coupling of turbulence, radiation and land surface \\
+GABLS4 & very stable boundary layer over snow at Dome~C, Antarctica \cite{Couvreux2020} & strong
+inversions, radiation versus turbulence, collapse of turbulence \\
+\bottomrule
+\end{tabular}
+\caption{The GABLS cases.}
+\end{table}
+
+\paragraph{GABLS1.} The case of Kosovi\'c and Curry \cite{Kosovic2000}, based on the BASE
+observations in the Beaufort Sea, was simulated by eleven LES models \cite{Beare2006}: a
+400\,m deep domain, a mixed layer of 265\,K up to 100\,m with an inversion of 0.01\,K/m above,
+geostrophic wind 8\,m/s, surface cooling 0.25\,K/h for 9\,h. The LES agree well once the grid is
+3.125\,m or finer; with increasing resolution the boundary layer becomes shallower and the low-level
+jet at its top stronger \cite{Beare2006}. The SCM intercomparison \cite{Cuxart2006} showed a clear
+split: research models with sharp stability functions came close to the LES, while operational
+closures with enhanced (``long-tail'') mixing produced much deeper boundary layers and weaker jets.
+Later cases revealed systematic errors in the turning of the wind \cite{Svensson2009}.
+
+\paragraph{Known problems of stable boundary-layer schemes.}
+\begin{enumerate}
+\item \emph{Decoupling and runaway cooling.} Closures in which mixing vanishes beyond a critical
+Richardson number let the surface decouple from the air above
+\cite{Derbyshire1999,Sandu2013}.
+\item \emph{Enhanced mixing.} Long-tail stability functions avoid decoupling and help synoptic
+scales but produce too deep boundary layers, weak jets and wrong wind turning
+\cite{Louis1979,Cuxart2006,Sandu2013}.
+\item \emph{Energetic inconsistency.} When the dissipated TKE is not returned as heat, or when the
+buoyancy exchange between TKE and potential energy is not balanced, the energy of the column
+drifts \cite{Gassmann2008,Boville2003}.
+\item \emph{Numerics.} Thin inversions require fine vertical grids, and stiff implicit diffusion,
+explicit surface fluxes and operator splitting can introduce oscillations or instabilities
+\cite{Beljaars1991}.
+\end{enumerate}
+Total turbulent energy closures \cite{Mauritsen2007,Zilitinkevich2007,Zilitinkevich2013} and
+buoyancy-limited mixing lengths \cite{Deardorff1980,Cuxart2000,Nakanishi2006} address the first two
+points. This note addresses the last two: an exact energy and entropy structure of the column
+model, and a time discretization that keeps it.
+
+% ==============================================================================
+\section{Column model}
+% ==============================================================================
+
+\subsection{State, energy and entropy}
+
+We consider a horizontally homogeneous dry Boussinesq column $0 \le z \le H$ with reference density
+$\rho_0$, reference potential temperature $\theta_0$, Coriolis parameter $f$ and geostrophic wind
+$(U_g, V_g)$. The state is
+\begin{equation}
+x(z,t) = \big(u,\; v,\; \theta,\; k\big),
+\end{equation}
+horizontal wind, potential temperature and specific TKE. With the Exner function of the reference
+state
+\begin{equation}
+\Pi(z) = 1 - \frac{g z}{c_p \theta_0}, \qquad T = \Pi\,\theta ,
+\end{equation}
+the column energy per unit area is
+\begin{equation}
+E[x] = \rho_0 \int_0^H \Big( \tfrac12 (u^2+v^2) + k + c_p \Pi \theta \Big)\,\dd z
+     = \rho_0 \int_0^H \Big( \tfrac12 |\ub|^2 + k + c_p\theta - \frac{g z\,\theta}{\theta_0} \Big)\,\dd z ,
+\label{eq:energy}
+\end{equation}
+the sum of resolved kinetic energy, TKE, internal and potential energy. The entropy of the dry air
+is $s = c_p \ln\theta$ per unit mass, so that
+\begin{equation}
+S[x] = \rho_0 \int_0^H c_p \ln\theta \,\dd z, \qquad
+\frac{\delta E}{\delta \theta} = \rho_0 c_p \Pi, \qquad
+\frac{\delta S}{\delta \theta} = \frac{\rho_0 c_p}{\theta}, \qquad
+\frac{\partial E/\partial \theta}{\partial S/\partial\theta} = \Pi\theta = T .
+\label{eq:entropy}
+\end{equation}
+Potential temperature is thus an entropy variable, and the temperature conjugate to it is $T = \Pi\theta$.
+TKE is a mechanical energy reservoir; it carries no thermodynamic entropy.
+
+\subsection{Equations}
+
+\begin{align}
+\partial_t u &= f(v - V_g) + \partial_z (K_m \partial_z u), \label{eq:u}\\
+\partial_t v &= -f(u - U_g) + \partial_z (K_m \partial_z v), \label{eq:v}\\
+\partial_t \theta &= \partial_z (K_h \partial_z \theta) + \frac{\varepsilon}{c_p \Pi}, \label{eq:theta}\\
+\partial_t k &= \partial_z (K_k \partial_z k) + P_s + P_b - \varepsilon, \label{eq:k}
+\end{align}
+with shear production, buoyancy production and dissipation
+\begin{equation}
+P_s = K_m \big((\partial_z u)^2 + (\partial_z v)^2\big), \qquad
+P_b = -\frac{g}{\theta_0} K_h \partial_z \theta, \qquad
+\varepsilon = c_\varepsilon \frac{k^{3/2}}{l}.
+\end{equation}
+At the surface the turbulent fluxes $\langle w'u'\rangle_0$, $\langle w'v'\rangle_0$,
+$\langle w'\theta'\rangle_0$ are prescribed by the surface layer (Sect.~\ref{sec:surface}); TKE has
+zero flux at the surface, and all fluxes vanish at $z = H$.
+
+\subsection{Energy budget}
+
+Multiplying \eqref{eq:u}--\eqref{eq:k} by $\rho_0(u, v, c_p\Pi, 1)$ and integrating, the
+conversion terms cancel in pairs:
+\begin{itemize}
+\item $-\int K_m |\partial_z\ub|^2$ from the momentum diffusion and $+\int P_s$ in the TKE equation;
+\item the heat-flux divergence gives, with $\Pi' = -g/(c_p\theta_0)$,
+\begin{equation}
+\int_0^H c_p\Pi\,\partial_z(K_h\partial_z\theta)\,\dd z
+ = c_p \langle w'\theta'\rangle_0 - \int_0^H c_p \Pi' K_h \partial_z\theta\,\dd z
+ = c_p \langle w'\theta'\rangle_0 - \int_0^H P_b\,\dd z ,
+\end{equation}
+which cancels $+\int P_b$ in the TKE equation: the buoyancy flux exchanges potential energy and TKE;
+\item $\int c_p\Pi\,\varepsilon/(c_p\Pi) = \int\varepsilon$ cancels the dissipation of TKE.
+\end{itemize}
+What remains are the work of the geostrophic pressure gradient and the surface fluxes:
+\begin{equation}
+\frac{\dd E}{\dd t} = \rho_0 \int_0^H f\,(U_g v - V_g u)\,\dd z
+ + \rho_0\, \ub_1\!\cdot\!\langle w'\ub'\rangle_0 + \rho_0 c_p \langle w'\theta'\rangle_0 .
+\label{eq:budget}
+\end{equation}
+In the model the work of the surface stress, $-\ub_1\cdot\langle w'\ub'\rangle_0 \ge 0$, is not lost:
+it is the shear production of the surface layer below the first level and is added to the TKE of the
+lowest cell. Then only the geostrophic work and the surface heat flux change $E$.
+
+Note that the buoyancy flux needs no source in the $\theta$ equation: the conversion between
+potential energy and TKE is already contained in the heat-flux divergence because the energy density
+is $c_p\Pi\theta$ and not $c_p\theta$. Only the dissipation heats the air.
+
+\subsection{Metriplectic (GENERIC) structure}
+\label{sec:generic}
+
+The equations have the form
+\begin{equation}
+\partial_t x = L\,\frac{\delta E}{\delta x} + M\,\frac{\delta \mathcal{S}}{\delta x} + F_{\rm geo},
+\qquad L = -L^{*},\quad M = M^{*} \ge 0, \qquad
+M\,\frac{\delta E}{\delta x} = 0,\quad L\,\frac{\delta \mathcal{S}}{\delta x} = 0 ,
+\end{equation}
+\cite{Grmela1997a,Ottinger2005,Morrison1986}. The Coriolis bracket
+$\{A,B\} = \int (f/\rho_0)\,(\delta_u A\,\delta_v B - \delta_v A\,\delta_u B)\,\dd z$ gives the
+rotation; $F_{\rm geo} = (-fV_g, fU_g, 0, 0)$ is the external large-scale pressure gradient.
+
+To place TKE in the dissipative bracket, it is given a formal entropy with a ``turbulent
+temperature'' $T_k = k/c_k^{S}$:
+\begin{equation}
+\mathcal{S}[x] = \rho_0 \int_0^H \big( c_p \ln\theta + c_k^{S} \ln k \big)\,\dd z ,
+\qquad \frac{\delta\mathcal{S}}{\delta k} = \frac{\rho_0}{T_k}, \qquad c_k^{S} \to 0 .
+\end{equation}
+In the limit $c_k^S \to 0$ ($T_k \to \infty$) TKE carries no entropy, but the brackets below remain
+regular. Every turbulent process is a bracket
+$[A,B] = \int \lambda\, X_A\, X_B\,\dd z$ with $\lambda \ge 0$ and a ``force'' $X_A$ that vanishes
+for the energy, $X_E = 0$; symmetry, positivity and energy conservation are then automatic.
+With $\phi_A = (\delta A/\delta\theta)/(\rho_0 c_p)$:
+
+\begin{center}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{lll}
+\toprule
+process & force $X_A$ & coefficient $\lambda$ \\
+\midrule
+shear production & $\partial_z(\delta_u A/\rho_0) - \partial_z u\; \delta_k A/\rho_0$ & $\rho_0 K_m T_k$ \\
+heat mixing, buoyancy & $\partial_z \phi_A - \Pi'\, \delta_k A/\rho_0$ & $\rho_0 c_p K_h \theta^2$ \\
+dissipation & $\phi_A/\Pi - \delta_k A/\rho_0$ & $\rho_0 \varepsilon\, T T_k/(T_k - T)$ \\
+TKE transport & $\partial_z(\delta_k A/\rho_0)$ & $\rho_0 K_k k\, T_k$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+For the energy, $\delta_u E/\rho_0 = u$, $\phi_E = \Pi$ and $\delta_k E/\rho_0 = 1$, so all four forces
+vanish. For the entropy, $\delta_u\mathcal{S} = 0$, $\phi_{\mathcal S} = 1/\theta$,
+$\delta_k\mathcal{S}/\rho_0 = 1/T_k$, and $\dd A/\dd t = [A,\mathcal{S}]$ gives, after integration by
+parts and in the limit $T_k \to \infty$, exactly the turbulent terms of
+\eqref{eq:u}--\eqref{eq:k}: for heat mixing, for example,
+\begin{equation}
+[A,\mathcal{S}]_h = -\int \rho_0 c_p K_h \partial_z\theta \big(\partial_z\phi_A - \Pi'\delta_k A/\rho_0\big)
+ = \int \Big( \delta_\theta A\; \partial_z(K_h\partial_z\theta) + \delta_k A\; P_b \Big)\,\dd z .
+\end{equation}
+The entropy production is the sum of
+\begin{equation}
+[\mathcal S,\mathcal S] = \rho_0\int_0^H \Big( c_p K_h \frac{(\partial_z\theta)^2}{\theta^2}
+ + \frac{\varepsilon}{T} \Big)\,\dd z \;\ge\; 0
+\end{equation}
+(the shear and transport contributions vanish with $T_k \to \infty$): entropy is produced by the
+mixing of potential temperature and by dissipative heating, not by the buoyancy exchange, which is
+reversible in energy.
+
+% ==============================================================================
+\section{Turbulence closure}
+% ==============================================================================
+
+The 1.5-order closure uses the mixing length
+\begin{equation}
+l = \max\Big(l_{\min},\; \min\big(l_0,\; c_b \sqrt{k}/N\big)\Big), \qquad
+l_0 = \frac{\kappa z}{1 + \kappa z/\lambda}, \qquad N^2 = \frac{g}{\theta_0}\partial_z\theta ,
+\end{equation}
+(the buoyancy length only for $N^2 > 0$) and the diffusivities
+\begin{gather}
+K_m = c_k\, l\, \sqrt{k}\; f_{\rm stab}(Ri), \qquad K_h = c_h K_m, \qquad K_k = c_e K_m, \\
+f_{\rm stab} = \frac{1}{1 + \alpha_{Ri} \max(Ri, 0)}, \qquad Ri = \frac{N^2}{|\partial_z\ub|^2} .
+\end{gather}
+At the faces the TKE is the arithmetic mean of the adjacent cells; at the cells the dissipation uses
+a mixing length with the centred $N^2$.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lll@{\qquad}lll}
+\toprule
+$c_k$ & 0.4 & & $\kappa$ & 0.4 & \\
+$c_\varepsilon$ & 0.7 & & $\lambda$ & 50\,m & \\
+$c_h$, $c_e$ & 1, 1 & & $l_{\min}$ & 0.1\,m & \\
+$c_b$ & 0.76 & & $k_{\min}$ & $10^{-5}$\,m$^2$/s$^2$ & \\
+$\alpha_{Ri}$ & 4 & & & & \\
+\bottomrule
+\end{tabular}
+\caption{Default closure constants.}
+\label{tab:constants}
+\end{table}
+
+\paragraph{Log-law condition.} In a neutral surface layer with $l = \kappa z$ and local equilibrium
+$P_s = \varepsilon$ the closure gives
+\begin{equation}
+k = \frac{u_*^2}{\sqrt{c_k c_\varepsilon}}, \qquad K_m = \Big(\frac{c_k^3}{c_\varepsilon}\Big)^{1/4} \kappa z\, u_* .
+\end{equation}
+The model matches the logarithmic wind profile, and thus the Monin--Obukhov surface layer it is
+coupled to, only if
+\begin{equation}
+c_k^3 = c_\varepsilon .
+\label{eq:loglaw}
+\end{equation}
+The default constants give $K_m = 0.55\,\kappa z u_*$. Section~\ref{sec:resolution} shows that this
+makes the results depend on the height of the first level.
+
+% ==============================================================================
+\section{Surface layer}
+\label{sec:surface}
+% ==============================================================================
+
+Between the surface and the first cell centre $z_1 = \Delta z/2$ Monin--Obukhov similarity with the
+GABLS1 stability functions $\psi_m = -4.8\,\zeta$, $\psi_h = -7.8\,\zeta$ ($\zeta = z_1/L$, limited to
+$\zeta \le 2$) and $z_0 = z_{0h} = 0.1$\,m gives, by fixed-point iteration,
+\begin{equation}
+u_* = \frac{\kappa |\ub_1|}{\ln(z_1/z_0) - \psi_m}, \qquad
+\theta_* = \frac{\kappa (\theta_1 - \theta_s)}{\ln(z_1/z_0) - \psi_h} .
+\end{equation}
+The fluxes are used in bulk form with exchange coefficients frozen at the old time level,
+\begin{equation}
+\langle w'\ub'\rangle_0 = -C_m\, \ub_1, \quad C_m = \frac{u_*^2}{|\ub_1|}, \qquad
+\langle w'\theta'\rangle_0 = -C_h\, (\theta_1 - \theta_s), \quad C_h = \frac{u_*\theta_*}{\theta_1 - \theta_s},
+\end{equation}
+and evaluated implicitly with the new values $\ub_1$, $\theta_1$ (Sect.~\ref{sec:discrete}). The
+surface temperature follows the GABLS1 prescription $\theta_s(t) = 265\,\mathrm{K} - 0.25\,\mathrm{K\,h^{-1}}\, t$.
+
+% ==============================================================================
+\section{Discretization}
+\label{sec:discrete}
+% ==============================================================================
+
+\subsection{Grid and splitting}
+
+The column is divided into $n$ cells of height $\Delta z$; $u, v, \theta, k$ live at the cell centres
+$z_i = (i - \tfrac12)\Delta z$, the diffusivities $K_{i+1/2}$ and all fluxes at the faces. One time step
+is the Strang splitting
+\begin{equation}
+x^{n+1} = \mathcal{R}_{\Delta t/2} \circ \mathcal{I}_{\Delta t} \circ \mathcal{R}_{\Delta t/2}\; x^n
+\end{equation}
+of the exact Coriolis rotation of the ageostrophic wind,
+\begin{equation}
+\begin{pmatrix} u - U_g \\ v - V_g \end{pmatrix} \leftarrow
+\begin{pmatrix} \cos f\tau & \sin f\tau \\ -\sin f\tau & \cos f\tau \end{pmatrix}
+\begin{pmatrix} u - U_g \\ v - V_g \end{pmatrix},
+\end{equation}
+and the column physics $\mathcal{I}$. The rotation changes the kinetic energy only by the work of the
+geostrophic pressure gradient, which is recorded as $W$.
+
+\subsection{Column physics}
+
+All diffusivities, mixing lengths and exchange coefficients are evaluated with the state at the
+beginning of $\mathcal I$. For a quantity $\varphi$ with face diffusivity $K$ the diffusion step is the
+$\vartheta$-method with weight $w \in [\tfrac12, 1]$,
+\begin{gather}
+\varphi_i^{n+1} - \varphi_i^n = \frac{\Delta t}{\Delta z}\big(F_{i-1/2} - F_{i+1/2}\big), \label{eq:theta-method}\\
+F_{i+1/2} = -K_{i+1/2}\,\frac{\varphi_{w,i+1} - \varphi_{w,i}}{\Delta z}, \qquad
+\varphi_w = w\varphi^{n+1} + (1-w)\varphi^n , \nonumber
+\end{gather}
+with $F_{1/2}$ the surface flux and $F_{n+1/2} = 0$; each step is a tridiagonal solve. The steps are,
+in this order:
+\begin{enumerate}
+\item \emph{Momentum:} \eqref{eq:theta-method} for $u$ and $v$ with $K_m$ and the implicit surface stress
+$F_{1/2} = -C_m\,\ub_{w,1}$.
+\item \emph{Shear production} from the same quantities: at interior faces
+$P_{s,i+1/2} = K_{m,i+1/2}\,|\ub_{w,i+1} - \ub_{w,i}|^2/\Delta z^2$, distributed half to each adjacent cell;
+the surface work $-\ub_{w,1}\cdot F_{1/2}/\Delta z$ to cell~1; and, for $w > \frac12$, the numerical
+damping $(w - \frac12)\,|\ub^{n+1}_i - \ub^n_i|^2/\Delta t$ to every cell.
+\item \emph{Heat:} \eqref{eq:theta-method} for $\theta$ with $K_h$ and the implicit surface flux
+$F_{1/2} = -C_h(\theta_{w,1} - \theta_s)$.
+\item \emph{Buoyancy production} from these fluxes: $P_{b,i+1/2} = (g/\theta_0)\,F_{i+1/2}$ at
+interior faces, half to each cell, and $(g/\theta_0) F_{1/2}\, z_1/\Delta z$ to cell~1.
+\item \emph{TKE:} \eqref{eq:theta-method} for $k$ with $K_k$, the explicit sources $P_s + P_b$ and the
+fully implicit dissipation
+\begin{equation}
+\varepsilon_i = \frac{c_\varepsilon \sqrt{k_i^n}}{l_i}\, k_i^{n+1} .
+\end{equation}
+\item \emph{Dissipative heating:} $\theta_i \leftarrow \theta_i + \Delta t\,\varepsilon_i/(c_p\Pi_i)$ with the
+realized $\varepsilon_i$.
+\item \emph{Floor:} $k_i \leftarrow \max(k_i, k_{\min})$; the added energy $C$ is recorded.
+\end{enumerate}
+
+\subsection{Discrete energy conservation}
+
+Let $E_h = \rho_0\Delta z \sum_i \big(\frac12|\ub_i|^2 + k_i + c_p\Pi_i\theta_i\big)$.
+
+\paragraph{Kinetic energy.} With $\ub_{\rm mid} = \frac12(\ub^n + \ub^{n+1}) = \ub_w + (\frac12 - w)(\ub^{n+1} - \ub^n)$,
+\begin{align}
+\Delta\, \tfrac12 \sum_i |\ub_i|^2 \Delta z &= \sum_i \ub_{{\rm mid},i}\cdot(\ub_i^{n+1} - \ub_i^n)\,\Delta z \nonumber\\
+ &= \Delta t \sum_i \ub_{w,i}\cdot(\mathbf F_{i-1/2} - \mathbf F_{i+1/2})
+ - (w - \tfrac12)\sum_i |\ub_i^{n+1} - \ub_i^n|^2 \Delta z .
+\end{align}
+Summation by parts turns the first sum into $-\Delta t\,\Delta z\sum_{\rm faces} P_{s,i+1/2}
++ \Delta t\,\ub_{w,1}\cdot\mathbf{F}_{1/2}$. All three parts are exactly the shear production of step~2.
+
+\paragraph{Potential and internal energy.} The update is linear in $\theta$:
+\begin{equation}
+\Delta \sum_i c_p\Pi_i\theta_i \Delta z = \Delta t \sum_i c_p\Pi_i (F_{i-1/2} - F_{i+1/2})
+ = \Delta t\, c_p\Pi_1 F_{1/2} + \Delta t \sum_{\rm faces} c_p(\Pi_{i+1} - \Pi_i)\, F_{i+1/2} .
+\end{equation}
+Since $c_p(\Pi_{i+1} - \Pi_i) = -(g/\theta_0)\Delta z$ and $c_p\Pi_1 = c_p - (g/\theta_0) z_1$, this is
+$\Delta t\, c_p F_{1/2}$ minus exactly the buoyancy production of step~4.
+
+\paragraph{TKE and heat.} TKE diffusion conserves $\sum k_i$; the dissipation removed from $k$ is the
+heat added to $c_p\Pi\theta$.
+
+Hence
+\begin{equation}
+E_h^{n+1} - E_h^n = W + \rho_0 c_p \langle w'\theta'\rangle_0 \Delta t + C ,
+\label{eq:discrete-budget}
+\end{equation}
+exactly, for any $w \in [\frac12,1]$, explicit or implicit surface fluxes, and any $\Delta t$.
+
+\subsection{Choice of the implicitness}
+
+Crank--Nicolson ($w = \frac12$) is not L-stable: for $K\Delta t/\Delta z^2 \gg 1$ the shortest
+vertical waves are multiplied by $\approx -1$ in each step. With diffusivities lagged by one step this
+produces persistent $2\Delta z$ oscillations once $\Delta z$ is of the order of 1--2\,m. An explicit
+surface stress is unstable when $\Delta t\, C_m/\Delta z \gtrsim 2$, i.e. for thin first layers. The
+default is therefore $w = 1$ (backward Euler) with implicit surface fluxes; its numerical damping of
+kinetic energy is passed to TKE, so the budget \eqref{eq:discrete-budget} still holds.
+
+% ==============================================================================
+\section{GABLS1 simulations}
+% ==============================================================================
+
+\subsection{Set-up}
+
+Domain $H = 400$\,m, $\Delta z = 6.25$\,m (64 cells), $\Delta t = 10$\,s, 9\,h. $U_g = 8$\,m/s,
+$V_g = 0$, $f = 1.39\times10^{-4}$\,s$^{-1}$, $\theta_0 = 263.5$\,K, $\rho_0 = 1.32$\,kg/m$^3$,
+$c_p = 1004$\,J/(kg\,K), $g = 9.81$\,m/s$^2$. Initial state: $u = U_g$, $v = 0$; $\theta = 265$\,K
+up to 100\,m and $265\,\mathrm{K} + 0.01\,\mathrm{K/m}\,(z - 100\,\mathrm m)$ above;
+$k = 0.4\,(1 - z/250\,\mathrm{m})^3$\,m$^2$/s$^2$ below 250\,m and $k_{\min}$ above. Diagnostics follow
+\cite{Beare2006}: means over the last hour, boundary-layer depth $h = z_{5\%}/0.95$ where the momentum
+flux has fallen to 5\,\% of its surface value.
+
+\subsection{Reference run}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ccccccc}
+\toprule
+$u_*$ [m/s] & $\langle w'\theta'\rangle_0$ [K\,m/s] & $h$ [m] & jet [m/s] & $z_{\rm jet}$ [m] &
+$\theta(z_1)$ [K] & turning [$^\circ$] \\
+\midrule
+\input{figures/reference.tex}
+\bottomrule
+\end{tabular}
+\caption{Reference run, means over hour 8--9. Turning: angle between the wind at $z_1$ and the
+geostrophic wind.}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{evolution.png}
+\caption{Wind speed, $v$, $\theta$ and TKE at 0, 3, 6 and 9\,h.}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{fluxes.png}
+\caption{At 9\,h: momentum flux, heat flux, TKE budget (shear and buoyancy production, dissipation;
+zoomed, near the surface $P_s \approx \varepsilon$ reaches $2\times10^{-2}$\,m$^2$/s$^3$) and mixing length.}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{timeseries.png}
+\caption{Friction velocity, surface heat flux, boundary-layer depth and maximum wind speed.}
+\end{figure}
+
+After an initial adjustment of about one hour the boundary layer becomes quasi-stationary with a
+depth of about 165\,m. The heat flux increases with the growing surface inversion to
+$-0.010$\,K\,m/s, and an inertial oscillation produces a supergeostrophic jet of 9.8\,m/s at the top
+of the boundary layer. Above it $K$ vanishes and the wind stays geostrophic, so the jet ends abruptly
+at about 190\,m. The momentum and heat flux profiles are nearly linear, as in the LES and the
+observations of Nieuwstadt \cite{Nieuwstadt1984}.
+
+\clearpage
+\subsection{Energy budget}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{lccccc}
+\toprule
+time stepping & $\Delta E$ & $W$ & $Q$ & $C$ & residual$/Q$ \\
+ & [J/m$^2$] & [J/m$^2$] & [J/m$^2$] & [J/m$^2$] & \\
+\midrule
+\input{figures/energy.tex}
+\bottomrule
+\end{tabular}
+\caption{Energy budget over 9\,h: change of the column energy, geostrophic work, surface heat input
+$Q = \rho_0 c_p\int\langle w'\theta'\rangle_0\dd t$ and energy added by the TKE floor.}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{energy.png}
+\caption{Left: residual of the discrete energy budget \eqref{eq:discrete-budget}. Right: budget
+terms of the reference run.}
+\end{figure}
+
+The column loses $2.8\times10^5$\,J/m$^2$ of enthalpy to the cooled surface, while the geostrophic
+pressure gradient does $1.7\times10^4$\,J/m$^2$ of work that turbulence dissipates into heat. The
+residual stays at $10^{-5}$\,J/m$^2$ -- round-off on a column energy of $3\times10^8$\,J/m$^2$.
+
+\subsection{Implicitness}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{implicitness.png}
+\caption{$\Delta z = 1.5625$\,m, $\Delta t = 10$\,s: Crank--Nicolson with explicit surface fluxes
+versus backward Euler with implicit surface fluxes.}
+\end{figure}
+
+At $\Delta z = 1.5625$\,m Crank--Nicolson produces $2\Delta z$ oscillations of the stress in the lowest
+50\,m and the diagnosed depth jumps between 20 and 160\,m. Backward Euler with implicit surface fluxes
+gives smooth profiles and the same depth (155.6\,m) as Crank--Nicolson with $\Delta t = 1$\,s.
+At $\Delta z = 0.78$\,m explicit surface fluxes become unstable.
+
+\begin{table}[h]
+\centering
+\begin{tabular}{ccccc}
+\toprule
+$\Delta z$ [m] & $\Delta t$ [s] & $u_*$ [m/s] & $\langle w'\theta'\rangle_0$ [K\,m/s] & $h$ [m] \\
+\midrule
+\input{figures/timestep.tex}
+\bottomrule
+\end{tabular}
+\caption{Sensitivity to the time step.}
+\end{table}
+
+The time-step error is small: from 1\,s to 60\,s $u_*$ changes by less than $0.0005$\,m/s and $h$ by
+less than 0.5\,m, also at $\Delta z = 0.39$\,m.
+
+\clearpage
+\subsection{Resolution and closure constants}
+\label{sec:resolution}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lcccccc}
+\toprule
+constants & $\Delta z$ [m] & $u_*$ [m/s] & $\langle w'\theta'\rangle_0$ [K\,m/s] & $h$ [m] & jet [m/s] & $z_{\rm jet}$ [m] \\
+\midrule
+\input{figures/resolution.tex}
+\bottomrule
+\end{tabular}
+\caption{Last-hour means for different resolutions and closure constants.}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\textwidth]{resolution.png}
+\caption{Friction velocity and boundary-layer depth versus grid spacing.}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{constants.png}
+\caption{Profiles at 9\,h for the three sets of constants, $\Delta z = 6.25$\,m.}
+\end{figure}
+
+With the default constants $u_*$ and $h$ decrease like $\log\Delta z$: per halving of the grid
+spacing $u_*$ drops by about 0.009\,m/s and $h$ by about 5\,m, from 171\,m at 12.5\,m to 151\,m at
+0.78\,m. The near-wall diffusivity is 45\,\% smaller than in the Monin--Obukhov surface layer, so the
+solution depends on where the first level lies. With constants that satisfy \eqref{eq:loglaw} --
+$c_k = c_\varepsilon^{1/3} = 0.888$ for $c_\varepsilon = 0.7$, or the $k$--$\varepsilon$ values
+$c_k = c_\mu^{1/4}$, $c_\varepsilon = c_\mu^{3/4}$ with $c_\mu = 0.09$ -- the solution converges:
+$u_*$ changes by about 0.001\,m/s per halving and $h$ by less than 3\,m over the whole range.
+These boundary layers are, however, deeper (225--260\,m), with a 50--70\,\% larger heat flux and a
+weaker, higher jet. A grid-independent closure therefore requires recalibrating the stability
+dependence -- the buoyancy length, $f_{\rm stab}$ and a Richardson-dependent Prandtl number -- with
+constants that satisfy \eqref{eq:loglaw}, against the GABLS1 LES.
+
+% ==============================================================================
+\section{Implementation}
+% ==============================================================================
+
+The model is the Julia package \texttt{TKE.jl} (\url{https://github.com/OsKnoth/TKE.jl},
+documentation at \url{https://osknoth.github.io/TKE.jl/dev/}):
+\begin{verbatim}
+using TKE
+r = run_scm(gabls1())              # GABLS1, 400 m, dz = 6.25 m, dt = 10 s, 9 h
+TKE.summary_table(r)               # last-hour means
+write_profiles("profiles.csv", r); write_timeseries("timeseries.csv", r)
+run_scm(gabls1(nz = 256, c_k = 0.7^(1/3)))   # dz = 1.5625 m, log-law constants
+\end{verbatim}
+All parameters are keyword arguments of \texttt{gabls1}; \texttt{w\_impl} and \texttt{sfc\_implicit}
+select the time stepping. \texttt{run\_scm} records the time series of $u_*$,
+$\langle w'\theta'\rangle_0$, $h$, the jet, the energies and the accumulated budget terms; the test
+suite checks that the energy residual stays below $10^{-9}$ of the surface heat input. The figures of
+this note are produced by \texttt{Documentation/make\_figures.jl}.
+
+% ==============================================================================
+\section{Outlook}
+% ==============================================================================
+
+\begin{enumerate}
+\item Comparison with the GABLS1 LES ensemble \cite{Beare2006} and the SCM results \cite{Cuxart2006}:
+profiles over hour 8--9 and time series of $u_*$, $\langle w'\theta'\rangle_0$ and $h$.
+\item Recalibration of the stability dependence with log-law consistent constants; a single stability
+correction and a Prandtl number $Pr_t(Ri)$.
+\item Total turbulent energy: the turbulent potential energy as a second prognostic variable
+\cite{Mauritsen2007,Zilitinkevich2013}; its exchange with $k$ enters the energy budget like $P_b$.
+\item Surface layer for $z_1 \to z_0$, stretched vertical grids with the same discrete budget,
+nonlinear implicit TKE, and a discrete entropy diagnostic.
+\item GABLS2--4: diurnal cycles, radiation, land surface, very stable conditions.
+\end{enumerate}
+
+% ==============================================================================
+\begin{thebibliography}{99}
+\small
+
+\bibitem{Beare2006}
+Beare, R.~J., M.~K. MacVean, A.~A.~M. Holtslag, J.~Cuxart, I.~Esau, J.-C. Golaz, M.~A. Jimenez,
+M.~Khairoutdinov, B.~Kosovic, D.~Lewellen, T.~S. Lund, J.~K. Lundquist, A.~McCabe, A.~F. Moene,
+Y.~Noh, S.~Raasch and P.~Sullivan, 2006: An intercomparison of large-eddy simulations of the stable
+boundary layer. \textit{Bound.-Layer Meteor.}, 118, 247--272.
+
+\bibitem{Beljaars1991}
+Beljaars, A.~C.~M. and A.~A.~M. Holtslag, 1991: Flux parameterization over land surfaces for
+atmospheric models. \textit{J. Appl. Meteor.}, 30, 327--341.
+
+\bibitem{Bosveld2014a}
+Bosveld, F.~C. et al., 2014: The third GABLS intercomparison case for evaluation studies of
+boundary-layer models. Part A: Case selection and set-up. \textit{Bound.-Layer Meteor.}, 152, 133--156.
+
+\bibitem{Bosveld2014b}
+Bosveld, F.~C. et al., 2014: The third GABLS intercomparison case for evaluation studies of
+boundary-layer models. Part B: Results and process understanding. \textit{Bound.-Layer Meteor.}, 152,
+157--187.
+
+\bibitem{Boville2003}
+Boville, B.~A. and C.~S. Bretherton, 2003: Heating and kinetic energy dissipation in the NCAR Community
+Atmosphere Model. \textit{J. Climate}, 16, 3877--3887.
+
+\bibitem{Couvreux2020}
+Couvreux, F. et al., 2020: Intercomparison of large-eddy simulations of the Antarctic boundary layer
+for very stable stratification. \textit{Bound.-Layer Meteor.}, 176, 369--400.
+
+\bibitem{Cuxart2000}
+Cuxart, J., P.~Bougeault and J.-L. Redelsperger, 2000: A turbulence scheme allowing for mesoscale and
+large-eddy simulations. \textit{Quart. J. Roy. Meteor. Soc.}, 126, 1--30.
+
+\bibitem{Cuxart2006}
+Cuxart, J. et al., 2006: Single-column model intercomparison for a stably stratified atmospheric
+boundary layer. \textit{Bound.-Layer Meteor.}, 118, 273--303.
+
+\bibitem{Deardorff1980}
+Deardorff, J.~W., 1980: Stratocumulus-capped mixed layers derived from a three-dimensional model.
+\textit{Bound.-Layer Meteor.}, 18, 495--527.
+
+\bibitem{Derbyshire1999}
+Derbyshire, S.~H., 1999: Stable boundary-layer modelling: established approaches and beyond.
+\textit{Bound.-Layer Meteor.}, 90, 423--446.
+
+\bibitem{Gassmann2008}
+Gassmann, A. and H.-J. Herzog, 2008: Towards a consistent numerical compressible non-hydrostatic model
+using generalized Hamiltonian tools. \textit{Quart. J. Roy. Meteor. Soc.}, 134, 1597--1613.
+
+\bibitem{Grmela1997a}
+Grmela, M. and H.~C. \"Ottinger, 1997: Dynamics and thermodynamics of complex fluids. I. Development
+of a general formalism. \textit{Phys. Rev. E}, 56, 6620--6632.
+
+\bibitem{Holtslag2006}
+Holtslag, A.~A.~M., 2006: GEWEX Atmospheric Boundary-Layer Study (GABLS) on stable boundary layers.
+\textit{Bound.-Layer Meteor.}, 118, 243--246.
+
+\bibitem{Holtslag2013}
+Holtslag, A.~A.~M. et al., 2013: Stable atmospheric boundary layers and diurnal cycles: challenges for
+weather and climate models. \textit{Bull. Amer. Meteor. Soc.}, 94, 1691--1706.
+
+\bibitem{Kosovic2000}
+Kosovi\'c, B. and J.~A. Curry, 2000: A large eddy simulation study of a quasi-steady, stably
+stratified atmospheric boundary layer. \textit{J. Atmos. Sci.}, 57, 1052--1068.
+
+\bibitem{Louis1979}
+Louis, J.-F., 1979: A parametric model of vertical eddy fluxes in the atmosphere.
+\textit{Bound.-Layer Meteor.}, 17, 187--202.
+
+\bibitem{Mahrt1998}
+Mahrt, L., 1998: Stratified atmospheric boundary layers and breakdown of models.
+\textit{Theor. Comput. Fluid Dyn.}, 11, 263--279.
+
+\bibitem{Mahrt2014}
+Mahrt, L., 2014: Stably stratified atmospheric boundary layers. \textit{Annu. Rev. Fluid Mech.}, 46,
+23--45.
+
+\bibitem{Mauritsen2007}
+Mauritsen, T., G.~Svensson, S.~S. Zilitinkevich, I.~Esau, L.~Enger and B.~Grisogono, 2007: A total
+turbulent energy closure model for neutrally and stably stratified atmospheric boundary layers.
+\textit{J. Atmos. Sci.}, 64, 4113--4126.
+
+\bibitem{Morrison1986}
+Morrison, P.~J., 1986: A paradigm for joined Hamiltonian and dissipative systems.
+\textit{Physica D}, 18, 410--419.
+
+\bibitem{Nakanishi2006}
+Nakanishi, M. and H.~Niino, 2006: An improved Mellor--Yamada level-3 model: its numerical stability
+and application to a regional prediction of advection fog. \textit{Bound.-Layer Meteor.}, 119, 397--407.
+
+\bibitem{Nieuwstadt1984}
+Nieuwstadt, F.~T.~M., 1984: The turbulent structure of the stable, nocturnal boundary layer.
+\textit{J. Atmos. Sci.}, 41, 2202--2216.
+
+\bibitem{Ottinger2005}
+\"Ottinger, H.~C., 2005: \textit{Beyond Equilibrium Thermodynamics}. Wiley, Hoboken.
+
+\bibitem{Poulos2002}
+Poulos, G.~S. et al., 2002: CASES-99: a comprehensive investigation of the stable nocturnal boundary
+layer. \textit{Bull. Amer. Meteor. Soc.}, 83, 555--581.
+
+\bibitem{Sandu2013}
+Sandu, I., A.~Beljaars, P.~Bechtold, T.~Mauritsen and G.~Balsamo, 2013: Why is it so difficult to
+represent stably stratified conditions in numerical weather prediction (NWP) models?
+\textit{J. Adv. Model. Earth Syst.}, 5, 117--133.
+
+\bibitem{Svensson2009}
+Svensson, G. and A.~A.~M. Holtslag, 2009: Analysis of model results for the turning of the wind and
+related momentum fluxes in the stable boundary layer. \textit{Bound.-Layer Meteor.}, 132, 261--277.
+
+\bibitem{Svensson2011}
+Svensson, G. et al., 2011: Evaluation of the diurnal cycle in the atmospheric boundary layer over land
+as represented by a variety of single-column models: the second GABLS experiment.
+\textit{Bound.-Layer Meteor.}, 140, 177--206.
+
+\bibitem{Zilitinkevich2007}
+Zilitinkevich, S.~S., T.~Elperin, N.~Kleeorin and I.~Rogachevskii, 2007: Energy- and flux-budget (EFB)
+turbulence closure model for stably stratified flows. Part I: steady-state, homogeneous regimes.
+\textit{Bound.-Layer Meteor.}, 125, 167--191.
+
+\bibitem{Zilitinkevich2013}
+Zilitinkevich, S.~S., T.~Elperin, N.~Kleeorin, I.~Rogachevskii and I.~Esau, 2013: A hierarchy of
+energy- and flux-budget (EFB) turbulence closure models for stably-stratified geophysical flows.
+\textit{Bound.-Layer Meteor.}, 146, 341--373.
+
+\end{thebibliography}
+\end{document}

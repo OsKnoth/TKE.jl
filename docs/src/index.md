@@ -1,24 +1,27 @@
 # TKE.jl
 
 A single-column model with a prognostic turbulent kinetic energy (1.5-order closure) for the
-stable atmospheric boundary layer. The goal is a careful simulation of the GABLS1 case
-(Beare et al. 2006, Cuxart et al. 2006): a quasi-steady stable boundary layer over Arctic sea
-ice, 9 h, surface cooling of 0.25 K/h, geostrophic wind 8 m/s.
+stable atmospheric boundary layer, aimed at the GABLS1 case (Beare et al. 2006, Cuxart et al. 2006):
+a quasi-steady stable boundary layer over Arctic sea ice, 9 h, surface cooling of 0.25 K/h,
+geostrophic wind 8 m/s.
 
-The package grew out of a Julia script and two LaTeX notes (`original/`):
+The model is built around the total energy of the column — resolved kinetic energy, TKE, internal and
+potential energy. Every turbulent process only moves energy between these reservoirs, and the time
+discretization keeps this exactly:
 
-* `generic_gabls1_scm-v2.jl` — the column model ("Nambu–GENERIC SCM"),
-* `generic_gabls1_scm-v3.tex/.pdf` — GABLS literature review and model description,
-* `generic_tke_geophysical_fluids-v3.tex/.pdf` — TKE, total energy and the GENERIC formalism.
+* θ-weighted implicit vertical diffusion (default backward Euler) with implicit bulk surface fluxes,
+* shear and buoyancy production built from the fluxes of the time step,
+* fully implicit dissipation whose realized rate heats the air by ``ε/(c_p Π)``.
 
-What the package adds:
+The discrete energy budget closes to round-off (≈1e-11 of the surface heat input), and the scheme is
+stable from Δz = 12.5 m to 0.4 m and for time steps up to 60 s.
 
-* the original model as scheme `:v2`, **bit-identical** to the original script (regression test);
-* an energy-consistent scheme `:consistent` whose discrete total-energy budget closes to round-off,
-  with backward-Euler diffusion and implicit surface fluxes, stable from Δz = 12.5 m to 0.4 m and
-  for Δt up to 60 s;
-* a review of the original material ([Review of the original material](@ref)),
-  results for GABLS1 ([GABLS1 results](@ref)) and a work plan ([Proposals](@ref)).
+## Notes
+
+The theory and the GABLS1 results are written up in two notes (LaTeX sources in `Documentation/`):
+
+* [An energy-consistent single-column TKE model for the GABLS1 stable boundary layer (PDF)](assets/gabls1_scm.pdf)
+* [Turbulent kinetic energy, total energy and entropy: a GENERIC formulation of TKE closures (PDF)](assets/tke_generic.pdf)
 
 ## Quick start
 
@@ -29,19 +32,12 @@ TKE.summary_table(r)                  # last-hour means: u*, <w'θ'>₀, h, low-
 write_profiles("profiles.csv", r)
 write_timeseries("timeseries.csv", r)
 
-run_scm(gabls1_v2())                  # the original script
 run_scm(gabls1(nz = 256, c_k = 0.7^(1/3)))   # Δz = 1.5625 m, log-law consistent constants
 ```
 
-The figures of these pages are produced by `examples/gabls1.jl`
-(`julia --project=examples examples/gabls1.jl`, about 15 s).
+All parameters are keyword arguments of `gabls1` (see [`Params`](@ref)); `w_impl` and
+`sfc_implicit` select the time stepping. `examples/gabls1.jl` runs the case and writes CSV files and a
+figure; `Documentation/make_figures.jl` produces all figures of these pages.
 
-## Status
-
-| item | state |
-|:--|:--|
-| original script | runs after a one-line fix; reproduced exactly by `:v2` |
-| energy budget | closed to ≈1e-11 of the surface heat input with `:consistent` (0.3 % error in `:v2`) |
-| numerical robustness | CN ringing and the explicit surface flux instability removed |
-| grid convergence | only with log-law consistent constants `c_k³ = c_ε` |
-| agreement with LES | not yet assessed against the LES data; see [Proposals](@ref) |
+Reference run, CSV: [profiles at 9 h](assets/gabls1_profiles.csv),
+[time series](assets/gabls1_timeseries.csv).

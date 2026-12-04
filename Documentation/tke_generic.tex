@@ -1,0 +1,458 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{geometry}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+
+\geometry{margin=2.4cm}
+
+\newcommand{\dd}{\mathrm{d}}
+\newcommand{\ub}{\mathbf{u}}
+\newcommand{\mb}{\mathbf{m}}
+\newcommand{\D}{\mathbf{D}}
+
+\title{\textbf{Turbulent Kinetic Energy, Total Energy and Entropy:\\
+A Metriplectic (GENERIC) Formulation of TKE Closures}}
+\author{Oswald Knoth}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Turbulent kinetic energy (TKE) is not a thermodynamic state variable but the energy of unresolved
+motion. To couple a TKE closure to a conservative dynamical core without energy drift, the closure
+must conserve the total energy -- resolved kinetic, turbulent kinetic, internal and potential energy
+-- and produce entropy. We formulate the standard 1.5-order closure as the dissipative part of a
+GENERIC (metriplectic) system: every turbulent process -- shear production, dissipation, turbulent
+heat mixing with buoyancy exchange, and turbulent transport of TKE -- is a symmetric, positive
+bracket whose ``force'' vanishes for the energy. A formal entropy of TKE with a turbulent
+temperature $T_k \to \infty$ makes the brackets regular. The construction shows that the buoyancy
+flux is a reversible exchange between potential energy and TKE, that only dissipation and the mixing
+of potential temperature produce entropy, and that the conversion to potential energy is contained in
+the heat-flux divergence and must not be added as a heating. The moist extension with phase changes
+is outlined, and the reduction to a Boussinesq column gives the single-column model of the companion
+note.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{TKE and total energy}
+% ==============================================================================
+
+A fluid has kinetic energy $\frac12\rho|\ub|^2$, internal energy $\rho e$ and potential energy
+$\rho\Phi$. TKE appears only after a decomposition into a mean (filtered, ensemble-averaged) part and a
+fluctuation \cite{Pope2000},
+\begin{equation}
+\ub = \overline{\ub} + \ub', \qquad \overline{\ub'} = 0, \qquad
+\tfrac12\overline{|\ub|^2} = \tfrac12|\overline{\ub}|^2 + k, \qquad k = \tfrac12\overline{|\ub'|^2}.
+\end{equation}
+The total energy of the averaged description is
+\begin{equation}
+\mathcal E = \tfrac12\rho|\overline{\ub}|^2 + \rho k + \rho\Phi + \rho e .
+\end{equation}
+In a large-eddy simulation $k$ is the energy of the subfilter motion, in a Reynolds-averaged model the
+energy of all fluctuations; in both cases it is a reservoir between the resolved flow and heat:
+\begin{equation}
+\text{resolved kinetic and potential energy} \;\xrightarrow{\;P_s + P_b\;}\; \text{TKE}
+\;\xrightarrow{\;\varepsilon\;}\; \text{internal energy}.
+\end{equation}
+The buoyancy production $P_b$ can have either sign: in stable stratification TKE is converted into
+potential energy, in convection potential energy into TKE.
+
+% ==============================================================================
+\section{Reversible dynamics: Hamiltonian and Nambu form}
+% ==============================================================================
+
+The ideal (inviscid, adiabatic) equations of geophysical fluids are a non-canonical Hamiltonian system
+\cite{Morrison1986,Shepherd1990}: $\partial_t F = \{F, E\}$ with an antisymmetric Poisson bracket that
+satisfies the Jacobi identity, and Casimirs $C$ with $\{C, G\} = 0$ for all $G$. The Nambu
+representation \cite{Nambu1973,Nevir1993} uses a conserved Casimir as a second generator,
+\begin{equation}
+\partial_t F = \{F, E, Z\},
+\end{equation}
+with a trilinear, totally antisymmetric bracket, so that $E$ and $Z$ are conserved automatically. For
+two-dimensional incompressible flow with vorticity $\zeta$, energy $E = \frac12\int|\ub|^2\,\dd A$
+($\delta E/\delta\zeta = -\psi$) and enstrophy $Z = \frac12\int\zeta^2\,\dd A$,
+\begin{equation}
+\{F, G, H\} = \int \frac{\delta F}{\delta\zeta}\, J\Big(\frac{\delta G}{\delta\zeta}, \frac{\delta H}{\delta\zeta}\Big)\,\dd A,
+\qquad J(a,b) = \partial_x a\,\partial_y b - \partial_y a\,\partial_x b ,
+\end{equation}
+gives $\partial_t\zeta = J(-\psi,\zeta) = -\ub\cdot\nabla\zeta$ with $\ub = (-\partial_y\psi, \partial_x\psi)$.
+The bracket is totally antisymmetric because $\int a\,J(b,c)\,\dd A$ is invariant under cyclic
+permutations. Three-dimensional flows use helicity \cite{Nevir1993}, stratified and compressible flows
+Ertel's potential vorticity \cite{Nevir2004,NevirSommer2009}; Nambu brackets are the basis of
+energy- and enstrophy-conserving discretizations \cite{SommerNevir2009,Gassmann2008}.
+
+A reversible bracket cannot describe TKE: it produces no entropy, and TKE only exists after an
+averaging that is not part of the reversible dynamics. The averaged equations need an irreversible
+part that moves energy between the reservoirs without changing their sum.
+
+% ==============================================================================
+\section{GENERIC}
+% ==============================================================================
+
+\subsection{Structure}
+
+GENERIC (General Equation for the Non-Equilibrium Reversible-Irreversible Coupling)
+\cite{Grmela1997a,Grmela1997b,Ottinger2005} and metriplectic dynamics \cite{Morrison1986} combine both
+parts:
+\begin{equation}
+\partial_t x = L(x)\,\frac{\delta E}{\delta x} + M(x)\,\frac{\delta \mathcal S}{\delta x}, \qquad
+L = -L^*, \qquad M = M^* \ge 0 ,
+\end{equation}
+with the degeneracy conditions
+\begin{equation}
+L\,\frac{\delta\mathcal S}{\delta x} = 0, \qquad M\,\frac{\delta E}{\delta x} = 0 .
+\end{equation}
+Then $\dd E/\dd t = 0$ and $\dd\mathcal S/\dd t = [\mathcal S,\mathcal S] \ge 0$, where
+$[A,B] = \langle \delta A/\delta x, M\,\delta B/\delta x\rangle$ is the dissipative bracket. In
+weak form, $\dd A/\dd t = \{A, E\} + [A, \mathcal S]$ for every functional $A$.
+
+\subsection{State, energy and entropy}
+
+We use the state
+\begin{equation}
+x = (\mb,\; \rho,\; \sigma,\; K), \qquad \mb = \rho\ub,\quad \sigma = \rho\eta,\quad K = \rho k,
+\end{equation}
+momentum, density, entropy density ($\eta$ specific entropy) and TKE density, with the energy
+\begin{equation}
+E[x] = \int \Big( \frac{|\mb|^2}{2\rho} + \rho\Phi + e(\rho,\sigma) + K \Big)\,\dd V, \qquad
+\frac{\delta E}{\delta x} = \Big( \ub,\; -\tfrac12|\ub|^2 + \Phi + \mu,\; T,\; 1 \Big),
+\end{equation}
+where $e$ is the internal energy density, $T = \partial e/\partial\sigma$ and
+$\mu = \partial e/\partial\rho$. The pressure is $p = \sigma T + \rho\mu - e$; for a perfect gas the
+Exner function is $\Pi = (p/p_{00})^{R/c_p}$, the potential temperature $\theta = T/\Pi$, and
+$\eta = c_p\ln\theta + {\rm const}$.
+
+TKE is a mechanical reservoir. To place it in the dissipative bracket we give it a formal entropy with
+a turbulent temperature
+\begin{equation}
+T_k = \frac{k}{c_k^S}, \qquad
+\mathcal S[x] = \int \big( \sigma + c_k^S \rho \ln k \big)\,\dd V, \qquad
+\frac{\delta\mathcal S}{\delta x} = \Big(0,\; c_k^S(\ln k - 1),\; 1,\; \frac{1}{T_k}\Big),
+\end{equation}
+and take the limit $c_k^S \to 0$ ($T_k \to \infty$) at the end. Since $\mathcal S = \int\rho\,
+f(\eta, k)\,\dd V$ with materially advected $\eta$ and $k$, it is a Casimir of the reversible bracket,
+$L\,\delta\mathcal S/\delta x = 0$.
+
+\subsection{Construction of the dissipative brackets}
+
+Every turbulent process is written as
+\begin{equation}
+[A, B] = \int \lambda\; X_A \cdot X_B \,\dd V, \qquad \lambda \ge 0, \qquad X_E = 0,
+\end{equation}
+with a ``thermodynamic force'' $X_A$ that depends linearly on $\delta A/\delta x$. Symmetry and
+positivity are then obvious, and $M\,\delta E/\delta x = 0$ holds because $X_E = 0$. The evolution is
+$\dd A/\dd t = \int \lambda\, X_{\mathcal S}\cdot X_A\,\dd V$ and the entropy production
+$\int\lambda|X_{\mathcal S}|^2\,\dd V$. We write $\delta_\mb A$, $\delta_\sigma A$, $\delta_K A$ for
+the functional derivatives.
+
+% ==============================================================================
+\section{The dissipative brackets of a TKE closure}
+% ==============================================================================
+
+\subsection{Shear production}
+
+With the symmetric velocity gradient $\D(\ub) = \frac12(\nabla\ub + \nabla\ub^T)$ and the eddy
+viscosity $\nu_t$,
+\begin{equation}
+X_A = \D(\delta_\mb A) - \D(\ub)\,\delta_K A, \qquad \lambda = 2\rho\nu_t T_k .
+\end{equation}
+For the energy $\delta_\mb E = \ub$, $\delta_K E = 1$, hence $X_E = 0$. For the entropy
+$\delta_\mb\mathcal S = 0$, $\delta_K\mathcal S = 1/T_k$, so $\lambda X_{\mathcal S} = -2\rho\nu_t\D(\ub)$
+and
+\begin{equation}
+[A,\mathcal S]_s = \int \Big( \delta_\mb A\cdot\nabla\!\cdot\!\big(2\rho\nu_t\D(\ub)\big)
+ + \delta_K A\; 2\rho\nu_t |\D(\ub)|^2 \Big)\dd V :
+\end{equation}
+the Reynolds stress decelerates the mean flow and the lost kinetic energy
+$P_s = 2\rho\nu_t|\D(\ub)|^2$ enters the TKE. The entropy production $\int P_s/T_k$ vanishes for
+$T_k \to \infty$.
+
+\subsection{Dissipation}
+
+\begin{equation}
+X_A = \frac{\delta_\sigma A}{T} - \delta_K A, \qquad
+\lambda = \rho\varepsilon\,\frac{T\,T_k}{T_k - T} \;\to\; \rho\varepsilon T .
+\end{equation}
+$X_E = T/T - 1 = 0$, $X_{\mathcal S} = 1/T - 1/T_k$, and
+\begin{equation}
+[A,\mathcal S]_\varepsilon = \int \rho\varepsilon \Big(\frac{\delta_\sigma A}{T} - \delta_K A\Big)\dd V :
+\end{equation}
+TKE is lost at the rate $\rho\varepsilon$ and appears as heat, $\partial_t\sigma = \rho\varepsilon/T$,
+with entropy production $\rho\varepsilon(1/T - 1/T_k) \to \rho\varepsilon/T \ge 0$. The dissipation
+rate itself is a closure, $\varepsilon = c_\varepsilon k^{3/2}/l$; GENERIC only requires
+$\varepsilon \ge 0$.
+
+\subsection{Turbulent heat mixing and buoyancy}
+
+Turbulent mixing of air parcels at the same pressure conserves their enthalpy; the mixed quantity is
+the potential temperature, with the down-gradient flux $-\rho K_h\nabla\theta$. With
+$\theta = T/\Pi$ as a function of the state,
+\begin{equation}
+X_A = \nabla\Big(\frac{\delta_\sigma A}{\theta}\Big) - \nabla\Pi\;\delta_K A, \qquad
+\lambda = \rho c_p K_h\,\theta^2 .
+\end{equation}
+For the energy $\delta_\sigma E/\theta = T/\theta = \Pi$, hence $X_E = \nabla\Pi - \nabla\Pi = 0$. For
+the entropy $X_{\mathcal S} = \nabla(1/\theta) - \nabla\Pi/T_k \to -\nabla\theta/\theta^2$, and
+\begin{equation}
+[A,\mathcal S]_h = \int \Big( \frac{\delta_\sigma A}{\theta}\,\nabla\!\cdot\!(\rho c_p K_h\nabla\theta)
+ + \delta_K A\; \rho c_p K_h\,\nabla\Pi\cdot\nabla\theta \Big)\dd V .
+\end{equation}
+This gives the entropy equation and the buoyancy production
+\begin{equation}
+\partial_t\sigma = \nabla\!\cdot\!\Big(\frac{\rho c_p K_h\nabla\theta}{\theta}\Big)
+ + \rho c_p K_h \frac{|\nabla\theta|^2}{\theta^2}, \qquad
+P_b = \rho c_p K_h\,\nabla\Pi\cdot\nabla\theta .
+\end{equation}
+In hydrostatic balance $c_p\theta\,\partial_z\Pi = -g$, so that
+$P_b = -\rho\,(g/\theta) K_h\partial_z\theta = -\rho K_h N^2$, the familiar form. In terms of
+$\theta$ the heat equation is the plain diffusion $\rho\,\partial_t\theta = \nabla\cdot(\rho K_h
+\nabla\theta)$ (plus advection) -- \emph{without} a buoyancy term: the energy given to or taken from
+the TKE is the change of $\int(e + \rho\Phi)$ caused by moving $\theta$ along the pressure gradient,
+\begin{equation}
+\int T\,\partial_t\sigma\,\dd V = \int \Pi\,\nabla\!\cdot\!(\rho c_p K_h\nabla\theta)\,\dd V
+ = -\int P_b\,\dd V + \text{boundary terms}.
+\end{equation}
+Entropy is produced by the mixing of $\theta$, $\rho c_p K_h|\nabla\theta|^2/\theta^2 \ge 0$, but not by
+the buoyancy exchange, which is reversible in energy: in stable stratification TKE is converted into
+potential energy, in convection potential energy into TKE.
+
+\subsection{Turbulent transport of TKE}
+
+\begin{equation}
+X_A = \nabla(\delta_K A), \qquad \lambda = \rho K_k\, k\, T_k .
+\end{equation}
+$X_E = \nabla 1 = 0$; $X_{\mathcal S} = \nabla(c_k^S/k) = -\nabla k/(k T_k)$, hence
+$[A,\mathcal S]_k = \int \delta_K A\;\nabla\cdot(\rho K_k\nabla k)\,\dd V$, with entropy production
+$\int \rho K_k |\nabla k|^2/(k T_k) \to 0$.
+
+\subsection{Summary}
+
+\begin{center}
+\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{llll}
+\toprule
+process & force $X_A$ & $\lambda$ & entropy production \\
+\midrule
+shear production & $\D(\delta_\mb A) - \D(\ub)\,\delta_K A$ & $2\rho\nu_t T_k$ & $P_s/T_k \to 0$ \\
+dissipation & $\delta_\sigma A/T - \delta_K A$ & $\rho\varepsilon\,T T_k/(T_k - T)$ & $\rho\varepsilon/T$ \\
+heat mixing, buoyancy & $\nabla(\delta_\sigma A/\theta) - \nabla\Pi\,\delta_K A$ & $\rho c_p K_h\theta^2$ & $\rho c_p K_h|\nabla\theta|^2/\theta^2$ \\
+TKE transport & $\nabla(\delta_K A)$ & $\rho K_k k T_k$ & $\to 0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The eddy coefficients $\nu_t = c_k l\sqrt k$, $K_h$, $K_k$, the mixing length $l$ and $\varepsilon$
+may depend on the state in any way; the structure only requires that they are non-negative.
+
+% ==============================================================================
+\section{The closed dry equations}
+% ==============================================================================
+
+Adding the reversible part (advection, pressure gradient, gravity, Coriolis force; $K$ advected as
+a density) gives
+\begin{align}
+\partial_t\mb + \nabla\!\cdot\!(\mb\otimes\ub + p\,\mathbf I) + 2\bm\Omega\times\mb
+ &= -\rho\nabla\Phi + \nabla\!\cdot\!\big(2\rho\nu_t\D(\ub)\big), \\
+\partial_t\rho + \nabla\!\cdot\!(\rho\ub) &= 0, \\
+\rho\Big(\partial_t\theta + \ub\cdot\nabla\theta\Big) &= \nabla\!\cdot\!(\rho K_h\nabla\theta) + \frac{\rho\varepsilon}{c_p\Pi}, \\
+\partial_t K + \nabla\!\cdot\!(K\ub) &= \nabla\!\cdot\!(\rho K_k\nabla k) + P_s + P_b - \rho\varepsilon ,
+\end{align}
+with $P_s = 2\rho\nu_t|\D(\ub)|^2$, $P_b = \rho c_p K_h\nabla\Pi\cdot\nabla\theta$. The energy is
+conserved,
+\begin{equation}
+\frac{\dd E}{\dd t} = \{E, E\} + [E, \mathcal S] = 0 ,
+\end{equation}
+because every conversion appears twice with opposite signs:
+\begin{center}
+\begin{tabular}{lcccc}
+\toprule
+ & kinetic & TKE & internal + potential \\
+\midrule
+shear production & $-P_s$ & $+P_s$ & \\
+buoyancy exchange & & $+P_b$ & $-P_b$ (via the heat-flux divergence) \\
+dissipation & & $-\rho\varepsilon$ & $+\rho\varepsilon$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+and the entropy production is
+\begin{equation}
+\frac{\dd\mathcal S}{\dd t} = \int \Big( \frac{\rho\varepsilon}{T} + \rho c_p K_h\frac{|\nabla\theta|^2}{\theta^2} \Big)\dd V \;\ge\; 0 .
+\end{equation}
+
+\paragraph{Flux Richardson number.} In local equilibrium $P_s + P_b = \rho\varepsilon$. With
+$Ri_f = -P_b/P_s$ in stable stratification,
+\begin{equation}
+\rho\varepsilon = (1 - Ri_f)\,P_s, \qquad -P_b = Ri_f\,P_s :
+\end{equation}
+of the kinetic energy taken from the mean flow, the fraction $1 - Ri_f$ becomes heat and the fraction
+$Ri_f$ potential energy -- the mixing raises the centre of mass of the stratified fluid. Only the first
+part is a heating.
+
+% ==============================================================================
+\section{Boussinesq column}
+% ==============================================================================
+
+For a horizontally homogeneous Boussinesq column ($\rho = \rho_0$, $w = 0$) with the linear Exner
+function of the reference state, $\Pi = 1 - g z/(c_p\theta_0)$, the internal plus potential energy is
+$\rho_0 c_p\Pi\theta = \rho_0(c_p\theta - g z\theta/\theta_0)$ and the entropy $\rho_0 c_p\ln\theta$.
+The brackets reduce to
+\begin{center}
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{lll}
+\toprule
+process & force $X_A$ & $\lambda$ \\
+\midrule
+shear production & $\partial_z(\delta_u A/\rho_0) - \partial_z u\;\delta_k A/\rho_0$ & $\rho_0 K_m T_k$ \\
+heat mixing, buoyancy & $\partial_z\phi_A - \Pi'\,\delta_k A/\rho_0$, \ $\phi_A = \delta_\theta A/(\rho_0 c_p)$ & $\rho_0 c_p K_h\theta^2$ \\
+dissipation & $\phi_A/\Pi - \delta_k A/\rho_0$ & $\rho_0\varepsilon\,T T_k/(T_k - T)$ \\
+TKE transport & $\partial_z(\delta_k A/\rho_0)$ & $\rho_0 K_k k T_k$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+with $\Pi' = -g/(c_p\theta_0)$ and $P_b = -(g/\theta_0)K_h\partial_z\theta$. This is the single-column
+model of the companion note \cite{Knoth2026}, whose time discretization keeps the energy budget
+exactly.
+
+% ==============================================================================
+\section{Moist air}
+% ==============================================================================
+
+\subsection{State and energy}
+
+For moist air we use the partial densities of dry air, water vapour and cloud water,
+\begin{equation}
+x = (\mb,\; \rho_d,\; \rho_v,\; \rho_l,\; \sigma,\; K), \qquad \rho = \rho_d + \rho_v + \rho_l,
+\end{equation}
+and the energy
+\begin{equation}
+E[x] = \int\Big( \frac{|\mb|^2}{2\rho} + \rho\Phi + e(\rho_d,\rho_v,\rho_l,\sigma) + K \Big)\dd V, \qquad
+\frac{\delta E}{\delta\rho_j} = -\tfrac12|\ub|^2 + \Phi + \mu_j, \qquad \frac{\delta E}{\delta\sigma} = T ,
+\end{equation}
+with the chemical potentials $\mu_j = \partial e/\partial\rho_j$ \cite{Bannon2002}. Because all species
+carry the potential $\Phi$, the weight of condensate is part of the energy and of the momentum
+equation; the equation of state of the mixture contains the virtual-temperature effect.
+
+\subsection{Phase changes}
+
+Condensation is driven by the affinity $\mathcal A = \mu_v - \mu_l$. With the force
+\begin{equation}
+X_A = \delta_{\rho_v}A - \delta_{\rho_l}A - \frac{\mathcal A}{T}\,\delta_\sigma A, \qquad
+\lambda = \Lambda_c T \ge 0 ,
+\end{equation}
+$X_E = (\mu_v + \Phi) - (\mu_l + \Phi) - \mathcal A = 0$ and $X_{\mathcal S} = -\mathcal A/T$. The bracket
+gives the condensation rate $\dot c = \Lambda_c\mathcal A$,
+\begin{equation}
+\partial_t\rho_v = -\dot c, \qquad \partial_t\rho_l = +\dot c, \qquad \partial_t\sigma = \frac{\dot c\,\mathcal A}{T} = \Lambda_c\frac{\mathcal A^2}{T} \ge 0 :
+\end{equation}
+total water is conserved, the latent heat is released without changing the energy, and entropy is
+produced as long as the air is not in phase equilibrium. A finite $\Lambda_c$ is a relaxation towards
+saturation; $\Lambda_c \to \infty$ is saturation adjustment.
+
+\subsection{Turbulent mixing of moist air}
+
+Turbulent mixing transports the specific humidities $q_j = \rho_j/\rho$ together with the heat. Each
+transported quantity gets a bracket of the form of Sect.~4.3, with a force that combines
+$\nabla(\delta_{\rho_j}A - \delta_{\rho_d}A)$ and the TKE derivative so that $X_E = 0$. The TKE exchange
+term is then the moist buoyancy production. For unsaturated air it reduces to
+\begin{equation}
+P_b = -\rho\,\frac{g}{\theta_v} K_h\,\partial_z\theta_v, \qquad \theta_v \approx \theta(1 + 0.608\,q_v - q_l),
+\end{equation}
+in hydrostatic balance; in saturated air the mixing of the conserved variables (total water and liquid
+water potential temperature) together with the phase-change bracket gives the larger buoyancy
+production of saturated parcels. Writing these brackets out in full, including the cross terms
+between heat and water fluxes, is the next step for a moist energy-consistent closure.
+
+\subsection{Precipitation}
+
+Precipitation falls relative to the air with a terminal velocity $v_t$. Its flux
+$-\rho_r v_t\hat{\mathbf z}$ leaves the domain at the ground with its potential energy and enthalpy;
+the atmosphere is then an open system, and the energy budget contains these boundary fluxes. Inside the
+domain the frictional heating of the falling drops, $\rho_r g v_t$, is a dissipation that converts
+potential energy into heat. Evaporation of rain below cloud base is described by the phase-change
+bracket and produces cold pools, whose spreading generates shear and TKE.
+
+% ==============================================================================
+\section{Consequences for models}
+% ==============================================================================
+
+\begin{enumerate}
+\item The heat equation contains the divergence of the turbulent heat flux and the dissipative heating
+$\varepsilon/(c_p\Pi)$, but no buoyancy term. A heating $-P_b/c_p$ would count the conversion to
+potential energy twice.
+\item The dissipation removed from the TKE must be the heat added to the air -- in a discretization the
+realized dissipation of the time step.
+\item Shear and buoyancy production must be computed from the fluxes that actually change the resolved
+fields; then the conversions cancel exactly, also discretely.
+\item The energy must be the total energy with $c_p\Pi\theta$ (internal plus potential energy), not
+$c_p\theta$; the temperature conjugate to $\theta$ as entropy variable is $T = \Pi\theta$.
+\end{enumerate}
+
+% ==============================================================================
+\begin{thebibliography}{99}
+\small
+
+\bibitem{Bannon2002}
+Bannon, P.~R., 2002: Theoretical foundations for models of moist convection.
+\textit{J. Atmos. Sci.}, 59, 1967--1982.
+
+\bibitem{Gassmann2008}
+Gassmann, A. and H.-J. Herzog, 2008: Towards a consistent numerical compressible non-hydrostatic model
+using generalized Hamiltonian tools. \textit{Quart. J. Roy. Meteor. Soc.}, 134, 1597--1613.
+
+\bibitem{Grmela1997a}
+Grmela, M. and H.~C. \"Ottinger, 1997: Dynamics and thermodynamics of complex fluids. I. Development of a
+general formalism. \textit{Phys. Rev. E}, 56, 6620--6632.
+
+\bibitem{Grmela1997b}
+\"Ottinger, H.~C. and M.~Grmela, 1997: Dynamics and thermodynamics of complex fluids. II. Illustrations of
+a general formalism. \textit{Phys. Rev. E}, 56, 6633--6655.
+
+\bibitem{Knoth2026}
+Knoth, O., 2026: An energy-consistent single-column TKE model for the GABLS1 stable boundary layer.
+\texttt{TKE.jl}, \url{https://github.com/OsKnoth/TKE.jl}.
+
+\bibitem{Morrison1986}
+Morrison, P.~J., 1986: A paradigm for joined Hamiltonian and dissipative systems.
+\textit{Physica D}, 18, 410--419.
+
+\bibitem{Nambu1973}
+Nambu, Y., 1973: Generalized Hamiltonian dynamics. \textit{Phys. Rev. D}, 7, 2405--2412.
+
+\bibitem{Nevir1993}
+N\'evir, P. and R.~Blender, 1993: A Nambu representation of incompressible hydrodynamics using helicity
+and enstrophy. \textit{J. Phys. A}, 26, L1189--L1193.
+
+\bibitem{Nevir2004}
+N\'evir, P., 2004: Ertel's vorticity theorems, the particle relabelling symmetry and the energy--vorticity
+theory of fluid mechanics. \textit{Meteor. Z.}, 13, 485--498.
+
+\bibitem{NevirSommer2009}
+N\'evir, P. and M.~Sommer, 2009: Energy--vorticity theory of ideal fluid mechanics.
+\textit{J. Atmos. Sci.}, 66, 2073--2084.
+
+\bibitem{Ottinger2005}
+\"Ottinger, H.~C., 2005: \textit{Beyond Equilibrium Thermodynamics}. Wiley, Hoboken.
+
+\bibitem{Pope2000}
+Pope, S.~B., 2000: \textit{Turbulent Flows}. Cambridge University Press.
+
+\bibitem{Shepherd1990}
+Shepherd, T.~G., 1990: Symmetries, conservation laws, and Hamiltonian structure in geophysical fluid
+dynamics. \textit{Adv. Geophys.}, 32, 287--338.
+
+\bibitem{SommerNevir2009}
+Sommer, M. and P.~N\'evir, 2009: A conservative scheme for the shallow-water system on a staggered
+geodesic grid based on a Nambu representation. \textit{Quart. J. Roy. Meteor. Soc.}, 135, 485--494.
+
+\end{thebibliography}
+\end{document}

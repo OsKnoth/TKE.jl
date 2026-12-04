@@ -7,32 +7,32 @@ Physically and mathematically based TKE in weather models.
 
 Single-column model with a prognostic turbulent kinetic energy (1.5-order closure) for the stable
 atmospheric boundary layer, aimed at the GABLS1 case (Beare et al. 2006, Cuxart et al. 2006).
-
-* scheme `:v2` — the original script `original/generic_gabls1_scm-v2.jl`, reproduced bit for bit;
-* scheme `:consistent` — the same closure with a discrete total-energy budget
-  (kinetic + TKE + internal + potential energy) that closes to round-off, backward-Euler diffusion and
-  implicit surface fluxes; stable from Δz = 12.5 m to 0.4 m and Δt up to 60 s.
+The column physics conserves the total energy — kinetic energy, TKE, internal and potential energy —
+exactly in the discretization: implicit vertical diffusion and surface fluxes, shear and buoyancy
+production from the fluxes of the time step, fully implicit dissipation whose realized rate heats the
+air. The discrete energy budget closes to round-off; the scheme is stable from Δz = 12.5 m to 0.4 m
+and for time steps up to 60 s.
 
 ```julia
 using TKE
-r = run_scm(gabls1())          # GABLS1: 400 m, Δz = 6.25 m, Δt = 10 s, 9 h
-TKE.summary_table(r)           # last-hour means of u*, <w'θ'>₀, h, low-level jet
-run_scm(gabls1_v2())           # the original script
+r = run_scm(gabls1())                        # GABLS1: 400 m, Δz = 6.25 m, Δt = 10 s, 9 h
+TKE.summary_table(r)                         # last-hour means of u*, <w'θ'>₀, h, low-level jet
+run_scm(gabls1(nz = 256, c_k = 0.7^(1/3)))   # Δz = 1.5625 m, log-law consistent constants
 ```
 
 ```
-julia --project=. -e 'using Pkg; Pkg.test()'             # tests (incl. regression against the original)
-julia --project=examples examples/gabls1.jl              # GABLS1 runs, figures and tables in docs/src/assets
-julia --project=docs docs/make.jl                        # documentation in docs/build (online: https://osknoth.github.io/TKE.jl/dev/)
+julia --project=. -e 'using Pkg; Pkg.test()'                # tests
+julia --project=examples examples/gabls1.jl [outdir]        # GABLS1 run, CSV files and a figure
+julia --project=examples Documentation/make_figures.jl      # all figures and tables of the notes
+julia --project=docs docs/make.jl                           # documentation in docs/build
 ```
 
-The documentation contains the model and its energetics, a review of the original script and notes,
-the GABLS1 results (schemes, energy budget, resolution and closure constants) and proposals for the
-next steps.
-
-`original/` holds the material the package started from: the script `generic_gabls1_scm-v2.jl` and the
-notes `generic_gabls1_scm-v3` (GABLS literature and model) and `generic_tke_geophysical_fluids-v3`
-(TKE, total energy and the GENERIC formalism), LaTeX sources and PDFs.
+* `Documentation/` — two notes (LaTeX and PDF): *An energy-consistent single-column TKE model for the
+  GABLS1 stable boundary layer* and *Turbulent kinetic energy, total energy and entropy: a GENERIC
+  formulation of TKE closures*.
+* Online documentation: https://osknoth.github.io/TKE.jl/dev/ — model and energetics, GABLS1
+  results, outlook, API.
+* `original/` — the script and notes the package started from (kept for reference).
 
 ## License
 

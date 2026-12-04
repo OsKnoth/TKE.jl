@@ -2,9 +2,8 @@
     Params(; kw...)
 
 All parameters of the column model. The defaults are the GABLS1 specification
-(400 m domain, 6.25 m grid, TKE initialised with `0.4 (1 - z/250)^3`) combined with the
-closure constants and the surface layer of the original `v2` script, and the energy-consistent
-scheme. `gabls1_v2()` returns the exact set-up of the original script.
+(400 m domain, 6.25 m grid, TKE initialised with `0.4 (1 - z/250)^3`), the closure constants of
+the documentation, backward-Euler diffusion and implicit surface fluxes.
 """
 Base.@kwdef struct Params
     # domain and time
@@ -46,7 +45,7 @@ Base.@kwdef struct Params
 end
 
 """GABLS1 specification with the energy-consistent scheme, backward-Euler diffusion and implicit
-surface fluxes (keyword arguments override; `w_impl = 0.5, sfc_implicit = false` is the v2 time stepping)."""
+surface fluxes (keyword arguments override)."""
 gabls1(; kw...) = Params(; kw...)
 
 """The exact set-up of the original `generic_gabls1_scm-v2.jl` (800 m, 5 m grid, TKE ∝ (1-z/250)^2)."""

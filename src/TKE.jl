@@ -4,13 +4,9 @@
 Single-column model with a prognostic turbulent kinetic energy (1.5-order closure) for the
 GABLS1 stable boundary layer (Beare et al. 2006, Cuxart et al. 2006).
 
-Two time-stepping schemes share the closure and the surface layer:
-
-* `:v2`         – the original `generic_gabls1_scm-v2.jl`, reproduced operation by operation
-                  (regression-tested against the original file);
-* `:consistent` – the same closure with a discrete total-energy budget that closes to round-off:
-                  shear and buoyancy production from the Crank–Nicolson midpoint fluxes, fully
-                  implicit dissipation whose realized rate heats θ, no extra `-P_b/c_p` heating.
+The column physics conserves the total energy (kinetic + TKE + internal + potential) exactly in the
+discretization: θ-weighted implicit diffusion, shear and buoyancy production from the fluxes of the
+step, fully implicit dissipation whose realized rate heats θ, implicit bulk surface fluxes.
 """
 module TKE
 

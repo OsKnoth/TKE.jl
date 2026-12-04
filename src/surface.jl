@@ -2,7 +2,7 @@
     surface_fluxes(p, g, st, theta_s) -> (ustar, thstar, tau_x, tau_y, wth0)
 
 Monin–Obukhov surface layer between the surface and the first cell centre with the
-Businger–Dyer stable functions `ψ_m = -β_m ζ`, `ψ_h = -β_h ζ` (fixed-point iteration, as in v2).
+Businger–Dyer stable functions `ψ_m = -β_m ζ`, `ψ_h = -β_h ζ` (fixed-point iteration).
 `tau_x, tau_y` are the kinematic momentum fluxes `<w'u'>_0, <w'v'>_0`, `wth0 = <w'θ'>_0`.
 """
 function surface_fluxes(p::Params, g::Grid, st::State, theta_s::Float64)

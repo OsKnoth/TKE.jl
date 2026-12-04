@@ -1,7 +1,7 @@
 """
     closure(p, g, st) -> (; Km, Kh, Kk, eps, lm, Ri)
 
-1.5-order TKE closure of v2. At faces: `l = min(l_Blackadar, c_b sqrt(k)/N)`, `K_m = c_k l sqrt(k) f_stab(Ri)`,
+1.5-order TKE closure. At faces: `l = min(l_Blackadar, c_b sqrt(k)/N)`, `K_m = c_k l sqrt(k) f_stab(Ri)`,
 `K_h = c_h K_m`, `K_k = c_e K_m`. At cells: mixing length `lm` and dissipation `eps = c_eps k^(3/2)/lm`.
 """
 function closure(p::Params, g::Grid, st::State)

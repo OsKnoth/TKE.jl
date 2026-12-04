@@ -1,4 +1,4 @@
-"""Thomas algorithm for `a[i] x[i-1] + b[i] x[i] + c[i] x[i+1] = d[i]` (as in v2)."""
+"""Thomas algorithm for `a[i] x[i-1] + b[i] x[i] + c[i] x[i+1] = d[i]`."""
 function solve_tridiagonal!(x::Vector{Float64}, a::Vector{Float64}, b::Vector{Float64},
                             c::Vector{Float64}, d::Vector{Float64})
     n = length(d)
