@@ -2,6 +2,9 @@
 
 Physically and mathematically based TKE in weather models.
 
+[![CI](https://github.com/OsKnoth/TKE.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/OsKnoth/TKE.jl/actions/workflows/CI.yml)
+[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://osknoth.github.io/TKE.jl/dev/)
+
 Single-column model with a prognostic turbulent kinetic energy (1.5-order closure) for the stable
 atmospheric boundary layer, aimed at the GABLS1 case (Beare et al. 2006, Cuxart et al. 2006).
 
@@ -20,7 +23,7 @@ run_scm(gabls1_v2())           # the original script
 ```
 julia --project=. -e 'using Pkg; Pkg.test()'             # tests (incl. regression against the original)
 julia --project=examples examples/gabls1.jl              # GABLS1 runs, figures and tables in docs/src/assets
-julia --project=docs docs/make.jl                        # documentation in docs/build
+julia --project=docs docs/make.jl                        # documentation in docs/build (online: https://osknoth.github.io/TKE.jl/dev/)
 ```
 
 The documentation contains the model and its energetics, a review of the original script and notes,

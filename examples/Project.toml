@@ -1,3 +1,6 @@
 [deps]
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
 TKE = "9f9df5a8-7c7a-4df0-9b51-4ee839c4e4ea"
+
+[sources]
+TKE = {path = ".."}
