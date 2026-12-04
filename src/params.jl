@@ -39,14 +39,10 @@ Base.@kwdef struct Params
     k_min::Float64 = 1e-5           # TKE floor [m^2/s^2]
     ri_fac::Float64 = 4.0           # f_stab = 1/(1 + ri_fac Ri); 0 switches it off
     # numerics
-    scheme::Symbol = :consistent    # :v2 or :consistent
-    w_impl::Float64 = 1.0           # implicitness of the vertical diffusion (1/2 CN, 1 backward Euler; :consistent only)
-    sfc_implicit::Bool = true       # implicit bulk surface fluxes (:consistent only)
+    w_impl::Float64 = 1.0           # implicitness of the vertical diffusion (1/2 Crank–Nicolson, 1 backward Euler)
+    sfc_implicit::Bool = true       # implicit bulk surface fluxes
 end
 
-"""GABLS1 specification with the energy-consistent scheme, backward-Euler diffusion and implicit
+"""GABLS1 specification with backward-Euler diffusion and implicit
 surface fluxes (keyword arguments override)."""
 gabls1(; kw...) = Params(; kw...)
-
-"""The exact set-up of the original `generic_gabls1_scm-v2.jl` (800 m, 5 m grid, TKE ∝ (1-z/250)^2)."""
-gabls1_v2(; kw...) = Params(; H = 800.0, nz = 160, tke0_exp = 2, scheme = :v2, kw...)

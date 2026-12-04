@@ -13,7 +13,7 @@ module TKE
 using LinearAlgebra
 using Printf
 
-export Params, gabls1, gabls1_v2, Grid, State, init_state, run_scm, step!,
+export Params, gabls1, Grid, State, init_state, run_scm, step!,
        write_profiles, write_timeseries, summary_table
 
 include("params.jl")

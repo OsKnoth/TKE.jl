@@ -32,7 +32,6 @@ julia --project=docs docs/make.jl                           # documentation in d
   formulation of TKE closures*.
 * Online documentation: https://osknoth.github.io/TKE.jl/dev/ — model and energetics, GABLS1
   results, outlook, API.
-* `original/` — the script and notes the package started from (kept for reference).
 
 ## License
 

@@ -20,69 +20,17 @@ end
 kinetic(p, g, st) = p.rho0 * g.dz * sum(0.5 .* (st.u .^ 2 .+ st.v .^ 2))
 
 # ------------------------------------------------------------------------------------------
-# Irreversible step, original v2 scheme (operation by operation as in generic_gabls1_scm-v2.jl)
+# Irreversible column physics
 # ------------------------------------------------------------------------------------------
-function irreversible_v2!(p::Params, g::Grid, st::State)
-    nz, dz, dt = g.nz, g.dz, p.dt
-    theta_s = p.theta_sfc0 + p.cooling * st.t
-    ustar, _, tau_x, tau_y, wth0 = surface_fluxes(p, g, st, theta_s)
-    c = closure(p, g, st)
-    nu_t, kappa_t, kappa_k, eps = c.Km, c.Kh, c.Kk, c.eps
-
-    u_old = copy(st.u)
-    v_old = copy(st.v)
-    zero_src = zeros(nz)
-    cn_diffusion!(st.u, nu_t, tau_x, zero_src, dt, dz)
-    cn_diffusion!(st.v, nu_t, tau_y, zero_src, dt, dz)
-    u_mid = 0.5 .* (u_old .+ st.u)
-    v_mid = 0.5 .* (v_old .+ st.v)
-
-    Ps_face = zeros(nz + 1)
-    for f in 2:nz
-        dudz = (u_mid[f] - u_mid[f-1]) / dz
-        dvdz = (v_mid[f] - v_mid[f-1]) / dz
-        Ps_face[f] = nu_t[f] * (dudz^2 + dvdz^2)
-    end
-    Ps_face[1] = abs(hypot(tau_x, tau_y)) * hypot(u_mid[1], v_mid[1]) / g.zc[1]
-    Ps = [0.5 * (Ps_face[i] + Ps_face[i+1]) for i in 1:nz]
-
-    Pb_face = zeros(nz + 1)
-    Pb_face[1] = (p.g / p.theta0) * wth0
-    for f in 2:nz
-        dthdz = (st.theta[f] - st.theta[f-1]) / dz
-        Pb_face[f] = -(p.g / p.theta0) * kappa_t[f] * dthdz
-    end
-    Pb = [0.5 * (Pb_face[i] + Pb_face[i+1]) for i in 1:nz]
-
-    S_theta = [(eps[i] - Pb[i]) / p.cp for i in 1:nz]
-    cn_diffusion!(st.theta, kappa_t, wth0, S_theta, dt, dz)
-
-    S_tke = zeros(nz)
-    for i in 1:nz
-        k_curr = max(st.k[i], p.k_min)
-        S_tke[i] = (Ps[i] + Pb[i] - eps[i]) / (1.0 + dt * eps[i] / k_curr)
-    end
-    cn_diffusion!(st.k, kappa_k, 0.0, S_tke, dt, dz)
-    clip = 0.0
-    for i in 1:nz
-        kn = max(st.k[i], p.k_min)
-        clip += kn - st.k[i]
-        st.k[i] = kn
-    end
-    return (; ustar, wth0, tau0 = hypot(tau_x, tau_y), c, Ps, Pb, eps,
-            clip = p.rho0 * dz * clip)
-end
-
-# ------------------------------------------------------------------------------------------
-# Irreversible step, energy-consistent scheme
-# ------------------------------------------------------------------------------------------
-#  KE  : Crank–Nicolson; the loss  -Σ K_m |Δu_mid|²/dz  and the surface work  u_mid·τ0  go to TKE.
-#  θ   : Crank–Nicolson diffusion only; P_b = (g/θ0) × (CN heat flux at the faces, surface included)
+#  All diffusions: θ-method with weight w (φ_w = w φⁿ⁺¹ + (1-w) φⁿ), diffusivities of level n.
+#  KE  : the loss  K_m |Δu_w|²/dz², the surface work  -u_w·τ0  and the numerical damping
+#        (w - 1/2)|Δu|²/dt go to TKE.
+#  θ   : diffusion only; P_b = (g/θ0) × (heat flux at the faces, surface included)
 #        equals the gain of potential energy -g z θ/θ0 exactly (summation by parts).
-#  k   : CN diffusion, explicit P_s + P_b, dissipation c_eps sqrt(kⁿ)/l · kⁿ⁺¹ fully implicit.
+#  k   : diffusion, explicit P_s + P_b, dissipation c_eps sqrt(kⁿ)/l · kⁿ⁺¹ fully implicit.
 #  heat: the realized dissipation ε = c_eps sqrt(kⁿ)/l · kⁿ⁺¹ heats θ by ε/(c_p Π).
 #  ⇒  ΔE = W_geo + ρ0 c_p <w'θ'>_0 dt + (TKE added by the floor k_min)   to round-off.
-function irreversible_consistent!(p::Params, g::Grid, st::State)
+function irreversible!(p::Params, g::Grid, st::State)
     nz, dz, dt = g.nz, g.dz, p.dt
     theta_s = p.theta_sfc0 + p.cooling * st.t
     ustar, _, tau_x, tau_y, wth0 = surface_fluxes(p, g, st, theta_s)
@@ -154,7 +102,7 @@ end
     step!(p, g, st) -> diagnostics
 
 Strang splitting `R(dt/2) ∘ I(dt) ∘ R(dt/2)` of the exact Coriolis rotation `R` and the
-irreversible column physics `I` of the chosen scheme. Returns the surface fluxes, the closure,
+irreversible column physics `I`. Returns the surface fluxes, the closure,
 the production terms, the work `W` of the geostrophic pressure gradient (kinetic energy change of
 the rotations), the surface heat input `Q = ρ0 c_p <w'θ'>_0 dt` and the TKE added by the floor.
 """
@@ -162,9 +110,7 @@ function step!(p::Params, g::Grid, st::State)
     ke0 = kinetic(p, g, st)
     coriolis!(p, st, 0.5 * p.dt)
     W = kinetic(p, g, st) - ke0
-    d = p.scheme === :v2 ? irreversible_v2!(p, g, st) :
-        p.scheme === :consistent ? irreversible_consistent!(p, g, st) :
-        error("unknown scheme $(p.scheme)")
+    d = irreversible!(p, g, st)
     ke1 = kinetic(p, g, st)
     coriolis!(p, st, 0.5 * p.dt)
     W += kinetic(p, g, st) - ke1
@@ -215,7 +161,7 @@ function run_scm(p::Params = gabls1(); verbose::Bool = true)
     ts = NamedTuple[]
     hourly = Dict{Int,State}(0 => copy(st))
     d = nothing
-    verbose && @printf("TKE.jl  scheme = %s  H = %g m  dz = %g m  dt = %g s\n", p.scheme, p.H, g.dz, p.dt)
+    verbose && @printf("TKE.jl  H = %g m  dz = %g m  dt = %g s  w = %g\n", p.H, g.dz, p.dt, p.w_impl)
     for n in 1:nsteps
         d = step!(p, g, st)
         W += d.W
