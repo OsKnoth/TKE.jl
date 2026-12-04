@@ -1,0 +1,10 @@
+Manifest.toml
+/docs/build/
+/docs/Manifest.toml
+/examples/Manifest.toml
+.DS_Store
+*.aux
+*.log
+*.out
+*.toc
+*.synctex.gz

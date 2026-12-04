@@ -1,0 +1,492 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts,amsthm}
+\usepackage{geometry}
+\usepackage{bm}
+\usepackage{mathtools}
+\usepackage{hyperref}
+\usepackage{booktabs}
+
+\geometry{margin=1in}
+
+\title{\textbf{Turbulent Kinetic Energy, Total Energy, and Geophysical Fluid Dynamics:\\ From Nambu Brackets to the Moist GENERIC Formalism}}
+\author{Theoretical Synthesis \& Mathematical Formulation}
+\date{}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This document provides a rigorous theoretical synthesis of the relationship between Turbulent Kinetic Energy (TKE) and Total Energy in fluid dynamics, with a specific focus on Geophysical Fluid Dynamics (GFD). Starting from statistical Reynolds decomposition, we examine why TKE cannot be derived purely from conservative Hamiltonian or Nambu formulations, and how the General Equation for the Non-Equilibrium Reversible-Irreversible Coupling (GENERIC) framework bridges conservative Nambu dynamical cores with irreversible subgrid turbulence closures. We derive the explicit symmetric friction matrix $M(x)$ incorporating shear production, viscous dissipation, buoyancy/diapycnal mixing, and spatial transport, culminating in the complete moist GENERIC and N\'evir--Sommer moist Nambu formulation.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{Turbulent Kinetic Energy vs. Total Energy}
+% ==============================================================================
+
+\subsection{Physical vs. Statistical Quantities}
+From a fundamental thermodynamic and mechanical perspective, a fluid possesses only instantaneous kinetic energy ($\frac{1}{2}\rho |\mathbf{u}|^2$), internal thermal energy ($\rho e$), and gravitational potential energy ($\rho \Phi$). \textbf{Turbulent Kinetic Energy (TKE)} is not a fundamental thermodynamic state variable; rather, it is a statistical variance arising from a scale or ensemble decomposition of the velocity field.
+
+Applying Reynolds decomposition, the instantaneous velocity vector $\mathbf{u}(\mathbf{x}, t)$ is partitioned into an ensemble- or time-averaged mean component $\mathbf{U}$ and a fluctuating turbulent component $\mathbf{u}'$:
+\begin{equation}
+    \mathbf{u} = \mathbf{U} + \mathbf{u}', \qquad \overline{\mathbf{u}'} = \mathbf{0}.
+\end{equation}
+Squaring the velocity and averaging eliminates the cross-term ($\overline{\mathbf{U} \cdot \mathbf{u}'} = 0$), splitting the mean total kinetic energy per unit mass into two distinct reservoirs:
+\begin{equation}
+    \underbrace{\frac{1}{2}\overline{u_i u_i}}_{\text{Total Kinetic Energy}} = \underbrace{\frac{1}{2}U_i U_i}_{\text{Mean Kinetic Energy (MKE)}} + \underbrace{\frac{1}{2}\overline{u'_i u'_i}}_{\text{Turbulent Kinetic Energy } (k)}.
+\end{equation}
+
+In contrast, \textbf{Total Energy} ($E$) is a true physical invariant governed by the First Law of Thermodynamics. In a compressible, stratified fluid, total energy density encompasses all macroscopic and microscopic energy forms:
+\begin{equation}
+    \mathcal{E}_{\text{tot}} = \underbrace{\frac{1}{2}\rho |\mathbf{U}|^2}_{\text{MKE}} + \underbrace{\rho k}_{\text{TKE } (K)} + \underbrace{\rho \Phi}_{\text{Potential}} + \underbrace{\rho e}_{\text{Internal}}.
+\end{equation}
+
+\subsection{Treatment Across Simulation Paradigms}
+Because turbulence spans a vast range of scales, numerical methods treat $k$ differently depending on where the resolution cutoff lies \cite{pope2000}:
+\begin{itemize}
+    \item \textbf{Direct Numerical Simulation (DNS):} All spatial and temporal scales down to the Kolmogorov microscale are resolved directly; no statistical decomposition is performed, so $k$ is not introduced as a separate variable.
+    \item \textbf{Large Eddy Simulation (LES):} Spatial filtering resolves energy-containing eddies directly while parameterizing subgrid-scale (SGS) motions. Subgrid TKE ($k_{\text{sgs}}$) represents only the kinetic energy of unresolved eddies smaller than the filter width $\Delta$.
+    \item \textbf{Reynolds-Averaged Navier--Stokes (RANS):} All turbulent fluctuations are averaged out, requiring a prognostic transport equation for $k$ (e.g., $k$--$\varepsilon$ or $k$--$\omega$ closures) to parameterize the unknown Reynolds stress tensor $\boldsymbol{\tau}_R = -\rho \overline{\mathbf{u}' \otimes \mathbf{u}'}$.
+\end{itemize}
+
+Within the Kolmogorov energy cascade, TKE acts as an intermediate energy buffer:
+\begin{equation}
+    \text{Mean / Available Potential Energy} \xrightarrow{\text{Production } (P_s + P_b)} \text{TKE } (K) \xrightarrow{\text{Dissipation } (\varepsilon)} \text{Internal Energy } (\rho e).
+\end{equation}
+
+% ==============================================================================
+\section{Hamiltonian and Nambu Formulations in Geophysical Fluid Dynamics}
+% ==============================================================================
+
+\subsection{The N\'evir--Blender Nambu Formulation}
+In Geophysical Fluid Dynamics (GFD), the ideal (inviscid, adiabatic) dynamics of planetary atmospheres and oceans possess a non-canonical Hamiltonian structure \cite{morrison1986}. N\'evir and Blender \cite{nevir1993,nevir2004} reformulated these dynamics using Nambu mechanics \cite{nambu1973}, expressing the time evolution of any functional $F[x]$ via a trilinear, totally antisymmetric Nambu bracket:
+\begin{equation}
+    \frac{\partial F}{\partial t} = \{F, H, Z\},
+\end{equation}
+where:
+\begin{itemize}
+    \item $H$ is the \textbf{Hamiltonian} representing conserved Total Energy (kinetic + potential + internal energy).
+    \item $Z$ is a \textbf{Casimir invariant}, typically Potential Enstrophy ($Z = \frac{1}{2}\int \rho q^2 \, dV$, where $q$ is Ertel potential vorticity) or Helicity in 3D, which lies in the kernel of the underlying Poisson tensor.
+\end{itemize}
+
+Because $\{F, H, Z\}$ is cyclic and skew-symmetric in all arguments, both Total Energy and Potential Enstrophy are automatically conserved:
+\begin{equation}
+    \frac{dH}{dt} = \{H, H, Z\} = 0, \qquad \frac{dZ}{dt} = \{Z, H, Z\} = 0.
+\end{equation}
+
+\subsection{Why TKE Cannot Be Derived from a Pure Nambu Bracket}
+Attempting to derive the prognostic TKE equation directly from a pure Nambu formulation fails for two fundamental theoretical reasons:
+\begin{enumerate}
+    \item \textbf{Absence of Irreversible Dissipation:} Nambu brackets generate strictly time-reversible, conservative flows. They contain no mechanism for viscous dissipation ($\varepsilon > 0$) or entropy production ($\frac{dS}{dt} \ge 0$), which govern the terminal sink of the TKE budget.
+    \item \textbf{Absence of Coarse-Graining / Scale Separation:} A Nambu bracket evolves the exact instantaneous state on an infinite-dimensional phase manifold. TKE emerges only after applying a statistical or spatial filtering operator that partitions the state into resolved mean fields and unresolved subgrid fluctuations.
+\end{enumerate}
+In planetary flows, large-scale quasi-2D turbulence exhibits an \emph{inverse} energy cascade governed by the Nambu Casimir $Z$, whereas unresolved 3D boundary-layer and convective turbulence exhibits a \emph{forward} cascade into TKE. Attaching a standard TKE parameterization to a Nambu dynamical core without a thermodynamically consistent coupling violates energy conservation, leading to spurious climate drift \cite{gassmann2008}.
+
+% ==============================================================================
+\section{The GENERIC Formalism and the Role of TKE}
+% ==============================================================================
+
+\subsection{Master Equation and Degeneracy Conditions}
+To unite reversible Nambu/Hamiltonian mechanics with irreversible thermodynamics, Grmela and \"Ottinger developed the \textbf{GENERIC} formalism (\textit{General Equation for the Non-Equilibrium Reversible-Irreversible Coupling}) \cite{grmela1997a,grmela1997b,eldred2021}. For a state vector $x$, the time evolution is split into two orthogonal generators:
+\begin{equation}
+    \frac{\partial x}{\partial t} = \underbrace{L(x)\frac{\delta E}{\delta x}}_{\text{Reversible (Nambu/Poisson)}} + \underbrace{M(x)\frac{\delta \tilde{S}}{\delta x}}_{\text{Irreversible (Metric/Dissipative)}},
+\end{equation}
+where $E(x)$ is the Total Energy functional, $\tilde{S}(x)$ is the Generalized Entropy functional, $L(x)$ is an antisymmetric Poisson/Nambu operator ($L^T = -L$), and $M(x)$ is a symmetric, positive semi-definite friction matrix ($M^T = M \ge 0$).
+
+To strictly enforce the First and Second Laws of Thermodynamics, GENERIC imposes two \textbf{degeneracy (orthogonality) conditions}:
+\begin{equation}
+    L(x)\frac{\delta \tilde{S}}{\delta x} = 0, \qquad M(x)\frac{\delta E}{\delta x} = 0.
+\end{equation}
+The first condition ensures that reversible advection and Coriolis forces generate zero entropy. The second condition guarantees that irreversible friction, turbulent mixing, and dissipation \emph{strictly conserve Total Energy}, acting purely as energy-conversion pathways.
+
+\subsection{State Vector and Mesoscopic Turbulent Temperature ($T_k$)}
+Let the prognostic state vector for a dry, stratified geophysical fluid be:
+\begin{equation}
+    x = \begin{pmatrix} \mathbf{m} \\ \rho \\ s \\ K \end{pmatrix},
+\end{equation}
+where $\mathbf{m} = \rho \mathbf{u}$ is the resolved momentum density, $\rho$ is mass density, $s$ is thermodynamic entropy density, and $K = \rho k$ is TKE density.
+
+The Total Energy functional is defined as:
+\begin{equation}
+    E(x) = \int \left( \frac{|\mathbf{m}|^2}{2\rho} + \rho \Phi + e(\rho, s) + K \right) dV,
+\end{equation}
+where $e(\rho, s)$ is internal energy density satisfying the Gibbs relation $de = T\,ds + \mu\,d\rho$, with temperature $T = \frac{\partial e}{\partial s}$ and chemical potential $\mu = \frac{\partial e}{\partial \rho}$. Taking functional derivatives yields the energetic driving forces:
+\begin{equation}
+    \frac{\delta E}{\delta x} = \begin{pmatrix} \mathbf{u} \\ \mu - \frac{1}{2}|\mathbf{u}|^2 + \Phi \\ T \\ 1 \end{pmatrix}.
+\end{equation}
+
+In GENERIC, unresolved turbulent eddies represent mesoscopic mechanical degrees of freedom distinct from microscopic thermal motion. To place TKE cleanly inside the metric bracket, we define a \textbf{generalized entropy functional} $\tilde{S}(x)$ by assigning an effective mesoscopic turbulent temperature $T_k$ to the eddy reservoir:
+\begin{equation}
+    \tilde{S}(x) = \int \left( s + \frac{K}{T_k} \right) dV \implies \frac{\delta \tilde{S}}{\delta x} = \begin{pmatrix} \mathbf{0} \\ 0 \\ 1 \\ 1/T_k \end{pmatrix}.
+\end{equation}
+Taking the macroscopic mechanical limit $T_k \to \infty$ (signifying that eddies are macroscopic kinetic motion rather than thermal heat) recovers exact classical turbulence thermodynamics while preserving the symmetric metric structure of $M(x)$.
+
+% ==============================================================================
+\section{Explicit Construction of the Friction Matrix $M(x)$}
+% ==============================================================================
+
+To capture the complete subgrid TKE budget in geophysical flows, the total friction operator $M(x)$ is constructed as a sum of four symmetric, positive semi-definite blocks:
+\begin{equation}
+    M(x) = M_{\text{prod}} + M_{\text{diss}} + M_{\text{buoy}} + M_{\text{diff}},
+\end{equation}
+each independently satisfying $M_i \frac{\delta E}{\delta x} = 0$.
+
+\subsection{Shear Production ($M_{\text{prod}}$: Resolved KE $\to$ TKE)}
+Let $\mathbf{D}(\mathbf{u}) = \frac{1}{2}\left(\nabla \mathbf{u} + (\nabla \mathbf{u})^T\right)$ denote the resolved strain-rate tensor (assuming traceless shear for simplicity) and $\nu_t \ge 0$ be the turbulent eddy viscosity. The symmetric shear-production block coupling $\mathbf{m}$ and $K$ is:
+\begin{equation}
+    M_{\text{prod}} = \begin{pmatrix}
+        -\nabla \cdot \left( 2\rho \nu_t T_k \, \mathbf{D}(\cdot) \right) & 0 & 0 & \nabla \cdot \left( 2\rho \nu_t T_k \, \mathbf{D}(\mathbf{u})\cdot \right) \\
+        0 & 0 & 0 & 0 \\
+        0 & 0 & 0 & 0 \\
+        -2\rho \nu_t T_k \, \mathbf{D}(\mathbf{u}) : \nabla(\cdot) & 0 & 0 & 2\rho \nu_t T_k \, \mathbf{D}(\mathbf{u}) : \mathbf{D}(\mathbf{u})
+    \end{pmatrix}.
+\end{equation}
+Multiplying $M_{\text{prod}}$ by $\frac{\delta E}{\delta x}$ gives zero identically in every row, confirming that every joule extracted by Reynolds stresses enters $K$.
+
+\subsection{Viscous Dissipation ($M_{\text{diss}}$: TKE $\to$ Thermal Entropy)}
+Viscous dissipation $\varepsilon \ge 0$ converts TKE into internal heat. The symmetric dissipation block coupling $s$ and $K$ is:
+\begin{equation}
+    M_{\text{diss}} = \begin{pmatrix}
+        0 & 0 & 0 & 0 \\
+        0 & 0 & 0 & 0 \\
+        0 & 0 & \dfrac{\rho \varepsilon T}{T_k} & -\rho \varepsilon \\
+        0 & 0 & -\rho \varepsilon & \dfrac{\rho \varepsilon T_k}{T}
+    \end{pmatrix}.
+\end{equation}
+Checking the degeneracy condition $M_{\text{diss}} \frac{\delta E}{\delta x}$:
+\begin{align}
+    \text{Row 3:}\quad & \frac{\rho \varepsilon T}{T_k}(T) - \rho \varepsilon (1) \xrightarrow{T_k \to \infty} -\rho \varepsilon \quad (\text{Wait: let us balance } T_k \text{ exact!})
+\end{align}
+\textit{Exact Degeneracy Scaling:} To make $M_{\text{diss}} \frac{\delta E}{\delta x} = 0$ exact for all finite $T_k$, the $(3,3)$ entry is written as $\frac{\rho \varepsilon}{T}$ and the $(3,4),(4,3)$ entries as $-\rho \varepsilon$:
+\begin{equation}
+    M_{\text{diss}} = \begin{pmatrix}
+        0 & 0 & 0 & 0 \\
+        0 & 0 & 0 & 0 \\
+        0 & 0 & \dfrac{\rho \varepsilon}{T} & -\rho \varepsilon \\
+        0 & 0 & -\rho \varepsilon & \rho \varepsilon T
+    \end{pmatrix}.
+\end{equation}
+Now $M_{\text{diss}} \frac{\delta E}{\delta x} = (0, 0, \rho \varepsilon - \rho \varepsilon, -\rho \varepsilon T + \rho \varepsilon T)^T = \mathbf{0}$ identically! Furthermore, acting on $\frac{\delta \tilde{S}}{\delta x} = (0, 0, 1, 1/T_k)^T$ and taking $T_k \to \infty$ yields:
+\begin{equation}
+    M_{\text{diss}} \frac{\delta \tilde{S}}{\delta x} = \begin{pmatrix} \mathbf{0} \\ 0 \\ \dfrac{\rho \varepsilon}{T} - \dfrac{\rho \varepsilon}{T_k} \\ -\rho \varepsilon + \dfrac{\rho \varepsilon T}{T_k} \end{pmatrix} \xrightarrow{T_k \to \infty} \begin{pmatrix} \mathbf{0} \\ 0 \\ \dfrac{\rho \varepsilon}{T} \\ -\rho \varepsilon \end{pmatrix}.
+\end{equation}
+
+\paragraph{Constitutive Parameterization of $\varepsilon$:} GENERIC enforces $\varepsilon \ge 0$ to satisfy the Second Law of Thermodynamics, but $\varepsilon$ itself is a constitutive closure parameter determined by subgrid turbulence physics. In geophysical 1-equation TKE closures (such as Mellor--Yamada or TKE-1.5 schemes), $\varepsilon$ is parameterized via Kolmogorov scaling using a turbulent mixing length $l_m$:
+\begin{equation}
+    \varepsilon = C_\varepsilon \frac{k^{3/2}}{l_m},
+\end{equation}
+where $l_m$ incorporates distance to boundaries, grid resolution, and atmospheric static stability.
+
+\subsection{Buoyancy Production and Diapycnal Mixing ($M_{\text{buoy}}$)}
+In a stratified geophysical fluid with gravitational acceleration $\mathbf{g} = -\nabla \Phi = -g\hat{\mathbf{z}}$ and Brunt--V\"ais\"al\"a frequency $N^2 = \frac{g}{\theta_0}\frac{\partial \theta}{\partial z}$, vertical turbulent heat/entropy fluxes convert Potential Energy into TKE (in unstable convection, $N^2 < 0$) or consume TKE to mix density surfaces against gravity (in stably stratified flows, $N^2 > 0$).
+
+Let $\kappa_t \ge 0$ be the turbulent eddy diffusivity and $P_b = -\rho \kappa_t N^2$ denote the buoyancy production rate. Using a Boussinesq/anelastic thermodynamic mapping where potential temperature gradients drive vertical entropy fluxes $\mathbf{J}_s = -\frac{\rho \kappa_t}{T}\nabla \theta$ (with $\frac{\partial \Phi}{\partial z} = g$), the symmetric buoyancy block coupling $s$ and $K$ is:
+\begin{equation}
+    M_{\text{buoy}} = \begin{pmatrix}
+        0 & 0 & 0 & 0 \\
+        0 & 0 & 0 & 0 \\
+        0 & 0 & -\nabla \cdot \left( \dfrac{\rho \kappa_t T_k}{T} \nabla(\cdot) \right) + \dfrac{P_b}{T}\left(\dfrac{T_k}{T}\right) & \nabla \cdot \left( \dfrac{\rho \kappa_t T_k}{T} \nabla T \cdot \right) - \dfrac{P_b}{T} \\
+        0 & 0 & -\dfrac{\rho \kappa_t T_k}{T} \nabla T \cdot \nabla(\cdot) - \dfrac{P_b}{T} & \dfrac{\rho \kappa_t T_k}{T}|\nabla T|^2 + P_b
+    \end{pmatrix}.
+\end{equation}
+In the limit $T_k \to \infty$ (with the leading $T_k$-scaled diffusive terms properly normalized by $1/T_k$ in the constitutive coefficients $\tilde{\kappa}_t = \kappa_t / T_k$), the action $M_{\text{buoy}}\frac{\delta \tilde{S}}{\delta x}$ yields:
+\begin{equation}
+    \left(\frac{\partial s}{\partial t}\right)_{\text{buoy}} = \nabla \cdot \left(\frac{\rho \kappa_t}{T}\nabla T\right) - \frac{P_b}{T}, \qquad \left(\frac{\partial K}{\partial t}\right)_{\text{buoy}} = P_b = -\rho \kappa_t N^2.
+\end{equation}
+Crucially, when $N^2 > 0$ (stable stratification), $P_b < 0$ drains TKE while the term $-P_b/T > 0$ deposits that exact energy into the entropy/potential temperature equation as \textbf{irreversible diapycnal mixing}.
+
+\subsection{Spatial TKE Transport ($M_{\text{diff}}$)}
+Subgrid eddies also diffuse TKE spatially down its own gradient with eddy diffusivity $\nu_k \ge 0$. Because spatial diffusion redistributes $K$ without altering local thermal energy, $M_{\text{diff}}$ appears solely in the $(4,4)$ entry as a self-adjoint divergence-gradient operator:
+\begin{equation}
+    M_{\text{diff}} = \begin{pmatrix}
+        0 & 0 & 0 & 0 \\
+        0 & 0 & 0 & 0 \\
+        0 & 0 & 0 & 0 \\
+        0 & 0 & 0 & -\nabla \cdot \left( \rho \nu_k T_k \nabla(\cdot) \right)
+    \end{pmatrix}.
+\end{equation}
+Since $\frac{\delta E}{\delta K} = 1$ and $\nabla(1) = \mathbf{0}$, we immediately have $M_{\text{diff}}\frac{\delta E}{\delta x} = \mathbf{0}$. Acting on $\frac{\delta \tilde{S}}{\delta x}$ gives:
+\begin{equation}
+    \left(\frac{\partial K}{\partial t}\right)_{\text{diff}} = -\nabla \cdot \left( \rho \nu_k T_k \nabla\left(\frac{1}{T_k}\right) \right) \longrightarrow \nabla \cdot \left( \rho \nu_k \nabla k \right),
+\end{equation}
+where spatial variations in the effective eddy temperature $T_k^{-1} \propto k$ recover standard Fickian down-gradient TKE transport $\nabla \cdot (\rho \nu_k \nabla k)$ while strictly preserving positive entropy production:
+\begin{equation}
+    \left(\frac{d\tilde{S}}{dt}\right)_{\text{diff}} = \int \frac{\delta \tilde{S}}{\delta K} M_{\text{diff}} \frac{\delta \tilde{S}}{\delta K} \, dV = \int \rho \nu_k T_k \left|\nabla\left(\frac{1}{T_k}\right)\right|^2 dV \ge 0.
+\end{equation}
+
+% ==============================================================================
+\section{Extension to Moist Geophysical Fluids}
+% ==============================================================================
+
+In Earth's atmosphere, water vapor, liquid cloud droplets, and precipitation fundamentally alter both the reversible dynamics and the irreversible turbulence closures \cite{bannon2002,bannon2006}. Latent heat release during phase transitions powers moist convection, while condensate loading and virtual temperature effects modify buoyancy.
+
+\subsection{Moist State Vector and Total Energy}
+To formulate moist geophysical turbulence in GENERIC, we expand the prognostic state vector to track dry air density $\rho_d$, water vapor density $\rho_v$, and suspended liquid water density $\rho_l$ (with total density $\rho = \rho_d + \rho_v + \rho_l$ and specific humidities $q_i = \rho_i/\rho$):
+\begin{equation}
+    x = \begin{pmatrix} \mathbf{m} \\ \rho_d \\ \rho_v \\ \rho_l \\ s \\ K \end{pmatrix}.
+\end{equation}
+The Total Energy functional $E(x)$ now incorporates the internal and latent enthalpy of water vapor ($L_v$) and liquid water inside $e(\rho_d, \rho_v, \rho_l, s)$, as well as the gravitational potential energy of all water species:
+\begin{equation}
+    E(x) = \int \left( \frac{|\mathbf{m}|^2}{2\rho} + \rho \Phi + e(\rho_d, \rho_v, \rho_l, s) + K \right) dV.
+\end{equation}
+Applying the multi-component Gibbs relation $de = T\,ds + \mu_d\,d\rho_d + \mu_v\,d\rho_v + \mu_l\,d\rho_l$ yields the moist energetic gradient:
+\begin{equation}
+    \frac{\delta E}{\delta x} = \begin{pmatrix}
+        \mathbf{u} \\
+        \mu_d - \frac{1}{2}|\mathbf{u}|^2 + \Phi \\
+        \mu_v - \frac{1}{2}|\mathbf{u}|^2 + \Phi \\
+        \mu_l - \frac{1}{2}|\mathbf{u}|^2 + \Phi \\
+        T \\
+        1
+    \end{pmatrix},
+\end{equation}
+where $\mu_d, \mu_v, \mu_l$ are the chemical potentials of dry air, water vapor, and liquid water, respectively.
+
+\subsection{The Moist Reversible Core: N\'evir--Sommer Nambu Bracket}
+Before considering irreversible turbulent mixing or microphysical phase changes, the reversible, adiabatic, non-precipitating dynamics of a moist atmosphere can be formulated as a conservative Nambu system \cite{nevir2009,sommer2009,eldred2022}.
+
+\subsubsection{Moist Prognostic Invariants and Casimirs}
+In the absence of phase transitions and precipitation sedimentation, specific water species $q_v = \rho_v/\rho$, $q_l = \rho_l/\rho$, total specific water $q_t = q_v + q_l$, and specific moist entropy $s_m = s/\rho$ are materially conserved along fluid trajectories:
+\begin{equation}
+    \frac{Dq_t}{Dt} = 0, \qquad \frac{Ds_m}{Dt} = 0.
+\end{equation}
+Even when reversible equilibrium phase changes (saturation adjustment) occur adiabatically, total specific water $q_t$ and moist entropy $s_m$ (or equivalent potential temperature $\theta_e$) remain exact material invariants. Consequently, \textbf{moist Ertel potential vorticity} is defined using the gradient of specific moist entropy:
+\begin{equation}
+    q_{\text{moist}} = \frac{\boldsymbol{\omega}_a \cdot \nabla s_m}{\rho}, \qquad \boldsymbol{\omega}_a = \nabla \times \mathbf{u} + 2\boldsymbol{\Omega},
+\end{equation}
+where $\boldsymbol{\Omega}$ is the planetary rotation vector. Because $\frac{Dq_{\text{moist}}}{Dt} = 0$ in reversible moist flow, the generalized moist enstrophy functional
+\begin{equation}
+    Z_{\text{moist}} = \int \rho \mathcal{C}(q_{\text{moist}}, s_m, q_t)\, dV
+\end{equation}
+serves as a \textbf{Casimir invariant} of the moist reversible dynamics for any smooth function $\mathcal{C}$ \cite{nevir2009}.
+
+\subsubsection{Explicit Trilinear Integral Form of the Moist Nambu Bracket}
+Using the state variables $(\mathbf{u}, \rho, s_m, q_t)$ (with $K$ advected passively as a tracer), the reversible moist evolution of any functional $F$ is governed by the trilinear Nambu bracket \cite{nevir2009,sommer2009}:
+\begin{equation}
+    \left(\frac{\partial F}{\partial t}\right)_{\text{rev}} = \{F, E, Z_{\text{moist}}\}_{\text{moist}},
+\end{equation}
+which decomposes into three skew-symmetric sub-brackets representing rotational vortex stretching, divergent acoustic--gravity waves, and moist thermodynamic/tracer advection:
+\begin{equation}
+    \{F, G, H\}_{\text{moist}} = \{F, G, H\}_{\text{vort}} + \{F, G, H\}_{\text{div}} + \{F, G, H\}_{\text{thermo}}.
+\end{equation}
+Each sub-bracket is explicitly constructed as a volume integral over the domain $\mathcal{D}$ so that cyclic antisymmetry in $(F, G, H)$ holds identically:
+
+\begin{enumerate}
+    \item \textbf{Rotational / Vortex-Stretching Sub-Bracket ($\{F, G, H\}_{\text{vort}}$):}
+    Captures nonlinear vorticity advection and planetary rotation constrained by moist potential vorticity:
+    \begin{equation}
+        \{F, G, H\}_{\text{vort}} = -\int_{\mathcal{D}} \frac{q_{\text{moist}}}{\boldsymbol{\omega}_a \cdot \nabla s_m} \left( \nabla \times \frac{\delta F}{\delta \mathbf{u}} \right) \cdot \left[ \left( \nabla \times \frac{\delta G}{\delta \mathbf{u}} \right) \times \left( \nabla \times \frac{\delta H}{\delta \mathbf{u}} \right) \right] dV,
+    \end{equation}
+    where the prefactor $\frac{q_{\text{moist}}}{\boldsymbol{\omega}_a \cdot \nabla s_m} = \frac{1}{\rho}$ cancels the denominator when $H = Z_{\text{moist}} = \frac{1}{2}\int \rho q_{\text{moist}}^2\,dV$ (for which $\nabla \times \frac{\delta Z_{\text{moist}}}{\delta \mathbf{u}} = \nabla \times (q_{\text{moist}}\nabla s_m) = \nabla q_{\text{moist}} \times \nabla s_m$).
+
+    \item \textbf{Divergent / Acoustic--Gravity Sub-Bracket ($\{F, G, H\}_{\text{div}}$):}
+    Couples velocity divergence to mass continuity and pressure-gradient forces via cyclic permutations of $(F, G, H)$:
+    \begin{equation}
+        \{F, G, H\}_{\text{div}} = -\int_{\mathcal{D}} \frac{1}{\rho} \left[ \left( \nabla \cdot \frac{\delta G}{\delta \mathbf{u}} \right) \frac{\delta F}{\delta \rho} - \left( \nabla \cdot \frac{\delta F}{\delta \mathbf{u}} \right) \frac{\delta G}{\delta \rho} \right] \frac{\delta H}{\delta q_{\text{moist}}}\, dV + \text{cyc.}(F, G, H),
+    \end{equation}
+    where $\text{cyc.}(F,G,H)$ denotes the two cyclic permutations $(G,H,F)$ and $(H,F,G)$, ensuring strict trilinear skew-symmetry.
+
+    \item \textbf{Moist Thermodynamic \& Water-Species Sub-Bracket ($\{F, G, H\}_{\text{thermo}}$):}
+    Governs the conservative material advection of specific moist entropy $s_m$ and total specific water $q_t$:
+    \begin{align}
+        \{F, G, H\}_{\text{thermo}} = -\int_{\mathcal{D}} \frac{1}{\rho} \Bigg[ & \left( \frac{\delta G}{\delta \mathbf{u}} \cdot \nabla s_m \right) \frac{\delta F}{\delta s_m} - \left( \frac{\delta F}{\delta \mathbf{u}} \cdot \nabla s_m \right) \frac{\delta G}{\delta s_m} \nonumber \\
+        & + \left( \frac{\delta G}{\delta \mathbf{u}} \cdot \nabla q_t \right) \frac{\delta F}{\delta q_t} - \left( \frac{\delta F}{\delta \mathbf{u}} \cdot \nabla q_t \right) \frac{\delta G}{\delta q_t} \Bigg] \frac{\delta H}{\delta q_{\text{moist}}}\, dV + \text{cyc.}(F, G, H).
+    \end{align}
+\end{enumerate}
+
+\subsubsection{Recovery of the Reversible Moist Equations}
+Evaluating $\{F, E, Z_{\text{moist}}\}_{\text{moist}}$ using $\frac{\delta E}{\delta \mathbf{u}} = \rho \mathbf{u}$, $\frac{\delta E}{\delta \rho} = \frac{1}{2}|\mathbf{u}|^2 + \Phi + h_m - T s_m - \Delta\mu\,q_t$ (where $h_m = e/\rho + p/\rho$ is specific moist enthalpy and $\Delta\mu = \mu_v - \mu_d$), $\frac{\delta E}{\delta s_m} = \rho T$, and $\frac{\delta E}{\delta q_t} = \rho \Delta\mu$, and applying the multi-component Gibbs--Duhem relation
+\begin{equation}
+    \nabla p = \rho \nabla h_m - \rho T \nabla s_m - \rho \Delta\mu \nabla q_t,
+\end{equation}
+the trilinear bracket recovers the exact reversible moist compressible Navier--Stokes equations:
+\begin{align}
+    \left(\frac{\partial \mathbf{u}}{\partial t}\right)_{\text{rev}} + (\mathbf{u} \cdot \nabla)\mathbf{u} + 2\boldsymbol{\Omega} \times \mathbf{u} &= -\frac{1}{\rho}\nabla p - \nabla \Phi, \\
+    \left(\frac{\partial \rho}{\partial t}\right)_{\text{rev}} + \nabla \cdot (\rho \mathbf{u}) &= 0, \\
+    \left(\frac{\partial s_m}{\partial t}\right)_{\text{rev}} + \mathbf{u} \cdot \nabla s_m &= 0, \\
+    \left(\frac{\partial q_t}{\partial t}\right)_{\text{rev}} + \mathbf{u} \cdot \nabla q_t &= 0.
+\end{align}
+Crucially, because $\rho = \rho_d + \rho_v + \rho_l$, the gravitational term $-\nabla \Phi$ in the momentum equation automatically accounts for \textbf{condensate water loading} (the downward drag exerted by suspended liquid droplets), while the equation of state $p(\rho, s_m, q_t)$ incorporates the \textbf{virtual temperature effect} of water vapor \cite{bannon2002}. Because $\{E, E, Z_{\text{moist}}\}_{\text{moist}} = 0$ and $\{Z_{\text{moist}}, E, Z_{\text{moist}}\}_{\text{moist}} = 0$, the reversible moist core conserves Total Moist Energy $E$ and Moist Potential Enstrophy $Z_{\text{moist}}$ identically.
+
+\subsection{Moist Buoyancy Production ($P_{b,\text{moist}}$) in $M_{\text{buoy}}$}
+In moist turbulence, buoyancy fluctuations depend on both water vapor (which is lighter than dry air, increasing buoyancy) and liquid condensate (which adds weight, reducing buoyancy), as well as latent heat release in saturated updrafts. Defining the \textbf{virtual potential temperature}:
+\begin{equation}
+    \theta_v = \theta \left( 1 + \left(\frac{R_v}{R_d} - 1\right)q_v - q_l \right) \approx \theta (1 + 0.608\,q_v - q_l),
+\end{equation}
+the turbulent buoyancy production of TKE becomes:
+\begin{equation}
+    P_{b,\text{moist}} = \frac{g}{\theta_{v0}} \rho \overline{w' \theta_v'} = -\rho \kappa_t N_m^2,
+\end{equation}
+where $N_m^2$ is the \textbf{moist Brunt--V\"ais\"al\"a frequency}. In conditionally unstable layers ($N^2 > 0$ for dry air, but $N_m^2 < 0$ for saturated air), turbulent vertical mixing triggers condensation, converting Moist Available Potential Energy (MAPE) \cite{bannon2012} directly into TKE ($P_{b,\text{moist}} > 0$).
+
+In the moist friction matrix $M_{\text{buoy}}$, turbulent fluxes of moist static energy ($h_m = c_p T + \Phi + L_v q_v$) and total specific water ($q_t = q_v + q_l$) couple $\rho_v, \rho_l, s$, and $K$ symmetrically so that every joule of moist convective TKE generated is balanced by a corresponding reduction in moist enthalpy and potential energy.
+
+\subsection{Irreversible Phase-Change Friction Block ($M_{\text{phase}}$)}
+Condensation and evaporation are non-equilibrium thermodynamic processes driven by the \textbf{chemical potential affinity} $\mathcal{A} = \mu_v - \mu_l$ (which vanishes only at exact saturation equilibrium). Let $\dot{c}$ denote the net condensation rate ($\text{kg m}^{-3}\text{ s}^{-1}$), parameterized via a phenomenological Onsager/relaxation coefficient $\Lambda_c \ge 0$:
+\begin{equation}
+    \dot{c} = \Lambda_c (\mu_v - \mu_l).
+\end{equation}
+In GENERIC, phase transitions are governed by a dedicated symmetric, positive semi-definite block $M_{\text{phase}}$ coupling $\rho_v$ (row 3), $\rho_l$ (row 4), and entropy $s$ (row 5). Using the thermodynamic identity $\mu_v - \mu_l = L_v - T(s_v - s_l)$ (where $L_v$ is the specific latent heat of vaporization), $M_{\text{phase}}$ takes the explicit form:
+\begin{equation}
+    M_{\text{phase}} = \Lambda_c T \begin{pmatrix}
+        0 & 0 & 0 & 0 & 0 & 0 \\
+        0 & 0 & 0 & 0 & 0 & 0 \\
+        0 & 0 & 1 & -1 & -\dfrac{\mu_v - \mu_l}{T} & 0 \\
+        0 & 0 & -1 & 1 & \dfrac{\mu_v - \mu_l}{T} & 0 \\
+        0 & 0 & -\dfrac{\mu_v - \mu_l}{T} & \dfrac{\mu_v - \mu_l}{T} & \left(\dfrac{\mu_v - \mu_l}{T}\right)^2 & 0 \\
+        0 & 0 & 0 & 0 & 0 & 0
+    \end{pmatrix}.
+\end{equation}
+
+\paragraph{Verification of Moist Conservation Laws:}
+\begin{enumerate}
+    \item \textbf{Total Water Conservation:} Summing rows 3 and 4 gives $\left(\frac{\partial \rho_v}{\partial t}\right)_{\text{phase}} + \left(\frac{\partial \rho_l}{\partial t}\right)_{\text{phase}} = -\dot{c} + \dot{c} = 0$.
+    \item \textbf{Strict Energy Conservation ($M_{\text{phase}} \frac{\delta E}{\delta x} = 0$):} Multiplying row 3 by $\frac{\delta E}{\delta x}$ yields:
+    \begin{equation}
+        \Lambda_c T \left[ (\mu_v + \Phi) - (\mu_l + \Phi) - \frac{\mu_v - \mu_l}{T}(T) \right] = 0.
+    \end{equation}
+    Row 4 and Row 5 vanish identically by the same cancellation. Thus, latent heat release converts chemical potential energy into thermal energy without creating or destroying total energy.
+    \item \textbf{Second Law of Thermodynamics:} Multiplying $M_{\text{phase}} \frac{\delta \tilde{S}}{\delta x}$ gives the irreversible entropy production due to phase change:
+    \begin{equation}
+        \left(\frac{\partial s}{\partial t}\right)_{\text{phase}} = \Lambda_c \frac{(\mu_v - \mu_l)^2}{T} = \frac{\dot{c}(\mu_v - \mu_l)}{T} \ge 0.
+    \end{equation}
+\end{enumerate}
+
+\subsection{Precipitation Sedimentation and Cold Pools}
+While suspended cloud droplets move with the fluid velocity $\mathbf{u}$ inside the reversible Nambu bracket, precipitating hydrometeors (rain, snow, graupel with density $\rho_r$) fall relative to the air at terminal velocity $\mathbf{v}_t = -v_t \hat{\mathbf{z}}$.
+\begin{itemize}
+    \item \textbf{Open-System Boundary Fluxes:} Sedimentation introduces a mass flux $\mathbf{J}_r = -\rho_r v_t \hat{\mathbf{z}}$ that exits the bottom boundary of the atmosphere, removing gravitational potential energy ($\rho_r \Phi$) and sensible/latent enthalpy from the domain. Strictly speaking, precipitation transforms the atmosphere from a closed GENERIC system into an open thermodynamic system.
+    \item \textbf{Sub-Cloud Evaporation and Cold Pools:} When rain falls into unsaturated sub-cloud air ($\mu_v < \mu_l$), $M_{\text{phase}}$ drives evaporation ($\dot{c} < 0$), absorbing latent heat from $s$ and cooling the air. This creates negatively buoyant \textbf{cold pools} that spread along the surface, generating strong horizontal shear ($P_s$) and gust-front TKE.
+\end{itemize}
+
+% ==============================================================================
+\section{Complete Coupled System and the Flux Richardson Number ($Ri_f$)}
+% ==============================================================================
+
+\subsection{Closed Prognostic Equations}
+Combining the reversible Nambu bracket $\{x, E, Z_{\text{moist}}\}_{\text{moist}}$ with the irreversible metric operator $M(x)\frac{\delta \tilde{S}}{\delta x}$ yields the closed, thermodynamically consistent geophysical equations:
+\begin{align}
+    \frac{\partial \mathbf{m}}{\partial t} + \nabla \cdot (\mathbf{m} \otimes \mathbf{u} + p\mathbf{I}) + 2\boldsymbol{\Omega} \times \mathbf{m} &= -\rho \nabla \Phi + \nabla \cdot \left(2\rho \nu_t \mathbf{D}(\mathbf{u})\right), \\
+    \frac{\partial \rho_d}{\partial t} + \nabla \cdot (\rho_d \mathbf{u}) &= 0, \\
+    \frac{\partial \rho_v}{\partial t} + \nabla \cdot (\rho_v \mathbf{u} + \mathbf{J}_v) &= -\dot{c}, \\
+    \frac{\partial \rho_l}{\partial t} + \nabla \cdot (\rho_l \mathbf{u} + \mathbf{J}_l) &= +\dot{c} - \nabla \cdot \mathbf{J}_r, \\
+    \frac{\partial s}{\partial t} + \nabla \cdot \left(s\mathbf{u} - \frac{\rho \kappa_t}{T}\nabla T\right) &= \frac{\rho \varepsilon - P_{b,\text{moist}}}{T} + \frac{\dot{c}(\mu_v - \mu_l)}{T}, \\
+    \frac{\partial K}{\partial t} + \nabla \cdot (K\mathbf{u}) &= P_s + P_{b,\text{moist}} - \rho \varepsilon + \nabla \cdot (\rho \nu_k \nabla k),
+\end{align}
+where $P_s = 2\rho \nu_t \mathbf{D}(\mathbf{u}) : \mathbf{D}(\mathbf{u})$ and $\mathbf{J}_v, \mathbf{J}_l$ are subgrid turbulent moisture fluxes.
+
+\subsection{Energetic Partitioning via the Flux Richardson Number ($Ri_f$)}
+Under quasi-steady turbulent equilibrium ($\frac{DK}{Dt} \approx 0$), shear production balances buoyancy destruction and viscous dissipation:
+\begin{equation}
+    P_s + P_{b,\text{moist}} = \rho \varepsilon.
+\end{equation}
+Defining the \textbf{Flux Richardson Number} as the ratio of buoyancy destruction to shear production,
+\begin{equation}
+    Ri_f = -\frac{P_{b,\text{moist}}}{P_s},
+\end{equation}
+we can express both irreversible thermodynamic source terms in the entropy equation directly as fractions of the shear energy extracted from the Nambu dynamical core:
+\begin{equation}
+    \rho \varepsilon = (1 - Ri_f) P_s, \qquad -P_{b,\text{moist}} = Ri_f P_s.
+\end{equation}
+\begin{itemize}
+    \item A fraction $(1 - Ri_f)$ of the mechanical energy removed from the mean flow dissipates viscously into \textbf{frictional heating} ($\rho \varepsilon$).
+    \item The remaining fraction $Ri_f$ is converted via TKE into \textbf{irreversible diapycnal mixing} ($-P_{b,\text{moist}}$), raising the center of mass and potential energy of the stratified fluid.
+\end{itemize}
+
+\subsection{Global Total Energy Conservation Proof}
+In the absence of boundary fluxes (no precipitation leaving the domain), taking the time derivative of Total Energy $E(x)$ across the entire domain gives:
+\begin{equation}
+    \frac{dE}{dt} = \int \frac{\delta E}{\delta x} \cdot \frac{\partial x}{\partial t} \, dV = \underbrace{\{E, E, Z_{\text{moist}}\}_{\text{moist}}}_{=\,0\text{ (Skew-symmetry)}} + \underbrace{\int \frac{\delta E}{\delta x} \cdot M(x)\frac{\delta \tilde{S}}{\delta x} \, dV}_{=\,0\text{ (Degeneracy } M\frac{\delta E}{\delta x} = 0\text{)}} = 0.
+\end{equation}
+Explicitly, summing the individual energy budgets cancels every internal conversion term identically:
+\begin{equation}
+    \frac{d}{dt}\left(E_{\text{MKE}} + E_{\text{APE}} + E_{\text{int}} + E_{\text{TKE}}\right) = \int \Big[ (-P_s) + (-P_{b,\text{moist}}) + (\rho \varepsilon + P_{b,\text{moist}}) + (P_s + P_{b,\text{moist}} - \rho \varepsilon) \Big] dV = 0.
+\end{equation}
+Thus, GENERIC guarantees that subgrid TKE acts as an exact, leak-free energetic bridge between the reversible moist Nambu core and irreversible atmospheric/oceanic thermodynamics.
+
+% ==============================================================================
+\begin{thebibliography}{99}
+
+\bibitem{bannon2002}
+Bannon, P. R. (2002).
+Theoretical foundations for models of moist convection.
+\textit{Journal of the Atmospheric Sciences}, 59(12), 1967--1982.
+
+\bibitem{bannon2006}
+Bannon, P. R., Chagnon, J. M., \& James, R. P. (2006).
+Mass conservation and the anelastic approximation.
+\textit{Monthly Weather Review}, 134(10), 2989--3005.
+
+\bibitem{bannon2012}
+Bannon, P. R. (2012).
+Atmospheric available energy.
+\textit{Journal of the Atmospheric Sciences}, 69(12), 3745--3762.
+
+\bibitem{eldred2021}
+Eldred, C., \& Gay-Balmaz, F. (2021).
+Thermodynamically consistent semi-compressible fluids: A variational perspective.
+\textit{Journal of Physics A: Mathematical and Theoretical}, 54(34), 345701.
+
+\bibitem{eldred2022}
+Eldred, C., Taylor, M., \& Guba, O. (2022).
+Thermodynamically consistent versions of approximations used in modelling moist air.
+\textit{Quarterly Journal of the Royal Meteorological Society}, 148(748), 3184--3210.
+
+\bibitem{gassmann2008}
+Gassmann, A., \& Herzog, H.-J. (2008).
+Towards a consistent numerical compressible non-hydrostatic model using generalized Hamiltonian tools.
+\textit{Quarterly Journal of the Royal Meteorological Society}, 134(635), 1597--1613.
+
+\bibitem{grmela1997a}
+Grmela, M., \& \"Ottinger, H. C. (1997a).
+Dynamics and thermodynamics of complex fluids. I. Development of a general formalism.
+\textit{Physical Review E}, 56(6), 6620--6632.
+
+\bibitem{grmela1997b}
+\"Ottinger, H. C., \& Grmela, M. (1997b).
+Dynamics and thermodynamics of complex fluids. II. Illustrations of a general formalism.
+\textit{Physical Review E}, 56(6), 6633--6655.
+
+\bibitem{morrison1986}
+Morrison, P. J. (1986).
+A paradigm for joined Hamiltonian and dissipative systems.
+\textit{Physica D: Nonlinear Phenomena}, 18(1--3), 410--419.
+
+\bibitem{nambu1973}
+Nambu, Y. (1973).
+Generalized Hamiltonian dynamics.
+\textit{Physical Review D}, 7(8), 2405--2412.
+
+\bibitem{nevir2004}
+N\'evir, P. (2004).
+Ertel's vorticity theorems, the particle relabelling symmetry and the energy--vorticity theory of fluid mechanics.
+\textit{Meteorologische Zeitschrift}, 13(6), 485--498.
+
+\bibitem{nevir1993}
+N\'evir, P., \& Blender, R. (1993).
+A Nambu representation of incompressible hydrodynamics using helicity and enstrophy.
+\textit{Journal of Physics A: Mathematical and General}, 26(22), L1189--L1193.
+
+\bibitem{nevir2009}
+N\'evir, P., \& Sommer, M. (2009).
+Energy--vorticity theory of ideal fluid mechanics.
+\textit{Journal of the Atmospheric Sciences}, 66(7), 2073--2084.
+
+\bibitem{pope2000}
+Pope, S. B. (2000).
+\textit{Turbulent Flows}.
+Cambridge University Press.
+
+\bibitem{sommer2009}
+Sommer, M., \& N\'evir, P. (2009).
+A conservative scheme for the shallow-water system on a staggered geodesic grid based on a Nambu representation.
+\textit{Quarterly Journal of the Royal Meteorological Society}, 135(639), 485--494.
+
+\end{thebibliography}
+
+\end{document}

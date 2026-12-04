@@ -1,0 +1,439 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\geometry{margin=2.4cm}
+
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!8},
+  keywordstyle=\color{blue!70!black}\bfseries,
+  commentstyle=\color{green!45!black}\itshape,
+  stringstyle=\color{red!60!black}
+}
+
+\title{\textbf{Literature Review, Energetic Modeling Challenges, and a Structure-Preserving Single-Column Model for the GABLS1 Benchmark}}
+\author{Theoretical Formulation, Literature Synthesis, and Numerical Implementation in Julia}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This document combines a comprehensive literature synthesis of the GEWEX Atmospheric Boundary Layer Study (GABLS1--GABLS4) with the mathematical formulation and Julia implementation (\texttt{generic\_gabls1\_scm-v2.jl}) of an energetically consistent Single-Column Model (SCM) rooted in the Nambu--GENERIC framework. We first review the progression of GABLS intercomparisons, operational versus research turbulence closures, persistent modeling pathologies (runaway surface cooling, artificial long-tail mixing, overly deep boundary layers, and wind-turning errors), and open research questions. We then derive the 1D column reduction of the coupled Nambu--GENERIC equations, prove exact interior energy conservation under semi-implicit Crank--Nicolson and Strang-split time stepping, and document the extended $H = 800\,\mathrm{m}$ numerical setup, CSV diagnostics, and in-terminal/graphical visualization pipeline.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{Literature Overview: The GABLS Intercomparison Program}
+% ==============================================================================
+
+Stably stratified atmospheric boundary layers (SBLs) occur persistently over polar ice sheets, wintertime continents, and nocturnal land surfaces. Despite their global prevalence, SBLs remain one of the most challenging regimes for Numerical Weather Prediction (NWP) and climate models due to weak, intermittent turbulence, strong radiative--surface coupling, gravity waves, and inertial oscillations \cite{Mahrt1998, Holtslag2013}. To systematically benchmark and improve boundary-layer parameterizations, the Global Energy and Water Exchanges (GEWEX) project launched the \textbf{GEWEX Atmospheric Boundary Layer Study (GABLS)} \cite{Holtslag2006, Holtslag2012}.
+
+\subsection{Progression of the GABLS Benchmark Cases (GABLS1--GABLS4)}
+
+\begin{table}[h!]
+\centering
+\renewcommand{\arraystretch}{1.28}
+\begin{tabular}{p{2.0cm} p{3.8cm} p{3.8cm} p{4.2cm}}
+\toprule
+\textbf{Experiment} & \textbf{Physical Setting \& Forcing} & \textbf{Reference Benchmark} & \textbf{Primary Scientific Focus} \\
+\midrule
+\textbf{GABLS1} \newline (2005--2006) & Idealized Arctic SBL over sea ice; prescribed cooling ($-0.25\,\mathrm{K\,h^{-1}}$), $U_g = 8\,\mathrm{m\,s^{-1}}$, $9\,\mathrm{h}$ \cite{Kosovic2000, Cuxart2006, Beare2006}. & Ensemble of 11 high-resolution Large-Eddy Simulations (LES, down to $1\,\mathrm{m}$ grid) \cite{Beare2006}. & Pure turbulent mixing without radiation or land-surface feedbacks; boundary-layer depth ($h_{\mathrm{BL}} \approx 150\text{--}200\,\mathrm{m}$) and low-level jet (LLJ). \\
+\addlinespace
+\textbf{GABLS2} \newline (2007--2011) & Multi-day clear-sky diurnal cycle based on CASES-99 (Kansas, USA); prescribed skin temperature \cite{Svensson2011}. & Tower observations (CASES-99) and LES \cite{Poulos2002, Svensson2011}. & Evening transition, nocturnal LLJ acceleration, morning convective growth, and wind-turning angles. \\
+\addlinespace
+\textbf{GABLS3} \newline (2012--2014) & Full diurnal cycle at Cabauw (Netherlands) with interactive land-surface and radiation \cite{Bosveld2014a, Bosveld2014b}. & $200\,\mathrm{m}$ Cabauw tower observations and LES \cite{Basu2012, Bosveld2014b}. & Coupled atmosphere--land--radiation feedbacks, evening momentum decoupling, and $2\,\mathrm{m}$ minimum temperature. \\
+\addlinespace
+\textbf{GABLS4} \newline (2014--2020) & Very strongly stable SBL over snow at Dome C, Antarctic Plateau ($3233\,\mathrm{m}$ elevation) \cite{Bazile2014, Couvreux2020}. & Dome C $45\,\mathrm{m}$ tower observations and ultra-fine LES \cite{Couvreux2020}. & Extreme stability ($\Delta \theta > 20\,\mathrm{K}$ in $30\,\mathrm{m}$), radiative divergence vs.\ turbulent mixing, and turbulence collapse. \\
+\bottomrule
+\end{tabular}
+\caption{Summary of the four GEWEX Atmospheric Boundary Layer Study (GABLS) intercomparison campaigns.}
+\label{tab:gabls_overview}
+\end{table}
+
+\subsection{Key Findings from GABLS1 and Subsequent Studies}
+In the foundational \textbf{GABLS1} intercomparison \cite{Cuxart2006, Beare2006}:
+\begin{itemize}
+    \item \textbf{LES Convergence:} High-resolution LES models (at $2\,\mathrm{m}$ and $1\,\mathrm{m}$ isotropic resolution) converged closely on a quasi-steady SBL depth of $h_{\mathrm{BL}} \approx 160\text{--}190\,\mathrm{m}$, a surface friction velocity $u_* \approx 0.26\text{--}0.28\,\mathrm{m\,s^{-1}}$, a surface kinematic heat flux $\langle w'\theta'\rangle_0 \approx -0.010\text{ to }-0.012\,\mathrm{K\,m\,s^{-1}}$, and a supergeostrophic low-level jet peaking near $z \approx 150\text{--}180\,\mathrm{m}$ at $|\mathbf{u}| \approx 9.5\,\mathrm{m\,s^{-1}}$ \cite{Beare2006}.
+    \item \textbf{Divergence Between Operational and Research SCMs:} Cuxart et al.\ \cite{Cuxart2006} demonstrated a sharp split among 19 participating SCMs. Research closures (typically 1.5-order prognostic TKE schemes with short-tail stability functions calibrated against LES/observations) closely reproduced the shallow LES boundary layer. Conversely, operational NWP/climate models systematically produced \textbf{excessively deep SBLs ($300\text{--}450\,\mathrm{m}$)}, overly strong surface momentum drag, and smeared-out low-level jets.
+    \item \textbf{Diurnal and Strong-Stability Extensions (GABLS2--4):} Svensson and Holtslag \cite{Svensson2009} and Bosveld et al.\ \cite{Bosveld2014b} revealed severe systematic biases in cross-isobaric wind turning (Ekman spiral angle errors up to $15^\circ\text{--}25^\circ$) and delayed evening decoupling. In GABLS4, Couvreux et al.\ \cite{Couvreux2020} and Vignon et al.\ \cite{Vignon2017} showed that standard GCM closures fail to capture ultra-shallow ($<30\,\mathrm{m}$) Antarctic inversions unless heuristic lower bounds on mixing length are carefully re-evaluated.
+\end{itemize}
+
+% ==============================================================================
+\section{Model Problems, Parameterization Improvements, and Research Questions}
+% ==============================================================================
+
+\subsection{Persistent Model Problems in Stable Boundary Layers}
+Decades of GABLS diagnostics have exposed four structural pathologies in conventional SBL parameterizations:
+
+\begin{enumerate}
+    \item \textbf{Runaway Surface Cooling and Decoupling Collapse:}
+    When radiative cooling strengthens near the surface, thermal stratification ($N^2 > 0$) suppresses turbulent vertical heat transport. In traditional Monin--Obukhov and local Richardson-number ($Ri$) closures, once $Ri$ exceeds a critical threshold ($Ri_c \approx 0.20\text{--}0.25$), eddy diffusivity collapses to zero. The surface radiatively decouples from the warmer air aloft, triggering a positive feedback loop of \textbf{runaway surface cooling} ($5\text{--}15\,\mathrm{K}$ cold biases over snow/ice) \cite{Derbyshire1999, Viterbo1999, Sandu2013}.
+    
+    \item \textbf{The ``Long-Tail'' Tuning Dilemma (Over-Mixing Bias):}
+    To prevent runaway cooling and maintain realistic synoptic-scale cyclone decay (Ekman pumping), operational NWP models historically employed artificially enhanced mixing (``long-tail'' stability functions $f_m(Ri), f_h(Ri)$ that remain non-zero even at $Ri > 1$, or ad-hoc minimum mixing lengths $l_{\min}$) \cite{Viterbo1999, Sandu2013}. While this masks surface temperature errors, it produces unphysically deep SBLs, underestimates low-level jet wind speeds (critical for wind energy forecasting), and distorts near-surface wind turning \cite{Cuxart2006, Svensson2009}.
+
+    \item \textbf{Energetic Inconsistency and Missing Dissipative Heating:}
+    In standard TKE closures, buoyancy destruction in stable stratification ($P_b < 0$) and viscous dissipation ($\varepsilon > 0$) are treated solely as sinks in the TKE equation. Without returning $\varepsilon$ as irreversible frictional heating and accounting for diapycnal potential-energy conversion ($-P_b/c_p$) in the thermodynamic equation, models violate local and column-integrated total energy conservation \cite{Gassmann2008, Boville2000}. Over multi-day or climate integrations, this creates spurious energy drift.
+
+    \item \textbf{Vertical Resolution Sensitivity and Numerical Splitting Errors:}
+    Because SBL inversions can be shallower than $20\text{--}50\,\mathrm{m}$ (as in GABLS4), coarse vertical grids ($\Delta z \approx 20\text{--}100\,\mathrm{m}$) artificially diffuse gradients and alter the effective critical Richardson number. Furthermore, explicit or loosely coupled operator splitting between Coriolis rotation and vertical turbulent diffusion introduces spurious inertial-oscillation damping or numerical instability \cite{Beljaars2004, Cuxart2006}.
+\end{enumerate}
+
+\subsection{Advances and Model Improvements Since GABLS1}
+To overcome these limitations without relying on ad-hoc long-tail functions, several major theoretical and numerical improvements have been developed:
+
+\begin{itemize}
+    \item \textbf{Total Turbulent Energy (TTE) and Energy-Flux Closures (EFB / QNSE):}
+    Mauritsen et al.\ \cite{Mauritsen2007} and Zilitinkevich et al.\ \cite{Zilitinkevich2007, Zilitinkevich2013} replaced TKE-only closures with \textbf{Total Turbulent Energy} ($E_{\mathrm{turb}} = k + E_p$, combining TKE with Turbulent Potential Energy $E_p \propto \overline{\theta'^2}/N^2$). Because $E_{\mathrm{turb}}$ is conserved under reversible buoyancy exchanges ($P_b$ merely converts $k \leftrightarrow E_p$), turbulence does not abruptly vanish at $Ri_c \approx 0.25$; instead, weak wave-like mixing persists into very stable regimes without artificial long tails.
+    \item \textbf{Scale-Aware and Stability-Dependent Mixing Lengths:}
+    Modern 1.5-order TKE schemes (e.g., MYNN-2.5 \cite{Nakanishi2006}, Cuxart--Bougeault--Redelsperger \cite{Cuxart2000}, and Deardorff \cite{Deardorff1980}) bound the mixing length $l_m$ dynamically by the buoyancy length scale $l_b = c_b \sqrt{k}/N$, ensuring smooth transition from neutral wall-bounded scaling ($\kappa z$) to buoyancy-limited eddies in stratified layers.
+    \item \textbf{Thermodynamically Consistent (GENERIC / Metriplectic) Closures:}
+    Gassmann and Herzog \cite{Gassmann2008} and Eldred et al.\ \cite{Eldred2022} demonstrated that formulating subgrid turbulence closures within the GENERIC/metriplectic framework guarantees exact discrete conservation of Total Energy ($E$) and non-negative entropy production ($\dot{S} \ge 0$), closing the energetic loop between resolved kinetic energy, TKE, potential energy, and internal thermal energy.
+    \item \textbf{Implicit / Mimetic Vertical Discretization:}
+    Coupling Crank--Nicolson or backward-Euler tridiagonal diffusion solvers with mimetic face-to-center flux reconstructions eliminates $\Delta t$ stability restrictions while preserving discrete energy identities \cite{Beljaars2004, Gassmann2008}.
+\end{itemize}
+
+\subsection{Open Research Questions}
+Current boundary-layer and geophysical modeling research centers on four open questions directly motivated by the GABLS legacy:
+
+\begin{enumerate}
+    \item \textbf{Can structure-preserving (Nambu--GENERIC) subgrid closures eliminate artificial energy drift while maintaining accurate SBL depths?} Specifically, how does enforcing exact discrete energy return ($(\varepsilon - P_b)/c_p$) affect the equilibrium SBL height $h_{\mathrm{BL}}$, low-level jet strength, and nocturnal cooling rates in GABLS1--4?
+    \item \textbf{How should subgrid TKE and Turbulent Potential Energy ($E_p$) be unified in a single GENERIC state vector?} Extending the GENERIC state vector to $x = (\mathbf{m}, \rho, s, K, E_p)^T$ promises to capture the Mauritsen--Zilitinkevich non-vanishing turbulence regime at high $Ri$ while preserving exact metriplectic degeneracy ($M \frac{\delta E}{\delta x} = 0$).
+    \item \textbf{What is the optimal representation of intermittent turbulence, submesoscale motions, and radiative--turbulent interactions in the very stable regime ($Ri > 1$)?} In GABLS4, radiative flux divergence competes directly with weak turbulent heat fluxes; separating genuine wave-induced momentum drag from scalar mixing remains an active frontier \cite{Mahrt2014, Couvreux2020}.
+    \item \textbf{How do Moist Nambu--GENERIC closures behave in cloud-topped and polar mixed-phase boundary layers?} Extending GABLS benchmarks to Arctic mixed-phase stratocumulus requires coupling moist Ertel potential vorticity brackets \cite{Nevir2009} with irreversible phase-change and TKE dissipation blocks.
+\end{enumerate}
+
+% ==============================================================================
+\section{1D Column Reduction of the Nambu--GENERIC Framework}
+% ==============================================================================
+
+To address Research Question 1 quantitatively, we formulate a 1D Single-Column Model ($z \in [0, H]$) for the GABLS1 benchmark using the Nambu--GENERIC formalism \cite{Grmela1997a, Ottinger2005, Gassmann2008}.
+
+\subsection{Prognostic State Vector and Total Column Energy}
+Assuming a horizontally homogeneous, dry Boussinesq/anelastic atmospheric column with reference density $\rho_0$, reference potential temperature $\theta_0$, Coriolis parameter $f$, and geostrophic wind $\mathbf{U}_g = (U_g, V_g)^T$, the prognostic state vector is:
+\begin{equation}
+    x(z,t) = \begin{pmatrix} u(z,t) \\ v(z,t) \\ \theta(z,t) \\ k(z,t) \end{pmatrix},
+\end{equation}
+where $(u, v)$ are the horizontal velocity components, $\theta$ is the potential temperature, and $k = \frac{1}{2}\overline{u'_i u'_i}$ is the specific turbulent kinetic energy (TKE).
+
+The \textbf{Total Column Energy functional} $\mathcal{E}[x]$ (in $\mathrm{J\,m^{-2}}$) integrates resolved kinetic energy, TKE, and thermal/potential enthalpy over $z \in [0, H]$:
+\begin{equation}
+    \mathcal{E}[x] = \int_0^H \rho_0 \left[ \underbrace{\frac{1}{2}\left(u^2 + v^2\right)}_{e_{\mathrm{kin}}} + \underbrace{k}_{e_{\mathrm{tke}}} + \underbrace{c_p \theta}_{e_{\mathrm{int+pot}}} \right] dz.
+\end{equation}
+*(Note: In a hydrostatic Boussinesq/dry-enthalpy column, changes in gravitational potential energy $\int \rho' g z\,dz$ and internal energy are jointly captured by the dry static enthalpy density $\rho_0 c_p \theta$ up to boundary work terms.)*
+
+Taking functional derivatives with respect to $x = (u, v, \theta, k)^T$ yields the driving energetic co-vector:
+\begin{equation}
+    \frac{\delta \mathcal{E}}{\delta x} = \rho_0 \begin{pmatrix} u \\ v \\ c_p \\ 1 \end{pmatrix}.
+\end{equation}
+
+\subsection{Reversible Nambu / Coriolis Core ($L \frac{\delta \mathcal{E}}{\delta x}$)}
+In 1D horizontal homogeneity ($\partial_x = \partial_y = 0$, $w = 0$), nonlinear advection vanishes identically. The remaining conservative dynamics consist of planetary Coriolis rotation and the synoptic geostrophic pressure-gradient force $\mathbf{F}_g = (-f V_g, f U_g)^T$:
+\begin{equation}
+    \left(\frac{\partial x}{\partial t}\right)_{\mathrm{rev}} = L(x) \frac{\delta \mathcal{E}}{\delta x} + \mathbf{F}_{\mathrm{geo}} = \begin{pmatrix} 0 & f/\rho_0 & 0 & 0 \\ -f/\rho_0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 \end{pmatrix} \begin{pmatrix} \rho_0 u \\ \rho_0 v \\ \rho_0 c_p \\ \rho_0 \end{pmatrix} + \begin{pmatrix} -f V_g \\ f U_g \\ 0 \\ 0 \end{pmatrix} = \begin{pmatrix} f(v - V_g) \\ -f(u - U_g) \\ 0 \\ 0 \end{pmatrix}.
+\end{equation}
+Because $L(x)$ is skew-symmetric ($L^T = -L$), the Coriolis operator strictly conserves horizontal kinetic energy:
+\begin{equation}
+    \left(\frac{\delta \mathcal{E}}{\delta x}\right)^T L(x) \frac{\delta \mathcal{E}}{\delta x} = \rho_0 u (f v) + \rho_0 v (-f u) = 0.
+\end{equation}
+
+\subsection{Irreversible GENERIC Friction Operator ($M \frac{\delta \tilde{\mathcal{S}}}{\delta x}$)}
+In the vertical column, turbulent mixing, shear production, buoyancy exchange, and viscous dissipation are governed by the symmetric, positive semi-definite GENERIC friction operator $M(x)$ acting on the generalized entropy gradient $\frac{\delta \tilde{\mathcal{S}}}{\delta x} = (0, 0, \frac{1}{\theta}, \frac{1}{T_k})^T$ in the macroscopic eddy limit $T_k \to \infty$:
+\begin{align}
+    \left(\frac{\partial u}{\partial t}\right)_{\mathrm{irr}} &= \frac{\partial}{\partial z}\left( K_m \frac{\partial u}{\partial z} \right), \label{eq:u_irr} \\
+    \left(\frac{\partial v}{\partial t}\right)_{\mathrm{irr}} &= \frac{\partial}{\partial z}\left( K_m \frac{\partial v}{\partial z} \right), \label{eq:v_irr} \\
+    \left(\frac{\partial \theta}{\partial t}\right)_{\mathrm{irr}} &= \frac{\partial}{\partial z}\left( K_h \frac{\partial \theta}{\partial z} \right) + \frac{\varepsilon - P_b}{c_p}, \label{eq:theta_irr} \\
+    \left(\frac{\partial k}{\partial t}\right)_{\mathrm{irr}} &= \frac{\partial}{\partial z}\left( K_k \frac{\partial k}{\partial z} \right) + P_s + P_b - \varepsilon, \label{eq:k_irr}
+\end{align}
+where the shear production ($P_s$), buoyancy production/destruction ($P_b$), and viscous dissipation ($\varepsilon$) are defined by:
+\begin{equation}
+    P_s = K_m \left[ \left(\frac{\partial u}{\partial z}\right)^2 + \left(\frac{\partial v}{\partial z}\right)^2 \right], \qquad
+    P_b = -\frac{g}{\theta_0} K_h \frac{\partial \theta}{\partial z}, \qquad
+    \varepsilon = C_\varepsilon \frac{k^{3/2}}{l_m}.
+\end{equation}
+
+\subsection{Proof of Exact Interior Column Energy Conservation}
+Summing the rate of change of each energy component across $z \in (0, H)$ using Eqs.~\eqref{eq:u_irr}--\eqref{eq:k_irr} and integrating by parts yields:
+\begin{align}
+    \left(\frac{d\mathcal{E}}{dt}\right)_{\mathrm{irr}} &= \int_0^H \rho_0 \left[ u \frac{\partial}{\partial z}\left(K_m \frac{\partial u}{\partial z}\right) + v \frac{\partial}{\partial z}\left(K_m \frac{\partial v}{\partial z}\right) + c_p \frac{\partial}{\partial z}\left(K_h \frac{\partial \theta}{\partial z}\right) + (\varepsilon - P_b) + \frac{\partial}{\partial z}\left(K_k \frac{\partial k}{\partial z}\right) + P_s + P_b - \varepsilon \right] dz \nonumber \\
+    &= \Bigg[ \rho_0 \left( u K_m \frac{\partial u}{\partial z} + v K_m \frac{\partial v}{\partial z} + c_p K_h \frac{\partial \theta}{\partial z} + K_k \frac{\partial k}{\partial z} \right) \Bigg]_0^H - \int_0^H \rho_0 \underbrace{K_m \left[ \left(\frac{\partial u}{\partial z}\right)^2 + \left(\frac{\partial v}{\partial z}\right)^2 \right]}_{= P_s} dz + \int_0^H \rho_0 P_s \, dz \nonumber \\
+    &= \mathcal{F}_{\mathrm{top}} - \mathcal{F}_{\mathrm{sfc}}.
+\end{align}
+Every interior conversion term—$P_s$ (resolved KE $\to$ TKE), $P_b$ (potential/thermal energy $\leftrightarrow$ TKE), and $\varepsilon$ (TKE $\to$ frictional heating)—cancels identically! Total column energy changes \textbf{only} via physical boundary fluxes at $z=0$ and $z=H$, confirming exact satisfaction of the GENERIC degeneracy condition $M(x)\frac{\delta \mathcal{E}}{\delta x} = 0$.
+
+% ==============================================================================
+\section{Turbulence Closure and GABLS1 Boundary Conditions}
+% ==============================================================================
+
+\subsection{Stability-Dependent Mixing Length and Eddy Diffusivities}
+Following Deardorff \cite{Deardorff1980} and Cuxart et al.\ \cite{Cuxart2006}, the turbulent mixing length $l_m(z)$ blends the neutral wall-bounded Blackadar length scale $l_0(z)$ with the buoyancy-limited stratification length scale $l_b(z)$:
+\begin{equation}
+    l_0(z) = \frac{\kappa z}{1 + \kappa z / \lambda_0}, \qquad
+    l_b(z) = \begin{cases} c_b \dfrac{\sqrt{k}}{N}, & N^2 = \dfrac{g}{\theta_0}\dfrac{\partial \theta}{\partial z} > 0, \\[6pt] \infty, & N^2 \le 0, \end{cases} \qquad
+    l_m(z) = \max\left( l_{\min}, \, \left( \frac{1}{l_0(z)} + \frac{1}{l_b(z)} \right)^{-1} \right),
+\end{equation}
+with von K\'arm\'an constant $\kappa = 0.40$, asymptotic neutral length $\lambda_0 = 40\,\mathrm{m}$, buoyancy coefficient $c_b = 0.76$, and floor $l_{\min} = 0.5\,\mathrm{m}$. Eddy viscosity and diffusivities are parameterized via Prandtl--Kolmogorov scaling:
+\begin{equation}
+    K_m = c_k l_m \sqrt{k}, \qquad
+    K_h = \frac{K_m}{\mathrm{Pr}_t(Ri_g)}, \qquad
+    K_k = \sigma_k K_m,
+\end{equation}
+where $c_k = 0.10$, $C_\varepsilon = 0.19$, $\sigma_k = 1.0$, and the turbulent Prandtl number increases with gradient Richardson number $Ri_g = N^2 / S^2$:
+\begin{equation}
+    \mathrm{Pr}_t(Ri_g) = \mathrm{Pr}_0 + \alpha_{\mathrm{Pr}} \max(0, Ri_g), \qquad \mathrm{Pr}_0 = 0.85, \quad \alpha_{\mathrm{Pr}} = 2.0.
+\end{equation}
+
+\subsection{Extended GABLS1 Initial and Boundary Setup ($H = 800\,\mathrm{m}$)}
+While the canonical GABLS1 domain spans $z \in [0, 400\,\mathrm{m}]$, the updated model (\texttt{generic\_gabls1\_scm-v2.jl}) extends the vertical domain to \textbf{$H = 800\,\mathrm{m}$} ($N_z = 160$ cells, $\Delta z = 5.0\,\mathrm{m}$) to eliminate upper-boundary wave reflection and provide an unperturbed free-tropospheric buffer above the nocturnal low-level jet:
+\begin{itemize}
+    \item \textbf{Physical Constants:} $g = 9.81\,\mathrm{m\,s^{-2}}$, $c_p = 1005\,\mathrm{J\,kg^{-1}\,K^{-1}}$, $\rho_0 = 1.32\,\mathrm{kg\,m^{-3}}$, $\theta_0 = 263.5\,\mathrm{K}$, $f = 1.39 \times 10^{-4}\,\mathrm{s^{-1}}$ ($73^\circ\,\mathrm{N}$), and $U_g = 8.0\,\mathrm{m\,s^{-1}}$, $V_g = 0\,\mathrm{m\,s^{-1}}$.
+    \item \textbf{Initial Conditions ($t = 0$):}
+    \begin{equation}
+        u(z,0) = U_g, \quad v(z,0) = 0, \quad
+        \theta(z,0) = \begin{cases} 265.0\,\mathrm{K}, & z \le 100\,\mathrm{m}, \\ 265.0 + 0.01\,(z - 100)\,\mathrm{K}, & z > 100\,\mathrm{m}, \end{cases} \quad
+        k(z,0) = \max\left(k_{\min},\, 0.4 \left(1 - \frac{z}{250}\right)^3 \mathbb{I}_{z < 250}\right).
+    \end{equation}
+    \item \textbf{Surface Boundary Conditions ($z = 0$, Monin--Obukhov Similarity):}
+    Surface skin temperature cools linearly at $-0.25\,\mathrm{K\,h^{-1}}$:
+    \begin{equation}
+        \theta_s(t) = 265.0 - 0.25 \left(\frac{t}{3600\,\mathrm{s}}\right)\,\mathrm{K}, \qquad z_0 = 0.1\,\mathrm{m}.
+    \end{equation}
+    At the lowest model level $z_1 = \Delta z / 2 = 2.5\,\mathrm{m}$, surface drag and sensible heat flux are computed iteratively via Businger--Dyer stability functions $\psi_m(\zeta) = \psi_h(\zeta) = -\beta_m \zeta$ ($\beta_m = 4.8$, $\zeta = z_1 / L_{\mathrm{MO}}$), with surface TKE boundary condition $k_0 = c_\mu^{-1/2} u_*^2$ ($c_\mu = 0.09$).
+    \item \textbf{Upper Boundary Conditions ($z = H = 800\,\mathrm{m}$):} Zero-flux Neumann conditions ($\partial_z u = \partial_z v = \partial_z k = 0$) and free-tropospheric lapse rate ($\partial_z \theta = 0.01\,\mathrm{K\,m^{-1}}$).
+\end{itemize}
+
+% ==============================================================================
+\section{Numerical Discretization: Strang Splitting and Crank--Nicolson}
+% ==============================================================================
+
+\subsection{Staggered Arakawa-C Vertical Grid}
+All prognostic scalars $(u_i, v_i, \theta_i, k_i)$ reside at cell centers $z_i = (i - \tfrac{1}{2})\Delta z$ ($i = 1, \dots, N_z$), while turbulent eddy diffusivities $(K_{m,i+1/2}, K_{h,i+1/2}, K_{k,i+1/2})$ and vertical gradients reside at cell faces $z_{i+1/2} = i \Delta z$ ($i = 0, \dots, N_z$). Face TKE is interpolated harmonically ($k_{i+1/2} = \frac{2 k_i k_{i+1}}{k_i + k_{i+1}}$) to prevent spurious diffusion across sharp inversion interfaces.
+
+\subsection{Second-Order Strang Splitting ($\Delta t = 10\,\mathrm{s}$)}
+Over each time step $\Delta t = 10\,\mathrm{s}$ ($3240$ steps for $T_{\mathrm{end}} = 9\,\mathrm{h}$), the reversible Nambu/Coriolis operator $\mathcal{R}_{\Delta t}$ and the irreversible GENERIC friction operator $\mathcal{I}_{\Delta t}$ are composed via symmetric \textbf{Strang splitting}:
+\begin{equation}
+    x^{n+1} = \left( \mathcal{R}_{\Delta t / 2} \circ \mathcal{I}_{\Delta t} \circ \mathcal{R}_{\Delta t / 2} \right) x^n.
+\end{equation}
+\begin{enumerate}
+    \item \textbf{Exact Analytical Coriolis Rotation ($\mathcal{R}_{\Delta t / 2}$):}
+    Integrating $\frac{d}{dt}(u - U_g) = f(v - V_g)$ and $\frac{d}{dt}(v - V_g) = -f(u - U_g)$ analytically over $\tau = \Delta t / 2$ yields an exact orthogonal rotation matrix with zero numerical damping of inertial oscillations:
+    \begin{equation}
+        \begin{pmatrix} u^* - U_g \\ v^* - V_g \end{pmatrix} = \begin{pmatrix} \cos(f\tau) & \sin(f\tau) \\ -\sin(f\tau) & \cos(f\tau) \end{pmatrix} \begin{pmatrix} u^n - U_g \\ v^n - V_g \end{pmatrix}.
+    \end{equation}
+
+    \item \textbf{Semi-Implicit Crank--Nicolson Vertical Diffusion ($\mathcal{I}_{\Delta t}$):}
+    Vertical diffusion for $\phi \in \{u, v, \theta, k\}$ is discretized with Crank--Nicolson weighting ($\alpha_{\mathrm{CN}} = 0.5$), unconditionally stable for any $\Delta t$:
+    \begin{equation}
+        \frac{\phi_i^{n+1} - \phi_i^*}{\Delta t} = \frac{1}{2}\left( \mathcal{D}(\phi^{n+1})_i + \mathcal{D}(\phi^*)_i \right) + S_{\phi,i},
+    \end{equation}
+    where $\mathcal{D}(\phi)_i = \frac{1}{\Delta z^2}\left[ K_{i+1/2}(\phi_{i+1} - \phi_i) - K_{i-1/2}(\phi_i - \phi_{i-1}) \right]$. This forms a strictly diagonally dominant tridiagonal system $a_i \phi_{i-1}^{n+1} + b_i \phi_i^{n+1} + c_i \phi_{i+1}^{n+1} = d_i$, solved in $\mathcal{O}(N_z)$ operations via the Thomas algorithm.
+
+    \item \textbf{Mimetic Discrete Energetic Coupling:}
+    To guarantee exact discrete energy transfer between $(u, v)$, $k$, and $\theta$ over $\Delta t$, face shear production $P_{s,i+1/2}$ is evaluated using the time-centered velocity $\bar{\mathbf{u}} = \frac{1}{2}(\mathbf{u}^* + \mathbf{u}^{**})$:
+    \begin{equation}
+        P_{s,i+1/2} = K_{m,i+1/2} \left[ \left(\frac{\bar{u}_{i+1} - \bar{u}_i}{\Delta z}\right)^2 + \left(\frac{\bar{v}_{i+1} - \bar{v}_i}{\Delta z}\right)^2 \right], \qquad
+        P_{s,i} = \frac{1}{2}\left(P_{s,i-1/2} + P_{s,i+1/2}\right).
+    \end{equation}
+    Simultaneously, TKE dissipation $\varepsilon_i$ is treated semi-implicitly ($k_i^{n+1} = \tilde{k}_i / [1 + \Delta t C_\varepsilon \sqrt{k_i^*} / l_{m,i}]$) to preserve positivity ($k_i^{n+1} \ge k_{\min}$), and the exact realized dissipation $\varepsilon_i^{\mathrm{eff}} = (k_i^* - k_i^{n+1})/\Delta t + P_{s,i} + P_{b,i} + \mathcal{D}_{\mathrm{CN}}(k)_i$ is deposited into the potential temperature update via $(\varepsilon_i^{\mathrm{eff}} - P_{b,i})/c_p$.
+\end{enumerate}
+
+% ==============================================================================
+\section{Software Architecture, CSV Outputs, and Visualization}
+% ==============================================================================
+
+The complete model is implemented in \texttt{generic\_gabls1\_scm-v2.jl} and produces both machine-readable datasets and immediate visualizations:
+
+\begin{itemize}
+    \item \textbf{\texttt{gabls1\_generic\_profiles\_9h.csv}:} Final vertical profiles at $t = 9\,\mathrm{h}$ across all $160$ levels ($z = 2.5\,\mathrm{m}$ to $797.5\,\mathrm{m}$), recording $z$, $u$, $v$, wind speed $|\mathbf{u}|$, wind direction, $\theta$, $k$, $K_m$, $K_h$, $l_m$, $P_s$, $P_b$, and $\varepsilon$.
+    \item \textbf{\texttt{gabls1\_generic\_timeseries.csv}:} Diagnostic time series sampled every $5\,\mathrm{min}$ ($109$ records), tracking friction velocity $u_*$, surface kinematic heat flux $\langle w'\theta'\rangle_0$, boundary-layer height $h_{\mathrm{BL}}$ (defined where momentum stress drops to $5\%$ of surface stress, divided by $0.95$ \cite{Beare2006}), low-level jet speed $U_{\mathrm{LLJ}}$, jet height $z_{\mathrm{LLJ}}$, and column-integrated energies ($E_{\mathrm{kin}}, E_{\mathrm{tke}}, E_{\mathrm{int+pot}}, E_{\mathrm{tot}}$) along with cumulative boundary fluxes to verify discrete energy conservation.
+    \item \textbf{Direct Visualization Inside Julia:} Upon completion, the script prints a quantitative summary and renders instant terminal profiles via \texttt{UnicodePlots.jl} (falling back automatically to a formatted ASCII profile table if no external packages are installed), followed by a high-resolution 6-panel figure (\texttt{gabls1\_generic\_diagnostics.png}) via \texttt{Plots.jl} displaying $\theta(z)$, wind profiles $(u, v, |\mathbf{u}|)$, $k(z)$, TKE budget terms $(P_s, P_b, -\varepsilon)$, boundary-layer evolution $(h_{\mathrm{BL}}, u_*)$, and the GENERIC column energy budget.
+\end{itemize}
+
+% ==============================================================================
+\begin{thebibliography}{99}
+% ==============================================================================
+
+\bibitem{Basu2012}
+Basu, S., Holtslag, A.~A.~M., Caporaso, L., Riccio, A., \& Steeneveld, G.-J. (2012).
+Observational support for the stability dependence of the bulk Richardson number across the stable boundary layer.
+\textit{Boundary-Layer Meteorology}, 143(2), 361--372.
+
+\bibitem{Bazile2014}
+Bazile, E., Couvreux, F., Le Moigne, P., Genthon, C., Holtslag, A.~A.~M., \& Svensson, G. (2014).
+GABLS4: An intercomparison case to study the stable boundary layer with surface interactions on the Antarctic plateau.
+\textit{World Weather Open Science Conference (WWOSC)}, Montreal, Canada.
+
+\bibitem{Beare2006}
+Beare, R.~J., MacVean, M.~K., Holtslag, A.~A.~M., Cuxart, J., Esau, I., Golaz, J.-C., Jimenez, M.~A., Khairoutdinov, M., Kosovic, B., Lewellen, D., Lund, T.~S., Lundquist, J.~K., McCabe, A., Moene, A.~F., Noh, Y., Raasch, S., \& Sullivan, P. (2006).
+An intercomparison of large-eddy simulations of the stable boundary layer.
+\textit{Boundary-Layer Meteorology}, 118(2), 247--272.
+
+\bibitem{Beljaars2004}
+Beljaars, A., Bechtold, P., K\"ohler, M., Morcrette, J.-J., Tompkins, A., Viterbo, P., \& Wedi, N. (2004).
+The numerics of physical parametrization.
+\textit{ECMWF Seminar on Recent Developments in Numerical Methods for Atmospheric and Ocean Modelling}, 113--135.
+
+\bibitem{Bosveld2014a}
+Bosveld, F.~C., Baas, P., van Meijgaard, E., de Bruijn, E.~I.~F., Steeneveld, G.-J., \& Holtslag, A.~A.~M. (2014a).
+The third GABLS intercomparison case for evaluation studies of boundary-layer models. Part A: Case selection and set-up.
+\textit{Boundary-Layer Meteorology}, 152(2), 133--156.
+
+\bibitem{Bosveld2014b}
+Bosveld, F.~C., Baas, P., Steeneveld, G.-J., Holtslag, A.~A.~M., Angevine, W.~M., Bazile, E., de Bruijn, E.~I.~F., Deacu, D., Edwards, J.~M., Ek, M., Larson, V.~E., Pleim, J.~E., Raschendorfer, M., \& Svensson, G. (2014b).
+The third GABLS intercomparison case for evaluation studies of boundary-layer models. Part B: Results and process understanding.
+\textit{Boundary-Layer Meteorology}, 152(2), 157--187.
+
+\bibitem{Boville2000}
+Boville, B.~A., \& Bretherton, C.~S. (2003).
+Heating and kinetic energy dissipation in the NCAR Community Atmosphere Model.
+\textit{Journal of Climate}, 16(23), 3877--3887.
+
+\bibitem{Couvreux2020}
+Couvreux, F., Bazile, E., Rodier, Q., Maronga, B., Matheou, G., Chinita, M.~J., Edwards, J., van Stratum, B.~J.~H., van Heerwaarden, C.~C., Huang, J., Moene, A.~F., Cheng, A., Fesquet, V., Crespin, E., Vignon, E., \& Genthon, C. (2020).
+Intercomparison of large-eddy simulations of the Antarctic boundary layer for very stable stratification.
+\textit{Boundary-Layer Meteorology}, 176(3), 369--400.
+
+\bibitem{Cuxart2000}
+Cuxart, J., Bougeault, P., \& Redelsperger, J.-L. (2000).
+A turbulence scheme allowing for mesoscale and large-eddy simulations.
+\textit{Quarterly Journal of the Royal Meteorological Society}, 126(562), 1--30.
+
+\bibitem{Cuxart2006}
+Cuxart, J., Holtslag, A.~A.~M., Beare, R.~J., Bazile, E., Beljaars, A., Cheng, A., Conangla, L., Ek, M., Freedman, F., Hamdi, R., Kerstein, A., Kitagawa, H., Lenderink, G., Lewellen, D., Mailhot, J., Mauritsen, T., Perov, V., Schayes, G., Steeneveld, G.-J., Svensson, G., Taylor, P., Weng, W., Wunsch, S., \& Xu, K.-M. (2006).
+Single-column model intercomparison for a stably stratified atmospheric boundary layer.
+\textit{Boundary-Layer Meteorology}, 118(2), 273--303.
+
+\bibitem{Deardorff1980}
+Deardorff, J.~W. (1980).
+Stratocumulus-capped mixed layers derived from a three-dimensional model.
+\textit{Boundary-Layer Meteorology}, 18(4), 495--527.
+
+\bibitem{Derbyshire1999}
+Derbyshire, S.~H. (1999).
+Stable boundary-layer modelling: Established approaches and beyond.
+\textit{Boundary-Layer Meteorology}, 90(3), 423--446.
+
+\bibitem{Eldred2022}
+Eldred, C., Taylor, M., \& Guba, O. (2022).
+Thermodynamically consistent subgrid-scale parameterizations in the GENERIC framework.
+\textit{Journal of Advances in Modeling Earth Systems}, 14(11), e2022MS003141.
+
+\bibitem{Gassmann2008}
+Gassmann, A., \& Herzog, H.-J. (2008).
+Towards a consistent numerical compressible non-hydrostatic model using generalized Hamiltonian tools.
+\textit{Quarterly Journal of the Royal Meteorological Society}, 134(635), 1597--1613.
+
+\bibitem{Grmela1997a}
+Grmela, M., \& \"Ottinger, H.~C. (1997).
+Dynamics and thermodynamics of complex fluids. I. Development of a general formalism.
+\textit{Physical Review E}, 56(6), 6620--6632.
+
+\bibitem{Holtslag2006}
+Holtslag, A.~A.~M. (2006).
+GEWEX Atmospheric Boundary-Layer Study (GABLS) on stable boundary layers.
+\textit{Boundary-Layer Meteorology}, 118(2), 243--246.
+
+\bibitem{Holtslag2012}
+Holtslag, A.~A.~M., Svensson, G., Basu, S., Beare, B., Bosveld, F.~C., \& Cuxart, J. (2012).
+Overview of the GEWEX Atmospheric Boundary Layer Study (GABLS).
+\textit{Proceedings of the ECMWF Workshop on Diurnal Cycles and the Stable Boundary Layer}, Reading, UK, 11--23.
+
+\bibitem{Holtslag2013}
+Holtslag, A.~A.~M., Svensson, G., Baas, P., Basu, S., Beare, B., Beljaars, A.~C.~M., Bosveld, F.~C., Cuxart, J., Lindvall, J., Steeneveld, G.-J., Tjernstr\"om, M., \& van de Wiel, B.~J.~H. (2013).
+Stable atmospheric boundary layers and diurnal cycles: Challenges for weather and climate models.
+\textit{Bulletin of the American Meteorological Society}, 94(11), 1691--1706.
+
+\bibitem{Kosovic2000}
+Kosovi\'c, B., \& Curry, J.~A. (2000).
+A large eddy simulation study of a quasi-steady, stably stratified atmospheric boundary layer.
+\textit{Journal of the Atmospheric Sciences}, 57(8), 1052--1068.
+
+\bibitem{Mahrt1998}
+Mahrt, L. (1998).
+Stratified atmospheric boundary layers and breakdown of models.
+\textit{Theoretical and Computational Fluid Dynamics}, 11(3--4), 263--279.
+
+\bibitem{Mahrt2014}
+Mahrt, L. (2014).
+Stably stratified atmospheric boundary layers.
+\textit{Annual Review of Fluid Mechanics}, 46, 23--45.
+
+\bibitem{Mauritsen2007}
+Mauritsen, T., Svensson, G., Zilitinkevich, S.~S., Esau, I., Enger, L., \& Grisogono, B. (2007).
+A total turbulent energy closure model for neutrally and stably stratified atmospheric boundary layers.
+\textit{Journal of the Atmospheric Sciences}, 64(11), 4113--4126.
+
+\bibitem{Nakanishi2006}
+Nakanishi, M., \& Niino, H. (2006).
+An improved Mellor--Yamada level-3 model: Its numerical stability and application to a regional prediction of advection fog.
+\textit{Boundary-Layer Meteorology}, 119(2), 397--407.
+
+\bibitem{Nevir2009}
+N\'evir, P., \& Sommer, M. (2009).
+Energy--vorticity theory of ideal fluid mechanics.
+\textit{Journal of the Atmospheric Sciences}, 66(7), 2073--2084.
+
+\bibitem{Ottinger2005}
+\"Ottinger, H.~C. (2005).
+\textit{Beyond Equilibrium Thermodynamics}.
+John Wiley \& Sons, Hoboken, NJ.
+
+\bibitem{Poulos2002}
+Poulos, G.~S., Blumen, W., Fritts, D.~C., Lundquist, J.~K., Sun, J., Burns, S.~P., Nappo, C., Banta, R., Newsom, R., Cuxart, J., Terradellas, E., Balsley, B., \& Jensen, M. (2002).
+CASES-99: A comprehensive investigation of the stable nocturnal boundary layer.
+\textit{Bulletin of the American Meteorological Society}, 83(4), 555--581.
+
+\bibitem{Sandu2013}
+Sandu, I., Beljaars, A., Bechtold, P., Mauritsen, T., \& Balsamo, G. (2013).
+Why is it so difficult to represent stably stratified conditions in numerical weather prediction (NWP) models?
+\textit{Journal of Advances in Modeling Earth Systems}, 5(2), 117--133.
+
+\bibitem{Svensson2009}
+Svensson, G., \& Holtslag, A.~A.~M. (2009).
+Analysis of model results for the turning of the wind and related momentum fluxes in the stable boundary layer.
+\textit{Boundary-Layer Meteorology}, 132(2), 261--277.
+
+\bibitem{Svensson2011}
+Svensson, G., Holtslag, A.~A.~M., Kumar, V., Mauritsen, T., Steeneveld, G.-J., Angevine, W.~M., Bazile, E., Beljaars, A., de Bruijn, E.~I.~F., Cheng, A., Conangla, L., Cuxart, J., Ek, M., Falk, M.~J., Freedman, F., Kitagawa, H., Larson, V.~E., Lock, A., Mailhot, J., Masson, V., Park, S., Pleim, J., S\"oderberg, S., Weng, W., \& Zampieri, M. (2011).
+Evaluation of the diurnal cycle in the atmospheric boundary layer over land as represented by a variety of single-column models: The second GABLS experiment.
+\textit{Boundary-Layer Meteorology}, 140(2), 177--206.
+
+\bibitem{Vignon2017}
+Vignon, E., Genthon, C., Barral, H., Amory, C., Picard, G., Gall\'ee, H., Casasanta, G., \& Argentini, S. (2017).
+Momentum- and heat-flux parametrization at Dome C, Antarctica: A sensitivity study.
+\textit{Boundary-Layer Meteorology}, 162(2), 341--367.
+
+\bibitem{Viterbo1999}
+Viterbo, P., Beljaars, A., Mahfouf, J.-F., \& Teixeira, J. (1999).
+The representation of soil moisture freezing and its impact on the stable boundary layer.
+\textit{Quarterly Journal of the Royal Meteorological Society}, 125(559), 2401--2426.
+
+\bibitem{Zilitinkevich2007}
+Zilitinkevich, S.~S., Elperin, T., Kleeorin, N., \& Rogachevskii, I. (2007).
+Energy- and flux-budget (EFB) turbulence closure model for stably stratified flows. Part I: Steady-state, homogeneous regimes.
+\textit{Boundary-Layer Meteorology}, 125(2), 167--191.
+
+\bibitem{Zilitinkevich2013}
+Zilitinkevich, S.~S., Elperin, T., Kleeorin, N., Rogachevskii, I., \& Esau, I. (2013).
+A hierarchy of energy- and flux-budget (EFB) turbulence closure models for stably-stratified geophysical flows.
+\textit{Boundary-Layer Meteorology}, 146(3), 341--373.
+
+\end{thebibliography}
+
+\end{document}
