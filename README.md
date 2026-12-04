@@ -1,5 +1,7 @@
 # TKE.jl
 
+Physically and mathematically based TKE in weather models.
+
 Single-column model with a prognostic turbulent kinetic energy (1.5-order closure) for the stable
 atmospheric boundary layer, aimed at the GABLS1 case (Beare et al. 2006, Cuxart et al. 2006).
 
