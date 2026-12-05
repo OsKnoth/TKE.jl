@@ -260,6 +260,25 @@ for all test fields vanishing on $\partial\Omega$, i.e.\ $M = \mathcal{D}^*W\mat
 (i) The right-hand side of \eqref{eq:recipe} is symmetric in $A, B$ because $W$ is symmetric. It is non-negative for $A = B$ because $W$ is positive semidefinite. (ii) For any $B$, $\langle B, M\,\delta E/\delta x\rangle = \int (\mathcal{D}B)\cdot W\cdot 0\,dV = 0$. Since $B$ is arbitrary, $M\,\delta E/\delta x = 0$. (iii) This is the definition of the adjoint. (iv) $[S,S] = \langle \delta S/\delta x, M\,\delta S/\delta x\rangle = \int\mathcal{F}\cdot W\mathcal{F}\,dV$.
 \end{proof}
 
+\paragraph{Block structure of $M$.}
+For a state $x = (x^{(1)}, \dots, x^{(N)})$ write the map $\mathcal{D}$ column by column,
+\begin{equation}
+\mathcal{D}A = \sum_{\beta=1}^N \mathcal{D}_\beta A^{(\beta)},
+\end{equation}
+where $\mathcal{D}_\beta$ is the (differential) operator acting on the component $A^{(\beta)}$. Inserting this into \eqref{eq:recipe},
+\[
+\langle B, MA\rangle = \sum_{\alpha,\beta}\int_\Omega (\mathcal{D}_\alpha B^{(\alpha)})\cdot W(\mathcal{D}_\beta A^{(\beta)})\,dV
+= \sum_{\alpha,\beta}\int_\Omega B^{(\alpha)}\,\big(\mathcal{D}_\alpha^*W\mathcal{D}_\beta A^{(\beta)}\big)\,dV ,
+\]
+so the operator matrix of $M$ has the entries
+\begin{equation}
+M_{\alpha\beta} = \mathcal{D}_\alpha^*\,W\,\mathcal{D}_\beta .
+\label{eq:Mblocks}
+\end{equation}
+Symmetry is visible entry by entry, $M_{\beta\alpha} = M_{\alpha\beta}^*$. Degeneracy reads
+$\sum_\beta M_{\alpha\beta}\,\delta E/\delta x^{(\beta)} = \mathcal{D}_\alpha^*W\big(\sum_\beta\mathcal{D}_\beta\,\delta E/\delta x^{(\beta)}\big) = 0$ for every row $\alpha$.
+Every friction operator below is derived in four steps: (a) the columns $\mathcal{D}_\beta$; (b) their adjoints (Appendix~\ref{app:adjoints}); (c) the entries \eqref{eq:Mblocks}; (d) the checks $M\,\delta E/\delta x = 0$ and the evaluation of $M\,\delta S/\delta x$. Components not acted on by $\mathcal{D}$ have zero rows and columns. Operator entries act on everything to their right; a dot $(\cdot)$ marks the slot of the argument.
+
 \begin{remark}
 The lemma reduces the design of an irreversible process to two choices: a combination $\mathcal{D}$ of variations that leaves the energy unchanged, and a positive weight $W$. The only non-trivial requirement is that the force $\mathcal{F} = \mathcal{D}\,\delta S/\delta x$ is non-zero. Otherwise $M$ is degenerate and generates no dynamics. This requirement is what forces the introduction of a turbulent entropy in Section~\ref{sec:thermo}.
 \end{remark}
@@ -435,11 +454,50 @@ The $\rho$, $e$ and $K$ rows act only on $\delta S/\delta\mathbf{m} = 0$. The mo
 Change variables from $(\rho, \mathbf{m}, e, K)$ to $(\rho, \mathbf{m}, s, s_K)$. This is invertible because $\partial e/\partial s = T > 0$ and $\partial K/\partial s_K = \Theta > 0$. In the new variables, $L$ becomes the standard Poisson operator of hydrodynamics for a mass density, a momentum density and two advected scalar densities \cite{Oettinger2005}, which satisfies the Jacobi identity. The Jacobi identity is invariant under changes of variables, and the transformation produces exactly the pressures \eqref{eq:euler_thermal} and \eqref{eq:euler_turb}.
 
 \subsection{Molecular Viscosity and Heat Conduction}
-With the molecular viscosity tensor $\eta^0_{ijab} = \mu(\delta_{ia}\delta_{jb} + \delta_{ib}\delta_{ja} - \tfrac23\delta_{ij}\delta_{ab}) + \mu_b\,\delta_{ij}\delta_{ab}$, Lemma~\ref{lem:recipe} is applied twice.
-\begin{itemize}[leftmargin=1.5em]
-    \item \emph{Viscosity:} $(\mathcal{D}A)_{ab} = \partial_bA^{(\mathbf{m})}_a - A^{(e)}\partial_bv_a$ and $W = T\eta^0$. $\mathcal{D}\,\delta E/\delta x = \partial_bv_a - \partial_bv_a = 0$. The force is $\mathcal{F}_{ab} = -\partial_bv_a/T$. The dynamics is $\partial_j\tau^{\visc}_{ij}$ in the momentum equation and $\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v}$ in the $e$ equation, with $\tau^{\visc}_{ij} = \eta^0_{ijab}\partial_bv_a$. The entropy production is $\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v}/T$.
-    \item \emph{Heat conduction:} $\mathcal{D}A = \nabla A^{(e)}$ and $W = \lambda_T T^2$. The force is $\nabla(1/T) = -\nabla T/T^2$. The dynamics is $\nabla\cdot(\lambda_T\nabla T)$ in the $e$ equation. The entropy production is $\lambda_T|\nabla T|^2/T^2$.
-\end{itemize}
+With the molecular viscosity tensor
+\begin{equation}
+\eta^0_{ijab} = \mu\left(\delta_{ia}\delta_{jb} + \delta_{ib}\delta_{ja} - \tfrac23\delta_{ij}\delta_{ab}\right) + \mu_b\,\delta_{ij}\delta_{ab},
+\end{equation}
+which has the major symmetry $\eta^0_{ijab} = \eta^0_{abij}$ and satisfies $\eta^0_{ijab}G_{ij}G_{ab} = 2\mu|\mathbf{G}^{\dev}_{\mathrm{sym}}|^2 + \mu_b(\mathrm{tr}\,\mathbf{G})^2 \ge 0$, Lemma~\ref{lem:recipe} is applied twice. The state is ordered $x = (\rho, \mathbf{m}, e, K)$.
+
+\paragraph{Viscosity.}
+(a) The map is $(\mathcal{D}A)_{ab} = \partial_bA^{(\mathbf{m})}_a - A^{(e)}\partial_bv_a$, a tensor field, with the weight $W = T\eta^0$. Its columns are
+\[
+(\mathcal{D}_{\mathbf{m}}\mathbf{w})_{ab} = \partial_bw_a, \qquad (\mathcal{D}_e\phi)_{ab} = -\phi\,\partial_bv_a, \qquad \mathcal{D}_\rho = \mathcal{D}_K = 0 .
+\]
+(b) For a tensor field $\mathbf{G}$, $\int G_{ab}\partial_bw_a\,dV = -\int w_a\partial_bG_{ab}\,dV$ and $\int G_{ab}(-\phi\partial_bv_a)\,dV = -\int\phi\,G_{ab}\partial_bv_a\,dV$, so
+\[
+(\mathcal{D}_{\mathbf{m}}^*\mathbf{G})_i = -\partial_jG_{ij}, \qquad \mathcal{D}_e^*\mathbf{G} = -G_{ab}\,\partial_bv_a .
+\]
+(c) With $\tau^{\visc}_{ij} = \eta^0_{ijab}\partial_bv_a$ and the major symmetry of $\eta^0$, the entries \eqref{eq:Mblocks} are $M_{\mathbf{m}\mathbf{m}}\mathbf{w} = -\partial_j(T\eta^0_{ijab}\partial_bw_a)$, $M_{\mathbf{m}e}\phi = -\partial_j(T\eta^0_{ijab}(-\phi\,\partial_bv_a)) = \partial_j(T\tau^{\visc}_{ij}\phi)$, $M_{e\mathbf{m}}\mathbf{w} = -T\eta^0_{abij}\partial_jw_i\,\partial_bv_a = -T\tau^{\visc}_{ij}\partial_jw_i$ and $M_{ee}\phi = T\eta^0_{ijab}\partial_jv_i\,\partial_bv_a\,\phi$:
+\begin{equation}
+M_{\visc} = \begin{pmatrix}
+0 & 0 & 0 & 0 \\
+0 & -\partial_j\big(T\eta^0_{ijab}\,\partial_b(\cdot)_a\big) & \partial_j\big(T\tau^{\visc}_{ij}\,\cdot\big) & 0 \\
+0 & -T\tau^{\visc}_{ab}\,\partial_b(\cdot)_a & T\,\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v} & 0 \\
+0 & 0 & 0 & 0
+\end{pmatrix}.
+\label{eq:Mvisc}
+\end{equation}
+$M_{e\mathbf{m}}$ is the adjoint of $M_{\mathbf{m}e}$: $\int\mathbf{w}\cdot\nabla\cdot(T\boldsymbol{\tau}^{\visc}\phi)\,dV = -\int\phi\,T\tau^{\visc}_{ij}\partial_jw_i\,dV$.
+
+(d) With $\delta E/\delta x = (-\frac12|\mathbf{v}|^2, \mathbf{v}, 1, 1)$, the momentum row gives $-\partial_j(T\tau^{\visc}_{ij}) + \partial_j(T\tau^{\visc}_{ij}) = 0$ and the $e$ row $-T\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v} + T\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v} = 0$. With $\delta S/\delta x = (\cdot, \mathbf{0}, 1/T, 1/\Theta)$ only the $e$ column contributes:
+\begin{equation}
+\Big(M_{\visc}\fd{S}{x}\Big)_{\mathbf{m}} = \nabla\cdot\boldsymbol{\tau}^{\visc}, \qquad
+\Big(M_{\visc}\fd{S}{x}\Big)_{e} = \boldsymbol{\tau}^{\visc}:\nabla\mathbf{v} .
+\end{equation}
+The force is $\mathcal{F}_{ab} = -\partial_bv_a/T$, and the entropy production $\mathcal{F}\cdot W\mathcal{F} = \boldsymbol{\tau}^{\visc}:\nabla\mathbf{v}/T \ge 0$.
+
+\paragraph{Heat conduction.}
+(a) $\mathcal{D}A = \nabla A^{(e)}$, i.e.\ $\mathcal{D}_e = \nabla$, and $W = \lambda_TT^2\,\mathbf{I}$. (b) $\nabla^* = -\nabla\cdot$. (c) The only non-zero entry is
+\begin{equation}
+M_{\mathrm{heat}} = \begin{pmatrix}
+0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 \\ 0 & 0 & -\nabla\cdot\big(\lambda_TT^2\,\nabla(\cdot)\big) & 0 \\ 0 & 0 & 0 & 0
+\end{pmatrix}.
+\label{eq:Mheat}
+\end{equation}
+(d) $\nabla(\delta E/\delta e) = \nabla 1 = 0$. On the entropy, $-\nabla\cdot(\lambda_TT^2\nabla\frac1T) = \nabla\cdot(\lambda_T\nabla T)$ in the $e$ equation; the force is $\nabla(1/T) = -\nabla T/T^2$, and the entropy production $\lambda_T|\nabla T|^2/T^2$.
+
 The factors $T$ and $T^2$ in the weights are chosen so that $T$ cancels in the resulting transport laws.
 
 \subsection{Shear Production: $M_{\mathrm{turb}}$}
@@ -458,15 +516,17 @@ Apply Lemma~\ref{lem:recipe} with
 \langle B, M_{\mathrm{turb}} A \rangle = \int_\Omega \Theta\, \eta_{ijab} \left( \partial_j B^{(\mathbf{m})}_i - B^{(K)} \partial_j v_i \right) \left( \partial_b A^{(\mathbf{m})}_a - A^{(K)} \partial_b v_a \right) dV.
 \label{eq:bilinear_Mturb}
 \end{equation}
-Moving the derivative off $B^{(\mathbf{m})}$ by parts, the non-zero blocks in the $(\mathbf{m}, e, K)$ subspace are
+The construction is that of the viscosity with $A^{(e)}$ replaced by $A^{(K)}$ and $T\eta^0$ by $\Theta\eta$. (a) The columns are $(\mathcal{D}_{\mathbf{m}}\mathbf{w})_{ab} = \partial_bw_a$ and $(\mathcal{D}_K\phi)_{ab} = -\phi\,\partial_bv_a$. (b) Their adjoints are $(\mathcal{D}_{\mathbf{m}}^*\mathbf{G})_i = -\partial_jG_{ij}$ and $\mathcal{D}_K^*\mathbf{G} = -G_{ab}\partial_bv_a$. (c) Moving the derivative off $B^{(\mathbf{m})}$ in \eqref{eq:bilinear_Mturb} by parts and using $\eta_{ijab} = \eta_{abij}$, the entries are, in the ordering $(\rho, \mathbf{m}, e, K)$,
 \begin{equation}
 M_{\mathrm{turb}} = \begin{pmatrix}
--\partial_j \left( \Theta \eta_{ijab} \partial_b (\cdot)_a \right) & 0 & \partial_j \left( \Theta \eta_{ijab} (\partial_b v_a)(\cdot) \right) \\
-0 & 0 & 0 \\
--\Theta \eta_{ijab} (\partial_j v_i)\partial_b (\cdot)_a & 0 & \Theta \eta_{ijab} (\partial_j v_i)(\partial_b v_a)(\cdot)
-\end{pmatrix}.
+0 & 0 & 0 & 0 \\
+0 & -\partial_j \left( \Theta \eta_{ijab} \partial_b (\cdot)_a \right) & 0 & \partial_j \left( \Theta \tau^{\dev}_{ij}\,\cdot \right) \\
+0 & 0 & 0 & 0 \\
+0 & -\Theta \tau^{\dev}_{ab}\,\partial_b (\cdot)_a & 0 & \Theta\, \boldsymbol{\tau}^{\dev}:\nabla\mathbf{v}
+\end{pmatrix},
 \label{eq:Mturb_matrix}
 \end{equation}
+where $\Theta\,\boldsymbol{\tau}^{\dev}:\nabla\mathbf{v} = \Theta\eta_{ijab}(\partial_jv_i)(\partial_bv_a)$ acts by multiplication.
 
 \paragraph{Degeneracy.}
 $\mathcal{D}\,\delta E/\delta x = \partial_b v_a - 1\cdot\partial_b v_a = 0$. Explicitly, the momentum component of $M_{\mathrm{turb}}\,\delta E/\delta x$ is $-\partial_j(\Theta\tau^{\dev}_{ij}) + \partial_j(\Theta\tau^{\dev}_{ij}) = 0$. The $K$ component is $-\Theta\,\boldsymbol{\tau}^{\dev}:\nabla\mathbf{v} + \Theta\,\boldsymbol{\tau}^{\dev}:\nabla\mathbf{v} = 0$.
@@ -481,12 +541,20 @@ The weight $\Theta\eta$ makes $\Theta$ cancel. The entropy production is $\int_\
 
 \subsection{Cascade to Heat: $M_{\mathrm{diss}}$}
 \label{sec:Mdiss}
-In the $(e, K)$ subspace, take $\mathcal{D}A = A^{(e)} - A^{(K)}$, which annihilates $\delta E/\delta x$ since $1 - 1 = 0$, and a scalar weight $\lambda_d \ge 0$:
+(a) Take the scalar, derivative-free map $\mathcal{D}A = A^{(e)} - A^{(K)}$, i.e.\ $\mathcal{D}_e = 1$, $\mathcal{D}_K = -1$, and a scalar weight $\lambda_d \ge 0$. (b) Multiplication operators are self-adjoint. (c) The entries $M_{\alpha\beta} = \mathcal{D}_\alpha\lambda_d\mathcal{D}_\beta$ are
 \begin{equation}
-M_{\mathrm{diss}} = \lambda_d\begin{pmatrix} 1 & -1 \\ -1 & 1\end{pmatrix}, \qquad
+M_{\mathrm{diss}} = \begin{pmatrix}
+0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 \\ 0 & 0 & \lambda_d & -\lambda_d \\ 0 & 0 & -\lambda_d & \lambda_d
+\end{pmatrix}, \qquad
 \lambda_d := \frac{\mathcal{E}}{\frac1T - \frac1\Theta} = \frac{\mathcal{E}\,T\,\Theta}{\Theta - T}.
+\label{eq:Mdiss}
 \end{equation}
-The force is $\mathcal{F} = \frac1T - \frac1\Theta$. The dynamics is $+\lambda_d\mathcal{F} = +\mathcal{E}$ in the $e$ equation and $-\mathcal{E}$ in the $K$ equation. The entropy production is $\lambda_d\mathcal{F}^2 = \mathcal{E}\left(\frac1T - \frac1\Theta\right)$.
+The weight may depend on the state (here on $\mathcal{E}$, $T$ and $\Theta$); the lemma only requires it to be non-negative pointwise. (d) $M_{\mathrm{diss}}\,\delta E/\delta x$ has the entries $\pm\lambda_d(1 - 1) = 0$. On the entropy, the force is $\mathcal{F} = \frac1T - \frac1\Theta$, and
+\begin{equation}
+\Big(M_{\mathrm{diss}}\fd{S}{x}\Big)_e = \lambda_d\Big(\frac1T - \frac1\Theta\Big) = +\mathcal{E}, \qquad
+\Big(M_{\mathrm{diss}}\fd{S}{x}\Big)_K = -\mathcal{E} .
+\end{equation}
+The entropy production is $\lambda_d\mathcal{F}^2 = \mathcal{E}\left(\frac1T - \frac1\Theta\right)$. The weight $\lambda_d$ is \emph{defined} so that the rate is the prescribed $\mathcal{E}$: the GENERIC structure fixes the form of the coupling, the closure fixes its rate.
 
 $\lambda_d \ge 0$ requires $\Theta > T$ wherever $\mathcal{E} > 0$ (condition T3). The cascade runs from the ``hotter'' turbulent subsystem to the colder thermal one, exactly like heat flowing from hot to cold. For $\Theta \gg T$, $\lambda_d \approx T\mathcal{E}$.
 
@@ -496,16 +564,50 @@ Take $\mathcal{D}A = \nabla A^{(K)}$, which annihilates $\delta E/\delta K = 1$,
 \begin{equation}
 \lambda_K = \frac{\Gamma_k\,\Theta^2}{\rho\,\partial_K\Theta} \ge 0
 \end{equation}
-($\partial_K$ at fixed $\rho$). The operator is $-\nabla\cdot(\lambda_K\nabla\,\cdot)$ in the $KK$ entry. Acting on $\delta S/\delta K = 1/\Theta$, it gives $-\nabla\cdot\mathbf{J}_K$ with the flux
+($\partial_K$ at fixed $\rho$). (a) $\mathcal{D}_K = \nabla$, all other columns vanish. (b) $\nabla^* = -\nabla\cdot$. (c) The only non-zero entry is
 \begin{equation}
-\mathbf{J}_K = \lambda_K\nabla\frac{1}{\Theta} = -\frac{\lambda_K}{\Theta^2}\nabla\Theta
+M_{\mathrm{diff}} = \begin{pmatrix}
+0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 \\ 0 & 0 & 0 & 0 \\ 0 & 0 & 0 & -\nabla\cdot\big(\lambda_K\nabla(\cdot)\big)
+\end{pmatrix}.
+\label{eq:Mdiff}
+\end{equation}
+(d) $\nabla(\delta E/\delta K) = \nabla 1 = 0$. Acting on $\delta S/\delta K = 1/\Theta$, the operator gives $-\nabla\cdot\mathbf{J}_K$ with the flux $\mathbf{J}_K = \lambda_K\nabla(1/\Theta) = -(\lambda_K/\Theta^2)\nabla\Theta$. With $\Theta = \Theta(\rho, K)$, $\nabla\Theta = \partial_K\Theta\,\nabla K + \partial_\rho\Theta\,\nabla\rho$, and with the weight above
+\begin{equation}
+\mathbf{J}_K = -\frac{\Gamma_k}{\rho\,\partial_K\Theta}\big(\partial_K\Theta\,\nabla K + \partial_\rho\Theta\,\nabla\rho\big)
 = -\frac{\Gamma_k}{\rho}\left(\nabla K + \frac{\partial_\rho\Theta}{\partial_K\Theta}\nabla\rho\right).
 \end{equation}
-For the Sackur--Tetrode choice \eqref{eq:sackur}, $\Theta = k/c$ and $\partial_K\Theta = 1/(c\rho)$, so $\lambda_K = c\,\Gamma_k\Theta^2$ and
+For the Sackur--Tetrode choice \eqref{eq:sackur}, $\Theta = K/(c\rho)$, so $\partial_K\Theta = 1/(c\rho)$, $\partial_\rho\Theta = -K/(c\rho^2)$ and $\partial_\rho\Theta/\partial_K\Theta = -K/\rho = -k$. Then $\lambda_K = c\,\Gamma_k\Theta^2$ and
 \begin{equation}
-\mathbf{J}_K = -c\,\Gamma_k\,\nabla\!\left(\frac{k}{c}\right) = -\Gamma_k\nabla k
+\mathbf{J}_K = -\frac{\Gamma_k}{\rho}\big(\nabla K - k\nabla\rho\big) = -\Gamma_k\,\nabla\frac{K}{\rho} = -\Gamma_k\nabla k
 \end{equation}
 exactly, for any density field. The entropy production is $\lambda_K|\nabla(1/\Theta)|^2 \ge 0$.
+
+\subsection{The Complete Friction Operator}
+\label{sec:Mtotal}
+Summing \eqref{eq:Mvisc}, \eqref{eq:Mheat}, \eqref{eq:Mturb_matrix}, \eqref{eq:Mdiss} and \eqref{eq:Mdiff}, the friction operator of the compressible turbulent fluid in the ordering $(\rho, \mathbf{m}, e, K)$ is, with the abbreviations $\mathcal{L}_\lambda := -\nabla\cdot(\lambda\nabla\,\cdot)$, $\hat\eta := T\eta^0 + \Theta\eta$, $\pi_e := T\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v}$ and $\pi_K := \Theta\boldsymbol{\tau}^{\dev}:\nabla\mathbf{v}$,
+\begin{equation}
+M = \begin{pmatrix}
+0 & 0 & 0 & 0 \\[2pt]
+0 & -\partial_j\big(\hat\eta_{ijab}\,\partial_b(\cdot)_a\big) & \partial_j\big(T\tau^{\visc}_{ij}\,\cdot\big) & \partial_j\big(\Theta\tau^{\dev}_{ij}\,\cdot\big) \\[2pt]
+0 & -T\tau^{\visc}_{ab}\,\partial_b(\cdot)_a & \pi_e + \lambda_d + \mathcal{L}_{\lambda_TT^2} & -\lambda_d \\[2pt]
+0 & -\Theta\tau^{\dev}_{ab}\,\partial_b(\cdot)_a & -\lambda_d & \pi_K + \lambda_d + \mathcal{L}_{\lambda_K}
+\end{pmatrix}.
+\label{eq:Mtotal}
+\end{equation}
+It is symmetric: each off-diagonal entry is the adjoint of its mirror image (Appendix~\ref{app:adjoints}). Applied to $\delta E/\delta x = (-\frac12|\mathbf{v}|^2, \mathbf{v}, 1, 1)$, the rows give
+\begin{align*}
+\mathbf{m}:&\quad -\partial_j(T\tau^{\visc}_{ij} + \Theta\tau^{\dev}_{ij}) + \partial_j(T\tau^{\visc}_{ij}) + \partial_j(\Theta\tau^{\dev}_{ij}) = 0, \\
+e:&\quad -T\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v} + T\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v} + \lambda_d - \lambda_d = 0, \\
+K:&\quad -\Theta\boldsymbol{\tau}^{\dev}:\nabla\mathbf{v} - \lambda_d + \Theta\boldsymbol{\tau}^{\dev}:\nabla\mathbf{v} + \lambda_d = 0 ,
+\end{align*}
+and applied to $\delta S/\delta x = (-\frac{\mu_c}{T} - \frac{\mu_K}{\Theta}, \mathbf{0}, \frac1T, \frac1\Theta)$,
+\begin{equation}
+M\fd{S}{x} = \begin{pmatrix}
+0 \\ \nabla\cdot(\boldsymbol{\tau}^{\visc} + \boldsymbol{\tau}^{\dev}) \\ \boldsymbol{\tau}^{\visc}:\nabla\mathbf{v} + \mathcal{E} + \nabla\cdot(\lambda_T\nabla T) \\ P_s - \mathcal{E} + \nabla\cdot(\Gamma_k\nabla k)
+\end{pmatrix}.
+\label{eq:MdS_total}
+\end{equation}
+The mass row and column vanish: none of these processes transports mass, consistent with the Favre velocity.
 
 \subsection{Assembled Equations}
 With $L$ from \eqref{eq:L} and $M = M_{\visc} + M_{\mathrm{heat}} + M_{\mathrm{turb}} + M_{\mathrm{diss}} + M_{\mathrm{diff}}$:
@@ -555,7 +657,12 @@ With $B = \delta E/\delta x$ (so $B^{(K)} = 1$, $\nabla B^{(K)} = 0$) and $A = \
     \begin{equation}
     \langle B, M_{\partial\Omega}A\rangle = \oint_{\partial\Omega} T_w\,\beta_{\mathrm{wall}}\left(B^{(\mathbf{m})}_t - B^{(e)}\mathbf{v}_t\right)\cdot\left(A^{(\mathbf{m})}_t - A^{(e)}\mathbf{v}_t\right)dA .
     \end{equation}
-    It annihilates $\delta E/\delta x$ ($\mathbf{v}_t - 1\cdot\mathbf{v}_t = 0$). The force is $-\mathbf{v}_t/T_w$. The dynamics is the wall traction $-\beta_{\mathrm{wall}}\mathbf{v}_t$ in the momentum balance and the boundary heating $\beta_{\mathrm{wall}}|\mathbf{v}_t|^2$ in the energy balance. The surface entropy production is
+    Its columns are $\mathcal{D}_{\mathbf{m}} = \mathbf{P}_t$ (the tangential projection) and $\mathcal{D}_e = -\mathbf{v}_t$, both without derivatives, so the boundary operator is the pointwise matrix
+    \begin{equation}
+    M_{\partial\Omega} = T_w\,\beta_{\mathrm{wall}}\begin{pmatrix} \mathbf{P}_t & -\mathbf{v}_t \\ -\mathbf{v}_t^T & |\mathbf{v}_t|^2 \end{pmatrix}
+    \quad\text{in the } (\mathbf{m}, e) \text{ block on } \partial\Omega,
+    \end{equation}
+    with zero entries for $\rho$ and $K$. It annihilates $\delta E/\delta x$: $T_w\beta_{\mathrm{wall}}(\mathbf{v}_t - \mathbf{v}_t) = 0$ and $T_w\beta_{\mathrm{wall}}(-|\mathbf{v}_t|^2 + |\mathbf{v}_t|^2) = 0$. The force is $-\mathbf{v}_t/T_w$. The dynamics is the wall traction $-\beta_{\mathrm{wall}}\mathbf{v}_t$ in the momentum balance and the boundary heating $\beta_{\mathrm{wall}}|\mathbf{v}_t|^2$ in the energy balance. The surface entropy production is
     \begin{equation}
     \Sigma_{S,\partial\Omega} = \oint_{\partial\Omega} \frac{\beta_{\mathrm{wall}}\,|\mathbf{v}_t|^2}{T_w}\,dA \ge 0 .
     \end{equation}
@@ -586,6 +693,15 @@ is \emph{imposed}. ($P_b$ is the buoyant production of Section~\ref{sec:atmos}.)
     \item \emph{Reciprocity.} If the $C_{\varepsilon1}$ term is generated by an off-diagonal block $M_{\mathcal{E}\mathbf{m}}$ coupling $\mathcal{E}$ to the mean shear, Onsager symmetry requires the block $M_{\mathbf{m}\mathcal{E}}$. That block adds to the momentum equation a stress proportional to $\delta S/\delta\mathcal{E} = -\psi/\Theta$, which the standard model does not contain. Consistency requires either $\psi\approx0$ along solutions ($\mathcal{E}$ close to the maximizer of $s_K$ at fixed $\rho, K$), or that the $C_{\varepsilon1}$ term arises from the state dependence of coefficients rather than from an $M_{\mathcal{E}\mathbf{m}}$ block.
     \item Whether positivity of the joint $(K,\mathcal{E})$ friction matrix implies bounds on $(C_{\varepsilon1}, C_{\varepsilon2}, \sigma_k, \sigma_\varepsilon)$ depends on the choice of $s_K(\rho, K, \mathcal{E})$. It is not established here.
 \end{enumerate}
+
+\paragraph{Admissible $\mathcal{E}$ blocks.}
+By \eqref{eq:Mblocks}, any map with a column $\mathcal{D}_{\mathcal{E}}$ on $A^{(\mathcal{E})}$ added to an energy-annihilating map $\mathcal{D}'$ of the other components, $\mathcal{D}A = \mathcal{D}'A' + \mathcal{D}_{\mathcal{E}}A^{(\mathcal{E})}$, still satisfies $\mathcal{D}\,\delta E/\delta x = 0$ because $\delta E/\delta\mathcal{E} = 0$. It generates the blocks
+\begin{equation}
+M_{\mathcal{E}\mathcal{E}} = \mathcal{D}_{\mathcal{E}}^*W\mathcal{D}_{\mathcal{E}}, \qquad
+M_{\mathcal{E}\beta} = \mathcal{D}_{\mathcal{E}}^*W\mathcal{D}'_\beta, \qquad
+M_{\beta\mathcal{E}} = \mathcal{D}'^*_\beta W\mathcal{D}_{\mathcal{E}} .
+\end{equation}
+Two examples: (i) $\mathcal{D}_{\mathcal{E}} = \nabla$ alone, $W = \lambda_{\mathcal{E}} \ge 0$, gives $M_{\mathcal{E}\mathcal{E}} = -\nabla\cdot(\lambda_{\mathcal{E}}\nabla\,\cdot)$ and the flux $-\lambda_{\mathcal{E}}\nabla(\psi/\Theta)$, a diffusion of $\mathcal{E}$ when $\psi/\Theta$ is monotonic in $\varepsilon$; (ii) $\mathcal{D}_{\mathcal{E}} = 1$ alone, $W = \lambda_r \ge 0$, gives the relaxation $\partial_t\mathcal{E} = -\lambda_r\psi/\Theta$ towards the maximizer $\psi = 0$ of $s_K$ at fixed $(\rho, K)$. Example (ii) is the structural form of a destruction term like $-C_{\varepsilon2}\rho\varepsilon^2/k$ once $s_K(\rho,K,\mathcal{E})$ is specified. The cross blocks $M_{\mathcal{E}\beta}$, $M_{\beta\mathcal{E}}$ are the source of the reciprocity constraint in item~2.
 
 \paragraph{Wall conditions for $\varepsilon$.}
 Typical choices are the low-Reynolds-number condition $\varepsilon_{\mathrm{wall}} = 2\nu(\partial\sqrt{k}/\partial y)^2_{\mathrm{wall}}$ \cite{JonesLaunder1972} and the wall-function value $\varepsilon(y_p) = u_*^3/(\kappa y_p)$. As Dirichlet conditions they prescribe $\mathcal{E}$ on $\partial\Omega$. Because $\delta E/\delta\mathcal{E} = 0$, they do not enter the energy balance.
@@ -778,7 +894,11 @@ For $10\,\mu\mathrm{m}$ droplets ($m_c \approx 4\times10^{-12}\,\mathrm{kg}$) an
 All formulas of this subsection were verified against finite differences of the exact Rankine--Kirchhoff functions (relative agreement better than $10^{-8}$).
 
 \paragraph{Non-equilibrium condensation.}
-Instead of assuming phase equilibrium, $\rho_v$ and $\rho_l$ can be kept as separate variables. Condensation is then a friction block by Lemma~\ref{lem:recipe} with $\mathcal{D}A = A^{(v)} - A^{(l)}$, which annihilates $\delta E/\delta x$ because $\delta E/\delta\rho_v = \delta E/\delta\rho_l$. With weight $T\Lambda_c$ ($\Lambda_c \ge 0$ a rate coefficient), the force is $-(\mu_v - \mu_l)/T = -R_v\ln(e/e_s)$, and the condensation rate is $\Lambda_c(\mu_v - \mu_l) = \Lambda_cR_vT\ln(e/e_s)$. It vanishes at saturation and is positive in supersaturated air. Fast relaxation, $\Lambda_c\to\infty$, recovers \eqref{eq:phase}.
+Instead of assuming phase equilibrium, $\rho_v$ and $\rho_l$ can be kept as separate variables. Condensation is then a friction block by Lemma~\ref{lem:recipe} with $\mathcal{D}A = A^{(v)} - A^{(l)}$ ($\mathcal{D}_v = 1$, $\mathcal{D}_l = -1$), which annihilates $\delta E/\delta x$ because $\delta E/\delta\rho_v = \delta E/\delta\rho_l$. With weight $T\Lambda_c$ ($\Lambda_c \ge 0$ a rate coefficient) the operator is the pointwise matrix
+\begin{equation}
+M_{\mathrm{cond}} = T\Lambda_c\begin{pmatrix} 1 & -1 \\ -1 & 1 \end{pmatrix} \quad\text{in the } (\rho_v, \rho_l) \text{ block}.
+\end{equation}
+With $\delta S/\delta\rho_v - \delta S/\delta\rho_l = -(\mu_v - \mu_l)/T$ (the turbulent potentials cancel), the force is $-(\mu_v - \mu_l)/T = -R_v\ln(e/e_s)$, the $\rho_v$ row of $M_{\mathrm{cond}}\,\delta S/\delta x$ is $-\Lambda_c(\mu_v - \mu_l)$ and the $\rho_l$ row $+\Lambda_c(\mu_v - \mu_l)$: the condensation rate is $\Lambda_c(\mu_v - \mu_l) = \Lambda_cR_vT\ln(e/e_s)$. It vanishes at saturation and is positive in supersaturated air. Fast relaxation, $\Lambda_c\to\infty$, recovers \eqref{eq:phase}.
 
 \subsection{Energy and Entropy}
 With geopotential $\Phi(\mathbf{r})$ (gravity plus centrifugal):
@@ -811,7 +931,7 @@ The gravity force is not added by hand. It follows from $\rho\Phi$ in the energy
 $L\,\delta S/\delta x = 0$ holds by the Gibbs--Duhem identities for $(\rho_d, \rho_w, e)$ and for $(\rho, K, \mathcal{E})$, exactly as in Section~\ref{sec:L}. The Coriolis block acts on $\delta S/\delta\mathbf{m} = 0$, and $\Phi$ does not appear in $\delta S/\delta x$.
 
 \subsection{Shear Production, Cascade, and TKE Diffusion}
-These are $M_{\mathrm{turb}}$, $M_{\mathrm{diss}}$ and $M_{\mathrm{diff}}$ of Section~\ref{sec:tke}, unchanged. They involve only $(\mathbf{m}, e, K)$ and the velocity gradient, and gravity does not enter them. The dissipated energy $\mathcal{E}$ enters $e$ exactly, so dissipative heating needs no separate treatment.
+These are $M_{\mathrm{turb}}$, $M_{\mathrm{diss}}$ and $M_{\mathrm{diff}}$ of Section~\ref{sec:tke}, unchanged: in the ordering $(\rho_d, \rho_w, \mathbf{m}, e, K, \mathcal{E})$ the $(\mathbf{m}, e, K)$ block is that of \eqref{eq:Mtotal}, and the rows and columns of $\rho_d$, $\rho_w$ and $\mathcal{E}$ vanish. Since $\delta E/\delta\mathbf{m}$, $\delta E/\delta e$ and $\delta E/\delta K$ are the same as in Section~\ref{sec:tke} (the geopotential enters only $\delta E/\delta\rho_\alpha$, on which these operators do not act), degeneracy carries over. They involve only $(\mathbf{m}, e, K)$ and the velocity gradient, and gravity does not enter them. The dissipated energy $\mathcal{E}$ enters $e$ exactly, so dissipative heating needs no separate treatment.
 
 \subsection{Turbulent Heat and Water Transport with Buoyancy Coupling}
 \label{sec:comp_buoy}
@@ -855,6 +975,96 @@ $M_{\mathrm{mix}}\,\delta E/\delta x = 0$ for any equation of state, with or wit
 \begin{proof}
 Insert \eqref{eq:dE_atm}: $A^{(e)} = A^{(K)} = 1$ and $A^{(w)} = A^{(d)} = \Phi - \frac12|\mathbf{v}|^2$. In $\mathcal{D}_\sigma$: $\nabla 1 = 0$ and $1 - 1 = 0$. In $\mathcal{D}_q$: $\nabla(A^{(w)} - A^{(d)}) = \nabla 0 = 0$, $\nabla 1 = 0$, $1 - 1 = 0$. Both maps vanish pointwise, and Lemma~\ref{lem:recipe} applies.
 \end{proof}
+
+\subsubsection{The Operator Matrix}
+\label{sec:Mmix_matrix}
+(a) Write the two maps as one $\mathbb{R}^2\otimes\mathbb{R}^3$-valued map (two vector fields) with the columns
+\begin{equation}
+\mathcal{C}_d\phi = -\mathbf{e}_q\,T\nabla\phi, \qquad
+\mathcal{C}_w\phi = \mathbf{e}_q\,T\nabla\phi, \qquad
+\mathcal{C}_e\phi = \mathbf{b}\,\nabla\phi + \mathbf{a}\,\phi, \qquad
+\mathcal{C}_K\phi = -\mathbf{a}\,\phi, \qquad
+\mathcal{C}_{\mathbf{m}} = \mathcal{C}_{\mathcal{E}} = 0,
+\end{equation}
+where
+\begin{equation}
+\mathbf{e}_q = \begin{pmatrix}0\\1\end{pmatrix}, \qquad
+\mathbf{b} = \begin{pmatrix}T^2\\ \Delta\mu\,T\end{pmatrix}, \qquad
+\mathbf{a} = T\begin{pmatrix}\upsilon_\sigma\\ \upsilon_q\end{pmatrix}\nabla p .
+\end{equation}
+$\mathbf{b}$ is a pair of scalars, $\mathbf{a}$ a pair of vectors. Then $(\mathcal{D}_\sigma A, \mathcal{D}_qA)^T = \sum_\beta\mathcal{C}_\beta A^{(\beta)}$ reproduces \eqref{eq:Dsigma}--\eqref{eq:Dq}.
+
+(b) For $\mathbf{G} = (\mathbf{G}_\sigma, \mathbf{G}_q)$, $\int\mathbf{G}\cdot(\mathbf{b}\nabla\phi + \mathbf{a}\phi)\,dV = \int\phi\,\big(-\nabla\cdot(\mathbf{b}^T\mathbf{G}) + \mathbf{a}^T\mathbf{G}\big)\,dV$ with $\mathbf{b}^T\mathbf{G} = T^2\mathbf{G}_\sigma + \Delta\mu T\,\mathbf{G}_q$ and $\mathbf{a}^T\mathbf{G} = T\nabla p\cdot(\upsilon_\sigma\mathbf{G}_\sigma + \upsilon_q\mathbf{G}_q)$. Hence
+\begin{equation}
+\mathcal{C}_w^*\mathbf{G} = -\nabla\cdot(T\,\mathbf{e}_q^T\mathbf{G}), \qquad
+\mathcal{C}_d^* = -\mathcal{C}_w^*, \qquad
+\mathcal{C}_e^*\mathbf{G} = -\nabla\cdot(\mathbf{b}^T\mathbf{G}) + \mathbf{a}^T\mathbf{G}, \qquad
+\mathcal{C}_K^*\mathbf{G} = -\mathbf{a}^T\mathbf{G} .
+\end{equation}
+
+(c) With the symmetric weight $\mathbb{W}$ and \eqref{eq:Mblocks}, $M_{\alpha\beta} = \mathcal{C}_\alpha^*\mathbb{W}\mathcal{C}_\beta$. Introduce the scalar, vector and scalar coefficients
+\begin{gather}
+w_{qq} = \mathbf{e}_q^T\mathbb{W}\mathbf{e}_q = \mathbb{W}_{qq}, \qquad
+\beta_q = \mathbf{e}_q^T\mathbb{W}\mathbf{b}, \qquad
+\beta = \mathbf{b}^T\mathbb{W}\mathbf{b}, \nonumber\\
+\boldsymbol{\alpha}_q = \mathbf{e}_q^T\mathbb{W}\mathbf{a}, \qquad
+\boldsymbol{\alpha} = \mathbf{b}^T\mathbb{W}\mathbf{a}, \qquad
+\gamma = \mathbf{a}^T\mathbb{W}\mathbf{a} \;(\ge 0).
+\end{gather}
+The entries are, row by row (the $d$ row and column are the negatives of the $w$ row and column):
+\begin{align}
+M_{ww}\phi &= -\nabla\cdot\big(T^2w_{qq}\nabla\phi\big), \nonumber\\
+M_{we}\phi &= -\nabla\cdot\big(T\beta_q\nabla\phi + T\boldsymbol{\alpha}_q\phi\big), \qquad
+M_{wK}\phi = \nabla\cdot\big(T\boldsymbol{\alpha}_q\phi\big), \nonumber\\
+M_{ew}\phi &= -\nabla\cdot\big(T\beta_q\nabla\phi\big) + T\boldsymbol{\alpha}_q\cdot\nabla\phi, \qquad
+M_{Kw}\phi = -T\boldsymbol{\alpha}_q\cdot\nabla\phi, \nonumber\\
+M_{ee}\phi &= -\nabla\cdot\big(\beta\nabla\phi + \boldsymbol{\alpha}\phi\big) + \boldsymbol{\alpha}\cdot\nabla\phi + \gamma\phi, \nonumber\\
+M_{eK}\phi &= \nabla\cdot\big(\boldsymbol{\alpha}\phi\big) - \gamma\phi, \qquad
+M_{Ke}\phi = -\boldsymbol{\alpha}\cdot\nabla\phi - \gamma\phi, \qquad
+M_{KK}\phi = \gamma\phi ,
+\end{align}
+that is, in the ordering $(\rho_d, \rho_w, \mathbf{m}, e, K, \mathcal{E})$,
+\begin{equation}
+M_{\mathrm{mix}} = \begin{pmatrix}
+M_{ww} & -M_{ww} & 0 & -M_{we} & -M_{wK} & 0 \\
+-M_{ww} & M_{ww} & 0 & M_{we} & M_{wK} & 0 \\
+0 & 0 & 0 & 0 & 0 & 0 \\
+-M_{ew} & M_{ew} & 0 & M_{ee} & M_{eK} & 0 \\
+-M_{Kw} & M_{Kw} & 0 & M_{Ke} & M_{KK} & 0 \\
+0 & 0 & 0 & 0 & 0 & 0
+\end{pmatrix}.
+\label{eq:Mmix_matrix}
+\end{equation}
+Each lower entry is the adjoint of the mirrored upper entry, e.g.\ $M_{ew} = M_{we}^*$ and $M_{Ke} = M_{eK}^*$ by the adjoint pairs of Appendix~\ref{app:adjoints}. The momentum and $\mathcal{E}$ rows vanish: turbulent heat and water transport exert no force and do not involve the dissipation rate.
+
+(d) With $\delta E/\delta x$ from \eqref{eq:dE_atm}, $A^{(d)} = A^{(w)} = \Phi - \frac12|\mathbf{v}|^2$, $A^{(e)} = A^{(K)} = 1$, every row $\alpha$ gives
+\[
+\mathcal{C}_\alpha^*\mathbb{W}\big(\mathbf{e}_qT\nabla(A^{(w)} - A^{(d)}) + \mathbf{b}\nabla 1 + \mathbf{a} - \mathbf{a}\big) = 0 .
+\]
+Written out for the $K$ row: $M_{Kw}(A^{(w)} - A^{(d)}) + M_{Ke}1 + M_{KK}1 = 0 - \gamma + \gamma = 0$; for the $e$ row: $M_{ee}1 + M_{eK}1 = -\nabla\cdot\boldsymbol{\alpha} + \gamma + \nabla\cdot\boldsymbol{\alpha} - \gamma = 0$; for the $w$ row: $M_{we}1 + M_{wK}1 = -\nabla\cdot(T\boldsymbol{\alpha}_q) + \nabla\cdot(T\boldsymbol{\alpha}_q) = 0$. The entries $M\,\delta S/\delta x$ are evaluated below.
+
+\paragraph{Closure weight.}
+With $\mathbb{W} = (\rho K_s/T)\,\mathbb{H}^{-1}$ (Section~\ref{sec:closure}) the coefficients become
+\begin{gather}
+w_{qq} = \frac{\rho K_s}{T}(\mathbb{H}^{-1})_{qq}, \quad
+\beta_q = \rho K_s\big(T(\mathbb{H}^{-1})_{q\sigma} + \Delta\mu(\mathbb{H}^{-1})_{qq}\big), \quad
+\beta = \rho K_sT\,\mathbf{h}^T\mathbb{H}^{-1}\mathbf{h}, \quad \mathbf{h} = \begin{pmatrix}T\\ \Delta\mu\end{pmatrix}, \nonumber\\
+\boldsymbol{\alpha}_q = \rho K_s\,\big(\mathbb{H}^{-1}\boldsymbol{\upsilon}\big)_q\nabla p, \quad
+\boldsymbol{\alpha} = \rho K_sT\,\mathbf{h}^T\mathbb{H}^{-1}\boldsymbol{\upsilon}\,\nabla p, \quad
+\gamma = \rho K_sT\,\boldsymbol{\upsilon}^T\mathbb{H}^{-1}\boldsymbol{\upsilon}\,|\nabla p|^2, \quad
+\boldsymbol{\upsilon} = \begin{pmatrix}\upsilon_\sigma\\ \upsilon_q\end{pmatrix}.
+\end{gather}
+For the dry ideal gas ($\mathbb{H} = T/c_p$, $\upsilon_\sigma = 1/(\rho c_p)$, no water) only the $(e, K)$ block remains, with $\beta = \rho K_Hc_pT^2$, $\boldsymbol{\alpha} = K_HT\nabla p$ and $\gamma = K_H|\nabla p|^2/(\rho c_p)$:
+\begin{equation}
+\begin{aligned}
+M_{ee}^{\mathrm{dry}}\phi &= -\nabla\cdot\big(\rho K_Hc_pT^2\nabla\phi + K_HT\nabla p\,\phi\big) + K_HT\nabla p\cdot\nabla\phi + \frac{K_H|\nabla p|^2}{\rho c_p}\phi, \\
+M_{eK}^{\mathrm{dry}}\phi &= \nabla\cdot\big(K_HT\nabla p\,\phi\big) - \frac{K_H|\nabla p|^2}{\rho c_p}\phi, \qquad
+M_{Ke}^{\mathrm{dry}}\phi = -K_HT\nabla p\cdot\nabla\phi - \frac{K_H|\nabla p|^2}{\rho c_p}\phi, \\
+M_{KK}^{\mathrm{dry}}\phi &= \frac{K_H|\nabla p|^2}{\rho c_p}\phi
+\end{aligned}
+\label{eq:Mmix_dry}
+\end{equation}
+in the $(e, K)$ block. Applied to $\delta S/\delta x$ with $\nabla T = (T/c_p)\nabla\sigma + \nabla p/(\rho c_p)$ and $\Theta\to\infty$, the $K$ row gives $-K_HT\nabla p\cdot\nabla\frac1T - \frac{K_H|\nabla p|^2}{\rho c_pT} = \frac{K_H}{c_p}\nabla p\cdot\nabla\sigma = P_b$. This is the operator behind the dry buoyancy production of Section~\ref{sec:comp_buoy}.
 
 \subsubsection{Thermodynamic Forces}
 Insert \eqref{eq:dS_atm}. In $\mathcal{D}_\sigma$: $T^2\nabla(1/T) = -\nabla T$. In $\mathcal{D}_q$: $A^{(w)} - A^{(d)} = -\Delta\mu/T$, and
@@ -992,6 +1202,29 @@ The coefficients $\upsilon_\sigma$, $\upsilon_q$, $\mathbb{H}$ change discontinu
 \begin{remark}[A naive alternative]
 One might transport the entropy density $s$ at fixed $\rho$, with $\mathcal{D}A = \nabla A^{(s)} - A^{(K)}\nabla T$ in variables $(\rho, \mathbf{m}, s, K)$. This also conserves energy. But its force is $\propto\nabla T$ rather than $\nabla\sigma$, and its $K$ equation contains the term $\rho K_H\,\nabla\sigma\cdot\nabla T$. For an ideal gas in hydrostatic balance, $\nabla T = (T/c_p)\nabla\sigma - (g/c_p)\hat{\mathbf{z}}$. The term therefore splits into the correct buoyancy term plus a spurious source $\rho K_H T|\nabla\sigma|^2/c_p \ge 0$. The ratio of the two is $\partial_z\theta/\Gamma_d$, about $0.3$ in a typical stable boundary layer. The pressure-work coupling of \eqref{eq:Dsigma} is what removes the spurious source.
 \end{remark}
+
+\subsection{Catalogue of Friction Operators}
+\label{sec:catalogue}
+All friction operators of this document, in the form of Lemma~\ref{lem:recipe}:
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.37\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.24\textwidth}@{}}
+\toprule
+\textbf{Process} & \textbf{Map} $\mathcal{D}A$ & \textbf{Weight} $W$ & \textbf{Non-zero blocks} \\
+\midrule
+Viscosity & $\nabla A^{(\mathbf{m})} - A^{(e)}\nabla\mathbf{v}$ & $T\eta^0$ & $(\mathbf{m}, e)$, Eq.~\eqref{eq:Mvisc} \\
+Heat conduction & $\nabla A^{(e)}$ & $\lambda_TT^2$ & $(e, e)$, Eq.~\eqref{eq:Mheat} \\
+Shear production & $\nabla A^{(\mathbf{m})} - A^{(K)}\nabla\mathbf{v}$ & $\Theta\eta$ & $(\mathbf{m}, K)$, Eq.~\eqref{eq:Mturb_matrix} \\
+Cascade & $A^{(e)} - A^{(K)}$ & $\lambda_d$ & $(e, K)$, Eq.~\eqref{eq:Mdiss} \\
+TKE diffusion & $\nabla A^{(K)}$ & $\lambda_K$ & $(K, K)$, Eq.~\eqref{eq:Mdiff} \\
+Heat and water mixing, buoyancy & $\big(T^2\nabla A^{(e)} + T\upsilon_\sigma\nabla p\,(A^{(e)} - A^{(K)}),\ T\nabla(A^{(w)} - A^{(d)}) + \Delta\mu T\nabla A^{(e)} + T\upsilon_q\nabla p\,(A^{(e)} - A^{(K)})\big)$ & $\mathbb{W}$ & $(\rho_d, \rho_w, e, K)$, Eq.~\eqref{eq:Mmix_matrix} \\
+Condensation & $A^{(v)} - A^{(l)}$ & $T\Lambda_c$ & $(\rho_v, \rho_l)$ \\
+Wall slip (on $\partial\Omega$) & $A^{(\mathbf{m})}_t - A^{(e)}\mathbf{v}_t$ & $T_w\beta_{\mathrm{wall}}$ & $(\mathbf{m}, e)$ on $\partial\Omega$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The total friction operator of the compressible moist atmosphere is the sum of the first six, embedded in the ordering $(\rho_d, \rho_w, \mathbf{m}, e, K, \mathcal{E})$ with zero rows and columns where a process does not act. Since each term annihilates $\delta E/\delta x$ and is symmetric and positive semidefinite, so is the sum.
 
 \subsection{Complete Compressible System}
 Collecting $L$ and $M = M_{\visc} + M_{\mathrm{heat}} + M_{\mathrm{turb}} + M_{\mathrm{diss}} + M_{\mathrm{diff}} + M_{\mathrm{mix}}$ (molecular water diffusion omitted):
@@ -1203,6 +1436,11 @@ $\phi\mapsto\nabla(a\phi)$ & $\mathbf{w}\mapsto -a\nabla\cdot\mathbf{w}$ \\
 $\phi\mapsto -\nabla\cdot(\lambda\nabla\phi)$ & itself (symmetric, positive semidefinite for $\lambda\ge0$) \\
 $\mathbf{w}\mapsto\mathcal{C}_{\mathbf{m}}\mathbf{w}$ & $-\mathcal{C}_{\mathbf{m}}$ (antisymmetric) \\
 $\mathbf{w}\mapsto\boldsymbol{\omega}\times\mathbf{w}$ & $-\boldsymbol{\omega}\times(\cdot)$ (antisymmetric) \\
+$\mathbf{w}\mapsto\nabla\mathbf{w}$ (tensor $\partial_bw_a$) & $\mathbf{G}\mapsto -\partial_bG_{ab}$ \\
+$\phi\mapsto\phi\,\nabla\mathbf{v}$ (tensor $\phi\,\partial_bv_a$) & $\mathbf{G}\mapsto G_{ab}\partial_bv_a$ \\
+$\phi\mapsto\nabla\cdot(\mathbf{c}\,\phi)$ & $\psi\mapsto -\mathbf{c}\cdot\nabla\psi$ \\
+$\phi\mapsto\mathbf{b}\nabla\phi + \mathbf{a}\phi$ (pairs of fields) & $\mathbf{G}\mapsto -\nabla\cdot(\mathbf{b}^T\mathbf{G}) + \mathbf{a}^T\mathbf{G}$ \\
+multiplication by a scalar field & itself \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -1222,6 +1460,7 @@ The following identities were verified with computer algebra (SymPy):
     \item The local-equilibrium expression for $k(z_s)$.
     \item All coefficients of Section~\ref{sec:exact_coeff} ($c$, $\upsilon_\sigma$, $\upsilon_q$ and the entries of $\mathbb{H}$, unsaturated and saturated), against central finite differences of the exact Rankine--Kirchhoff functions in the variables $(\sigma, q_t)$ at fixed $p$, with $T$ obtained by root finding (relative agreement $10^{-8}$ or better), including the Maxwell symmetry $h_{\sigma q} = h_{q\sigma}$ and $\det\mathbb{H}_s = 0$.
     \item The inverse $\mathbb{H}^{-1}(\upsilon_\sigma, \upsilon_q)^T$ leading to \eqref{eq:cg_general}.
+    \item The operator matrix \eqref{eq:Mmix_matrix}: for random polynomial coefficients $T$, $\Delta\mu$, $p$, $\upsilon_\sigma$, $\upsilon_q$, $\mathbb{W}$ and test fields vanishing at the boundary, $\int(\mathcal{D}B)\cdot\mathbb{W}(\mathcal{D}A)\,dV = \sum_{\alpha\beta}\int B^{(\alpha)}M_{\alpha\beta}A^{(\beta)}\,dV$ exactly, $M$ is symmetric, and every row annihilates $\delta E/\delta x$ (one space dimension).
 \end{enumerate}
 
 % ==============================================================================
