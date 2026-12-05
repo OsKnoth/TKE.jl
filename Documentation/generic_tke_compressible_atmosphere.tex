@@ -456,11 +456,79 @@ Change variables from $(\rho, \mathbf{m}, e, K)$ to $(\rho, \mathbf{m}, s, s_K)$
 
 \subsection{Molecular Viscosity and Heat Conduction}
 \label{sec:tke_mol}
-With the molecular viscosity tensor
+Molecular viscosity is described by the fourth-order viscosity tensor
 \begin{equation}
-\eta^0_{ijab} = \mu\left(\delta_{ia}\delta_{jb} + \delta_{ib}\delta_{ja} - \tfrac23\delta_{ij}\delta_{ab}\right) + \mu_b\,\delta_{ij}\delta_{ab},
+\eta^0_{ijab} = \mu\left(\delta_{ia}\delta_{jb} + \delta_{ib}\delta_{ja} - \tfrac23\delta_{ij}\delta_{ab}\right) + \mu_b\,\delta_{ij}\delta_{ab}.
+\label{eq:eta0}
 \end{equation}
-Here $i, j, a, b \in \{1, 2, 3\}$ are Cartesian component indices, $\partial_b = \partial/\partial x_b$, repeated indices are summed over (summation convention), and $\delta_{ia}$ is the Kronecker delta ($\delta_{ia} = 1$ for $i = a$, $0$ otherwise). The fourth-order tensor $\eta^0_{ijab}$ maps the velocity gradient $\partial_bv_a$ to the viscous stress, $\tau^{\visc}_{ij} = \eta^0_{ijab}\partial_bv_a = \mu(\partial_jv_i + \partial_iv_j - \tfrac23\delta_{ij}\nabla\cdot\mathbf{v}) + \mu_b\,\delta_{ij}\nabla\cdot\mathbf{v}$: the first pair of indices belongs to the stress, the second to the velocity gradient. The tensor has the major symmetry $\eta^0_{ijab} = \eta^0_{abij}$ and is positive semidefinite, $\eta^0_{ijab}X_{ij}X_{ab} = 2\mu|\mathbf{X}^{\dev}_{\mathrm{sym}}|^2 + \mu_b(\mathrm{tr}\,\mathbf{X})^2 \ge 0$ for any second-order tensor $\mathbf{X}$, where $\mathbf{X}^{\dev}_{\mathrm{sym}}$ is the trace-free symmetric part of $\mathbf{X}$. Lemma~\ref{lem:recipe} is applied twice. The state is ordered $x = (\rho, \mathbf{m}, e, K)$.
+Before applying Lemma~\ref{lem:recipe}, we explain the notation and the tensor products used here and in the rest of the document.
+
+\paragraph{Index notation.}
+$i, j, a, b \in \{1, 2, 3\}$ are Cartesian component indices, $x_b$ are the coordinates and $\partial_b = \partial/\partial x_b$. An index that appears twice in a product is summed over from 1 to 3 (summation convention); an index that appears once is free, and an equation holds for each of its values. $\delta_{ia}$ is the Kronecker delta, $\delta_{ia} = 1$ for $i = a$ and $0$ otherwise. Contracted with a field it replaces the summed index by the other one (substitution rule):
+\begin{equation}
+\delta_{ia}u_a = u_i, \qquad \delta_{ia}\delta_{jb}\,G_{ab} = G_{ij}, \qquad \delta_{aa} = 3 .
+\end{equation}
+The velocity gradient is the second-order tensor $(\nabla\mathbf{v})_{ab} := \partial_bv_a$: the first index is the velocity component, the second the direction of differentiation. Its symmetric part is the strain rate $D_{ab} = \frac12(\partial_bv_a + \partial_av_b)$, its trace is $D_{aa} = \partial_av_a = \nabla\cdot\mathbf{v}$, and its trace-free part is $D^{\dev}_{ab} = D_{ab} - \frac13\delta_{ab}\nabla\cdot\mathbf{v}$. For two second-order tensors the double contraction is $\mathbf{A}:\mathbf{B} = A_{ab}B_{ab}$ (a scalar), and the divergence of a tensor is the vector $(\nabla\cdot\boldsymbol{\tau})_i = \partial_j\tau_{ij}$.
+
+\paragraph{From the viscosity tensor to the viscous stress.}
+The fourth-order tensor $\eta^0_{ijab}$ maps a second-order tensor to a second-order tensor by contraction over its last two indices: the first index pair $(i, j)$ belongs to the stress, the second pair $(a, b)$ to the velocity gradient. The viscous stress is
+\begin{equation}
+\tau^{\visc}_{ij} = \eta^0_{ijab}\,\partial_bv_a ,
+\label{eq:tau_visc_def}
+\end{equation}
+a sum over $a$ and $b$ (nine terms) for each pair $(i, j)$. Inserting \eqref{eq:eta0} and applying the substitution rule term by term:
+\begin{align*}
+\mu\,\delta_{ia}\delta_{jb}\,\partial_bv_a &= \mu\,\partial_jv_i && (a \to i,\ b \to j), \\
+\mu\,\delta_{ib}\delta_{ja}\,\partial_bv_a &= \mu\,\partial_iv_j && (a \to j,\ b \to i), \\
+-\tfrac23\mu\,\delta_{ij}\delta_{ab}\,\partial_bv_a &= -\tfrac23\mu\,\delta_{ij}\,\partial_av_a = -\tfrac23\mu\,\delta_{ij}\,\nabla\cdot\mathbf{v} && (b \to a), \\
+\mu_b\,\delta_{ij}\delta_{ab}\,\partial_bv_a &= \mu_b\,\delta_{ij}\,\nabla\cdot\mathbf{v} .
+\end{align*}
+Hence
+\begin{equation}
+\tau^{\visc}_{ij} = \mu\Big(\partial_jv_i + \partial_iv_j - \tfrac23\delta_{ij}\nabla\cdot\mathbf{v}\Big) + \mu_b\,\delta_{ij}\nabla\cdot\mathbf{v}
+= 2\mu\,D^{\dev}_{ij} + \mu_b\,\delta_{ij}\nabla\cdot\mathbf{v},
+\label{eq:tau_visc}
+\end{equation}
+the Newtonian stress. It is symmetric, $\tau^{\visc}_{ij} = \tau^{\visc}_{ji}$. Its trace is $\tau^{\visc}_{ii} = \mu(2\nabla\cdot\mathbf{v} - \frac23\cdot 3\,\nabla\cdot\mathbf{v}) + 3\mu_b\nabla\cdot\mathbf{v} = 3\mu_b\nabla\cdot\mathbf{v}$: the shear part is trace-free, and only the bulk viscosity acts on expansion. Example: for a horizontal shear flow $\mathbf{v} = (u(z), 0, 0)$, the only non-zero gradient is $\partial_3v_1 = u'$, $\nabla\cdot\mathbf{v} = 0$, and \eqref{eq:tau_visc} gives $\tau^{\visc}_{13} = \tau^{\visc}_{31} = \mu u'$, all other components zero. The force on the fluid is $(\nabla\cdot\boldsymbol{\tau}^{\visc})_1 = \partial_3\tau^{\visc}_{13} = (\mu u')'$.
+
+\paragraph{Symmetries.}
+Exchanging the pairs $(i, j) \leftrightarrow (a, b)$ maps $\delta_{ia}\delta_{jb} \to \delta_{ai}\delta_{bj}$, $\delta_{ib}\delta_{ja} \to \delta_{aj}\delta_{bi}$ and $\delta_{ij}\delta_{ab} \to \delta_{ab}\delta_{ij}$, which are the same terms. Hence the major symmetry
+\begin{equation}
+\eta^0_{ijab} = \eta^0_{abij} .
+\end{equation}
+It makes the bilinear form $X_{ij}\,\eta^0_{ijab}\,Z_{ab}$ of two second-order tensors $\mathbf{X}$, $\mathbf{Z}$ symmetric under $\mathbf{X}\leftrightarrow\mathbf{Z}$, and is the reason why the friction operators below are symmetric. Exchanging $i \leftrightarrow j$ (or $a \leftrightarrow b$) also leaves \eqref{eq:eta0} unchanged (minor symmetries): the stress is symmetric, and only the symmetric part $\mathbf{D}$ of the velocity gradient contributes.
+
+\paragraph{Double contraction and dissipation.}
+Applying $\eta^0$ to two second-order tensors gives a scalar. For any second-order tensor $\mathbf{X}$ with symmetric part $\mathbf{X}^{s} = \frac12(\mathbf{X} + \mathbf{X}^T)$, the same substitutions give
+\[
+\eta^0_{ijab}X_{ij}X_{ab} = \mu\big(X_{ab}X_{ab} + X_{ab}X_{ba} - \tfrac23 X_{aa}X_{bb}\big) + \mu_b\,X_{aa}X_{bb} .
+\]
+The antisymmetric part cancels in $X_{ab}X_{ab} + X_{ab}X_{ba} = 2X^s_{ab}X^s_{ab}$, and $X^s_{ab}X^s_{ab} - \frac13(X_{aa})^2 = |\mathbf{X}^{s,\dev}|^2$ with the trace-free part $\mathbf{X}^{s,\dev} = \mathbf{X}^s - \frac13(\mathrm{tr}\,\mathbf{X})\mathbf{I}$. Therefore
+\begin{equation}
+\eta^0_{ijab}X_{ij}X_{ab} = 2\mu\,|\mathbf{X}^{s,\dev}|^2 + \mu_b\,(\mathrm{tr}\,\mathbf{X})^2 \ \ge\ 0 \qquad (\mu, \mu_b \ge 0),
+\label{eq:eta0_pos}
+\end{equation}
+so $\eta^0$ is positive semidefinite. With $\mathbf{X} = \nabla\mathbf{v}$ this is the viscous dissipation:
+\begin{equation}
+\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v} = \tau^{\visc}_{ab}\,\partial_bv_a = \eta^0_{abij}\,\partial_jv_i\,\partial_bv_a = 2\mu\,|\mathbf{D}^{\dev}|^2 + \mu_b\,(\nabla\cdot\mathbf{v})^2 \ \ge\ 0 .
+\label{eq:visc_diss}
+\end{equation}
+Equivalently, since $\boldsymbol{\tau}^{\visc}$ is symmetric, $\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v} = \boldsymbol{\tau}^{\visc}:\mathbf{D}$, and $\mathbf{D}^{\dev}:\mathbf{I} = 0$. In the shear-flow example, $\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v} = \tau^{\visc}_{13}\,u' = \mu u'^2$.
+
+The eddy-viscosity tensor $\eta$ of Section~\ref{sec:Mturb} has the same form with $\mu \to \mu_t$ and $\mu_b = 0$. Then $\tau^{\dev}_{ij} = \eta_{ijab}\partial_bv_a = 2\mu_tD^{\dev}_{ij}$ is trace-free, and $\boldsymbol{\tau}^{\dev}:\nabla\mathbf{v} = 2\mu_t|\mathbf{D}^{\dev}|^2 = P_s$.
+
+\paragraph{Tensor products in the operator entries.}
+In the friction operators the tensor $\eta^0$ acts on the gradient of a test field $\mathbf{w}$ instead of $\mathbf{v}$. We write $\boldsymbol{\tau}^{\visc}[\mathbf{w}]_{ij} := \eta^0_{ijab}\partial_bw_a$ for the stress the field $\mathbf{w}$ would produce, so that $\boldsymbol{\tau}^{\visc} = \boldsymbol{\tau}^{\visc}[\mathbf{v}]$. The entries of $M_{\visc}$ below then read
+\begin{equation}
+\begin{gathered}
+-\partial_j\big(T\eta^0_{ijab}\partial_bw_a\big) = -\big(\nabla\cdot(T\boldsymbol{\tau}^{\visc}[\mathbf{w}])\big)_i, \qquad
+\partial_j\big(T\tau^{\visc}_{ij}\phi\big) = \big(\nabla\cdot(T\phi\,\boldsymbol{\tau}^{\visc})\big)_i, \\
+T\tau^{\visc}_{ab}\partial_bw_a = T\,\boldsymbol{\tau}^{\visc}:\nabla\mathbf{w} .
+\end{gathered}
+\end{equation}
+The first is a vector (a divergence of a tensor), the second a vector, the third a scalar (a double contraction).
+
+Lemma~\ref{lem:recipe} is now applied twice. The state is ordered $x = (\rho, \mathbf{m}, e, K)$.
 
 \paragraph{Viscosity.}
 (a) The map is $(\mathcal{D}A)_{ab} = \partial_bA^{(\mathbf{m})}_a - A^{(e)}\partial_bv_a$, a tensor field, with the weight $W = T\eta^0$. Its columns are
@@ -508,7 +576,7 @@ Let $\tau^{\dev}_{ij} = \eta_{ijab}\,\partial_b v_a$ with the trace-free isotrop
 \begin{equation}
 \eta_{ijab} = \mu_t\left(\delta_{ia}\delta_{jb} + \delta_{ib}\delta_{ja} - \tfrac{2}{3}\delta_{ij}\delta_{ab}\right).
 \end{equation}
-For any second-order tensor $\mathbf{X}$ (as in Section~\ref{sec:tke_mol}), $\eta_{ijab}X_{ij}X_{ab} = \mu_t(X_{ab}X_{ab} + X_{ab}X_{ba} - \tfrac23 X_{aa}X_{bb}) = 2\mu_t|\mathbf{X}^{\dev}_{\mathrm{sym}}|^2 \ge 0$. So $\eta$ is positive semidefinite for $\mu_t \ge 0$.
+For any second-order tensor $\mathbf{X}$ (as in Section~\ref{sec:tke_mol}), $\eta_{ijab}X_{ij}X_{ab} = \mu_t(X_{ab}X_{ab} + X_{ab}X_{ba} - \tfrac23 X_{aa}X_{bb}) = 2\mu_t|\mathbf{X}^{s,\dev}|^2 \ge 0$. So $\eta$ is positive semidefinite for $\mu_t \ge 0$.
 
 Apply Lemma~\ref{lem:recipe} with
 \begin{equation}
@@ -1429,7 +1497,7 @@ Inflow/outflow boundaries, precipitation, sedimentation & Not treated \\
 
 For fields vanishing on $\partial\Omega$, the following formal adjoints (with respect to the $L^2$ pairing) are used throughout. Here $\phi$ is a scalar, $\mathbf{w}$ a vector, and $a$ a scalar coefficient field.
 \begin{center}
-\begin{tabular}{@{}ll@{}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.48\textwidth}>{\raggedright\arraybackslash}p{0.46\textwidth}@{}}
 \toprule
 \textbf{Operator} & \textbf{Formal adjoint} \\
 \midrule
