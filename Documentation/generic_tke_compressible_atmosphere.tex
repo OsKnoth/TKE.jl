@@ -121,6 +121,7 @@ $\lambda_T$ & Molecular heat conductivity & $\mathrm{W\,m^{-1}\,K^{-1}}$ \\
 $\mathbf{D}$, $\mathbf{D}^{\dev}$ & Strain rate $\tfrac12(\nabla\mathbf{v}+(\nabla\mathbf{v})^T)$ and its trace-free part & $\mathrm{s^{-1}}$ \\
 $\boldsymbol{\tau}^{\visc}$ & Molecular viscous stress & $\mathrm{Pa}$ \\
 $i,j,a,b$ & Cartesian tensor indices (summation convention) & -- \\
+$\partial_b$, $\delta_{ij}$ & Partial derivative $\partial/\partial x_b$; Kronecker delta & $\mathrm{m^{-1}}$, -- \\
 \midrule
 
 \multicolumn{3}{@{}l}{\textit{\textbf{Turbulence Variables}}} \\
@@ -454,18 +455,19 @@ The $\rho$, $e$ and $K$ rows act only on $\delta S/\delta\mathbf{m} = 0$. The mo
 Change variables from $(\rho, \mathbf{m}, e, K)$ to $(\rho, \mathbf{m}, s, s_K)$. This is invertible because $\partial e/\partial s = T > 0$ and $\partial K/\partial s_K = \Theta > 0$. In the new variables, $L$ becomes the standard Poisson operator of hydrodynamics for a mass density, a momentum density and two advected scalar densities \cite{Oettinger2005}, which satisfies the Jacobi identity. The Jacobi identity is invariant under changes of variables, and the transformation produces exactly the pressures \eqref{eq:euler_thermal} and \eqref{eq:euler_turb}.
 
 \subsection{Molecular Viscosity and Heat Conduction}
+\label{sec:tke_mol}
 With the molecular viscosity tensor
 \begin{equation}
 \eta^0_{ijab} = \mu\left(\delta_{ia}\delta_{jb} + \delta_{ib}\delta_{ja} - \tfrac23\delta_{ij}\delta_{ab}\right) + \mu_b\,\delta_{ij}\delta_{ab},
 \end{equation}
-which has the major symmetry $\eta^0_{ijab} = \eta^0_{abij}$ and satisfies $\eta^0_{ijab}G_{ij}G_{ab} = 2\mu|\mathbf{G}^{\dev}_{\mathrm{sym}}|^2 + \mu_b(\mathrm{tr}\,\mathbf{G})^2 \ge 0$, Lemma~\ref{lem:recipe} is applied twice. The state is ordered $x = (\rho, \mathbf{m}, e, K)$.
+Here $i, j, a, b \in \{1, 2, 3\}$ are Cartesian component indices, $\partial_b = \partial/\partial x_b$, repeated indices are summed over (summation convention), and $\delta_{ia}$ is the Kronecker delta ($\delta_{ia} = 1$ for $i = a$, $0$ otherwise). The fourth-order tensor $\eta^0_{ijab}$ maps the velocity gradient $\partial_bv_a$ to the viscous stress, $\tau^{\visc}_{ij} = \eta^0_{ijab}\partial_bv_a = \mu(\partial_jv_i + \partial_iv_j - \tfrac23\delta_{ij}\nabla\cdot\mathbf{v}) + \mu_b\,\delta_{ij}\nabla\cdot\mathbf{v}$: the first pair of indices belongs to the stress, the second to the velocity gradient. The tensor has the major symmetry $\eta^0_{ijab} = \eta^0_{abij}$ and is positive semidefinite, $\eta^0_{ijab}X_{ij}X_{ab} = 2\mu|\mathbf{X}^{\dev}_{\mathrm{sym}}|^2 + \mu_b(\mathrm{tr}\,\mathbf{X})^2 \ge 0$ for any second-order tensor $\mathbf{X}$, where $\mathbf{X}^{\dev}_{\mathrm{sym}}$ is the trace-free symmetric part of $\mathbf{X}$. Lemma~\ref{lem:recipe} is applied twice. The state is ordered $x = (\rho, \mathbf{m}, e, K)$.
 
 \paragraph{Viscosity.}
 (a) The map is $(\mathcal{D}A)_{ab} = \partial_bA^{(\mathbf{m})}_a - A^{(e)}\partial_bv_a$, a tensor field, with the weight $W = T\eta^0$. Its columns are
 \[
 (\mathcal{D}_{\mathbf{m}}\mathbf{w})_{ab} = \partial_bw_a, \qquad (\mathcal{D}_e\phi)_{ab} = -\phi\,\partial_bv_a, \qquad \mathcal{D}_\rho = \mathcal{D}_K = 0 .
 \]
-(b) For a tensor field $\mathbf{G}$, $\int G_{ab}\partial_bw_a\,dV = -\int w_a\partial_bG_{ab}\,dV$ and $\int G_{ab}(-\phi\partial_bv_a)\,dV = -\int\phi\,G_{ab}\partial_bv_a\,dV$, so
+(b) Let $\mathbf{G}$ be a tensor-valued test field (the argument of the adjoint, vanishing on $\partial\Omega$). Then $\int G_{ab}\partial_bw_a\,dV = -\int w_a\partial_bG_{ab}\,dV$ and $\int G_{ab}(-\phi\partial_bv_a)\,dV = -\int\phi\,G_{ab}\partial_bv_a\,dV$, so
 \[
 (\mathcal{D}_{\mathbf{m}}^*\mathbf{G})_i = -\partial_jG_{ij}, \qquad \mathcal{D}_e^*\mathbf{G} = -G_{ab}\,\partial_bv_a .
 \]
@@ -506,7 +508,7 @@ Let $\tau^{\dev}_{ij} = \eta_{ijab}\,\partial_b v_a$ with the trace-free isotrop
 \begin{equation}
 \eta_{ijab} = \mu_t\left(\delta_{ia}\delta_{jb} + \delta_{ib}\delta_{ja} - \tfrac{2}{3}\delta_{ij}\delta_{ab}\right).
 \end{equation}
-For any tensor $\mathbf{G}$, $\eta_{ijab}G_{ij}G_{ab} = \mu_t(G_{ab}G_{ab} + G_{ab}G_{ba} - \tfrac23 G_{aa}G_{bb}) = 2\mu_t|\mathbf{G}^{\dev}_{\mathrm{sym}}|^2 \ge 0$. So $\eta$ is positive semidefinite for $\mu_t \ge 0$.
+For any second-order tensor $\mathbf{X}$ (as in Section~\ref{sec:tke_mol}), $\eta_{ijab}X_{ij}X_{ab} = \mu_t(X_{ab}X_{ab} + X_{ab}X_{ba} - \tfrac23 X_{aa}X_{bb}) = 2\mu_t|\mathbf{X}^{\dev}_{\mathrm{sym}}|^2 \ge 0$. So $\eta$ is positive semidefinite for $\mu_t \ge 0$.
 
 Apply Lemma~\ref{lem:recipe} with
 \begin{equation}
@@ -994,12 +996,12 @@ where
 \end{equation}
 $\mathbf{b}$ is a pair of scalars, $\mathbf{a}$ a pair of vectors. Then $(\mathcal{D}_\sigma A, \mathcal{D}_qA)^T = \sum_\beta\mathcal{C}_\beta A^{(\beta)}$ reproduces \eqref{eq:Dsigma}--\eqref{eq:Dq}.
 
-(b) For $\mathbf{G} = (\mathbf{G}_\sigma, \mathbf{G}_q)$, $\int\mathbf{G}\cdot(\mathbf{b}\nabla\phi + \mathbf{a}\phi)\,dV = \int\phi\,\big(-\nabla\cdot(\mathbf{b}^T\mathbf{G}) + \mathbf{a}^T\mathbf{G}\big)\,dV$ with $\mathbf{b}^T\mathbf{G} = T^2\mathbf{G}_\sigma + \Delta\mu T\,\mathbf{G}_q$ and $\mathbf{a}^T\mathbf{G} = T\nabla p\cdot(\upsilon_\sigma\mathbf{G}_\sigma + \upsilon_q\mathbf{G}_q)$. Hence
+(b) Let $\mathbf{Y} = (\mathbf{Y}_\sigma, \mathbf{Y}_q)$ be a pair of vector-valued test fields (the argument of the adjoints). Then $\int\mathbf{Y}\cdot(\mathbf{b}\nabla\phi + \mathbf{a}\phi)\,dV = \int\phi\,\big(-\nabla\cdot(\mathbf{b}^T\mathbf{Y}) + \mathbf{a}^T\mathbf{Y}\big)\,dV$ with $\mathbf{b}^T\mathbf{Y} = T^2\mathbf{Y}_\sigma + \Delta\mu T\,\mathbf{Y}_q$ and $\mathbf{a}^T\mathbf{Y} = T\nabla p\cdot(\upsilon_\sigma\mathbf{Y}_\sigma + \upsilon_q\mathbf{Y}_q)$. Hence
 \begin{equation}
-\mathcal{C}_w^*\mathbf{G} = -\nabla\cdot(T\,\mathbf{e}_q^T\mathbf{G}), \qquad
+\mathcal{C}_w^*\mathbf{Y} = -\nabla\cdot(T\,\mathbf{e}_q^T\mathbf{Y}), \qquad
 \mathcal{C}_d^* = -\mathcal{C}_w^*, \qquad
-\mathcal{C}_e^*\mathbf{G} = -\nabla\cdot(\mathbf{b}^T\mathbf{G}) + \mathbf{a}^T\mathbf{G}, \qquad
-\mathcal{C}_K^*\mathbf{G} = -\mathbf{a}^T\mathbf{G} .
+\mathcal{C}_e^*\mathbf{Y} = -\nabla\cdot(\mathbf{b}^T\mathbf{Y}) + \mathbf{a}^T\mathbf{Y}, \qquad
+\mathcal{C}_K^*\mathbf{Y} = -\mathbf{a}^T\mathbf{Y} .
 \end{equation}
 
 (c) With the symmetric weight $\mathbb{W}$ and \eqref{eq:Mblocks}, $M_{\alpha\beta} = \mathcal{C}_\alpha^*\mathbb{W}\mathcal{C}_\beta$. Introduce the scalar, vector and scalar coefficients
@@ -1436,10 +1438,10 @@ $\phi\mapsto\nabla(a\phi)$ & $\mathbf{w}\mapsto -a\nabla\cdot\mathbf{w}$ \\
 $\phi\mapsto -\nabla\cdot(\lambda\nabla\phi)$ & itself (symmetric, positive semidefinite for $\lambda\ge0$) \\
 $\mathbf{w}\mapsto\mathcal{C}_{\mathbf{m}}\mathbf{w}$ & $-\mathcal{C}_{\mathbf{m}}$ (antisymmetric) \\
 $\mathbf{w}\mapsto\boldsymbol{\omega}\times\mathbf{w}$ & $-\boldsymbol{\omega}\times(\cdot)$ (antisymmetric) \\
-$\mathbf{w}\mapsto\nabla\mathbf{w}$ (tensor $\partial_bw_a$) & $\mathbf{G}\mapsto -\partial_bG_{ab}$ \\
+$\mathbf{w}\mapsto\nabla\mathbf{w}$ (tensor $\partial_bw_a$; $\mathbf{G}$ a tensor field) & $\mathbf{G}\mapsto -\partial_bG_{ab}$ \\
 $\phi\mapsto\phi\,\nabla\mathbf{v}$ (tensor $\phi\,\partial_bv_a$) & $\mathbf{G}\mapsto G_{ab}\partial_bv_a$ \\
 $\phi\mapsto\nabla\cdot(\mathbf{c}\,\phi)$ & $\psi\mapsto -\mathbf{c}\cdot\nabla\psi$ \\
-$\phi\mapsto\mathbf{b}\nabla\phi + \mathbf{a}\phi$ (pairs of fields) & $\mathbf{G}\mapsto -\nabla\cdot(\mathbf{b}^T\mathbf{G}) + \mathbf{a}^T\mathbf{G}$ \\
+$\phi\mapsto\mathbf{b}\nabla\phi + \mathbf{a}\phi$ (pairs of fields; $\mathbf{Y}$ a pair of vector fields) & $\mathbf{Y}\mapsto -\nabla\cdot(\mathbf{b}^T\mathbf{Y}) + \mathbf{a}^T\mathbf{Y}$ \\
 multiplication by a scalar field & itself \\
 \bottomrule
 \end{tabular}
