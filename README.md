@@ -5,31 +5,35 @@ Physically and mathematically based TKE in weather models.
 [![CI](https://github.com/OsKnoth/TKE.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/OsKnoth/TKE.jl/actions/workflows/CI.yml)
 [![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://osknoth.github.io/TKE.jl/dev/)
 
-Single-column model with a prognostic turbulent kinetic energy (1.5-order closure) for the stable
-atmospheric boundary layer, aimed at the GABLS1 case (Beare et al. 2006, Cuxart et al. 2006).
-The column physics conserves the total energy — kinetic energy, TKE, internal and potential energy —
-exactly in the discretization: implicit vertical diffusion and surface fluxes, shear and buoyancy
+Single-column model of the stable atmospheric boundary layer derived from a GENERIC formulation of
+TKE closures for the compressible atmosphere, aimed at the GABLS1 case (Beare et al. 2006,
+Cuxart et al. 2006). The column is hydrostatic and compressible (layers of fixed mass, exact Exner
+function). Turbulent mixing of θ conserves enthalpy at constant pressure, and the pressure work of the
+turbulent drift, `P_b = -v_d·∇p = (g/θ) ρ<w'θ'>`, moves energy between enthalpy and TKE without a
+reference state. The discretization conserves the total energy — kinetic energy, TKE, internal and
+potential energy — to round-off: implicit vertical diffusion, surface fluxes linearized with their full Jacobian, shear and buoyancy
 production from the fluxes of the time step, fully implicit dissipation whose realized rate heats the
-air. The discrete energy budget closes to round-off; the scheme is stable from Δz = 12.5 m to 0.4 m
-and for time steps up to 60 s.
+air. Default closure k–ε with Monin–Obukhov conditions at the first level (grid independent from
+Δz = 12.5 m to 0.78 m); a 1.5-order mixing-length closure is available.
 
 ```julia
 using TKE
-r = run_scm(gabls1())                        # GABLS1: 400 m, Δz = 6.25 m, Δt = 10 s, 9 h
+r = run_scm(gabls1())                        # GABLS1, k–ε: 400 m, Δz = 6.25 m, Δt = 10 s, 9 h
 TKE.summary_table(r)                         # last-hour means of u*, <w'θ'>₀, h, low-level jet
-run_scm(gabls1(nz = 256, c_k = 0.7^(1/3)))   # Δz = 1.5625 m, log-law consistent constants
+run_scm(gabls1(closure = :mixing_length))    # 1.5-order mixing-length closure
 ```
 
 ```
 julia --project=. -e 'using Pkg; Pkg.test()'                # tests
-julia --project=examples examples/gabls1.jl [outdir]        # GABLS1 run, CSV files and a figure
+julia --project=examples examples/gabls1.jl [outdir] [keps|mixing_length]   # CSV files and a figure
 julia --project=examples Documentation/make_figures.jl      # all figures and tables of the notes
 julia --project=docs docs/make.jl                           # documentation in docs/build
 ```
 
-* `Documentation/` — two notes (LaTeX and PDF): *An energy-consistent single-column TKE model for the
-  GABLS1 stable boundary layer* and *Turbulent kinetic energy, total energy and entropy: a GENERIC
-  formulation of TKE closures*.
+* `Documentation/` — two notes (LaTeX and PDF): *Thermodynamic derivation of turbulent kinetic energy
+  models in the GENERIC formalism* (the theory, from continuum mechanics to the compressible moist
+  atmospheric boundary layer) and *An energy-consistent compressible single-column TKE model for the
+  GABLS1 stable boundary layer*.
 * Online documentation: https://osknoth.github.io/TKE.jl/dev/ — model and energetics, GABLS1
   results, outlook, API.
 

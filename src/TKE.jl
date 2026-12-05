@@ -1,12 +1,14 @@
 """
     TKE
 
-Single-column model with a prognostic turbulent kinetic energy (1.5-order closure) for the
-GABLS1 stable boundary layer (Beare et al. 2006, Cuxart et al. 2006).
+Single-column model of the GABLS1 stable boundary layer (Beare et al. 2006, Cuxart et al. 2006)
+derived from the GENERIC formulation of TKE closures for the compressible atmosphere.
 
-The column physics conserves the total energy (kinetic + TKE + internal + potential) exactly in the
-discretization: θ-weighted implicit diffusion, shear and buoyancy production from the fluxes of the
-step, fully implicit dissipation whose realized rate heats θ, implicit bulk surface fluxes.
+The column is hydrostatic and compressible: layers of fixed mass, exact Exner function, heights
+from hydrostatic balance. Turbulent mixing of θ conserves enthalpy at constant pressure; the
+pressure work of the turbulent drift, `P_b = -v_d·∇p = (g/θ) ρ<w'θ'>`, moves energy between enthalpy
+and TKE; shear production, dissipation and dissipative heating close the energy exactly in the
+discretization. Closures: k–ε (default) or a 1.5-order mixing-length closure.
 """
 module TKE
 

@@ -19,46 +19,46 @@ function solve_tridiagonal!(x::Vector{Float64}, a::Vector{Float64}, b::Vector{Fl
 end
 
 """
-    cn_diffusion!(phi, K, F_bot, S, dt, dz; sink = nothing, w = 0.5, robin = 0.0)
+    diffusion_step!(phi, m, D, F_bot, S, dt; sink = nothing, w = 1.0, robin = 0.0, fix1 = nothing)
 
-One θ-weighted step (w = 1/2 Crank–Nicolson, w = 1 backward Euler) of
-`∂φ/∂t = ∂z(K ∂z φ) + S - sink φ` with the upward flux `F_bot = <w'φ'>_0` entering the first cell
-and zero flux at the top. The optional linear `sink` is treated fully implicitly. With frozen `K`
-the step is exactly `φⁿ⁺¹ - φⁿ = dt [D(φ_w) + S - sink φⁿ⁺¹] + dt F_bot/dz e₁`,
-`φ_w = w φⁿ⁺¹ + (1 - w) φⁿ`. With `robin = C > 0` the surface flux is `F_bot - C φ_w[1]`
-(implicit bulk formula, e.g. `τ = -C_m u`, `<w'θ'> = C_h θ_s - C_h θ`); the realized flux is returned.
+One θ-weighted step (w = 1/2 Crank–Nicolson, w = 1 backward Euler) of the mass-weighted diffusion
+
+    m_i (φᵢⁿ⁺¹ - φᵢⁿ) = dt [F_{i-1/2} - F_{i+1/2} + m_i S_i - m_i sink_i φᵢⁿ⁺¹],
+    F_{i+1/2} = -D_{i+1/2} (φ_{w,i+1} - φ_{w,i}),   φ_w = w φⁿ⁺¹ + (1 - w) φⁿ,
+
+with layer masses `m` [kg/m²], face conductances `D[f] = ρ_f K_f/Δz_f` (faces 2..nz used), the
+upward mass flux `F_bot` into the first layer and zero flux at the top.
+With `robin = C > 0` the surface flux is `F_bot - C φ_w[1]` (implicit bulk formula); the realized
+surface flux is returned. `fix1 = value` replaces the first equation by `φ₁ = value` (Dirichlet).
 """
-function cn_diffusion!(phi::Vector{Float64}, K::Vector{Float64}, F_bot::Float64,
-                       S::Vector{Float64}, dt::Float64, dz::Float64; sink = nothing, w = 0.5,
-                       robin::Float64 = 0.0)
+function diffusion_step!(phi::Vector{Float64}, m::Vector{Float64}, D::Vector{Float64},
+                         F_bot::Float64, S::Vector{Float64}, dt::Float64; sink = nothing,
+                         w = 1.0, robin::Float64 = 0.0, fix1 = nothing)
     phi1 = phi[1]
     nz = length(phi)
-    alpha = w * dt / (dz^2)
-    alpha_e = (1 - w) * dt / (dz^2)
     a = zeros(nz)
     b = zeros(nz)
     c = zeros(nz)
     rhs = zeros(nz)
     for i in 1:nz
-        km = (i == 1) ? 0.0 : K[i]
-        kp = (i == nz) ? 0.0 : K[i+1]
-        a[i] = -alpha * km
-        c[i] = -alpha * kp
-        b[i] = 1.0 + alpha * (km + kp)
+        dm = (i == 1) ? 0.0 : D[i] * dt / m[i]
+        dp = (i == nz) ? 0.0 : D[i+1] * dt / m[i]
+        a[i] = -w * dm
+        c[i] = -w * dp
+        b[i] = 1.0 + w * (dm + dp)
         sink === nothing || (b[i] += dt * sink[i])
-        diff_exp = 0.0
-        if i > 1
-            diff_exp += km * (phi[i-1] - phi[i])
-        end
-        if i < nz
-            diff_exp += kp * (phi[i+1] - phi[i])
-        end
-        rhs[i] = phi[i] + alpha_e * diff_exp + dt * S[i]
+        ex = 0.0
+        i > 1 && (ex += dm * (phi[i-1] - phi[i]))
+        i < nz && (ex += dp * (phi[i+1] - phi[i]))
+        rhs[i] = phi[i] + (1 - w) * ex + dt * S[i]
     end
-    rhs[1] += (dt / dz) * F_bot
+    rhs[1] += dt * F_bot / m[1]
     if robin != 0.0
-        b[1] += w * (dt / dz) * robin
-        rhs[1] -= (1 - w) * (dt / dz) * robin * phi1
+        b[1] += w * dt * robin / m[1]
+        rhs[1] -= (1 - w) * dt * robin * phi1 / m[1]
+    end
+    if fix1 !== nothing
+        a[1] = 0.0; b[1] = 1.0; c[1] = 0.0; rhs[1] = fix1
     end
     solve_tridiagonal!(phi, a, b, c, rhs)
     return F_bot - robin * (w * phi[1] + (1 - w) * phi1)

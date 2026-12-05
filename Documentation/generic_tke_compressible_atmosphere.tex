@@ -1,0 +1,1261 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{hyperref}
+
+\geometry{margin=2.4cm}
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    citecolor=blue!60!black,
+    urlcolor=blue!60!black
+}
+
+\numberwithin{equation}{section}
+\newtheorem{lemma}{Lemma}[section]
+\newtheorem{proposition}[lemma]{Proposition}
+\theoremstyle{remark}
+\newtheorem{remark}[lemma]{Remark}
+
+\newcommand{\fd}[2]{\frac{\delta #1}{\delta #2}}
+\newcommand{\dev}{\mathrm{dev}}
+\newcommand{\cg}{\mathrm{cg}}
+\newcommand{\visc}{\mathrm{visc}}
+
+\title{\textbf{Thermodynamic Derivation of Turbulent Kinetic Energy Models in the GENERIC Formalism}\\[0.4em]
+\large From Continuum Mechanics and Open Boundaries to the Compressible Moist Atmospheric Boundary Layer}
+\author{Based on the GENERIC framework of M.~Grmela and H.\,C.~\"Ottinger}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+This document derives turbulent kinetic energy (TKE) transport, its coupling to the mean flow and to heat, and turbulence closures for the compressible moist atmosphere within the GENERIC (\emph{General Equation for the Non-Equilibrium Reversible-Irreversible Coupling}) framework of Grmela and \"Ottinger. The derivation proceeds in four steps.
+
+\emph{First}, turbulence is given its own entropy $s_K$ and a conjugate turbulent temperature $\Theta$. With this, the transfer of mean kinetic energy into TKE, the cascade of TKE into heat, and TKE diffusion all follow from a symmetric, positive semidefinite friction operator that annihilates the energy gradient. Energy conservation and non-negative entropy production are therefore guaranteed by construction.
+
+\emph{Second}, the isotropic part of the Reynolds stress appears as a reversible turbulent pressure $p_K = \frac23 K$. This holds exactly when $s_K$ has the form of a monatomic ideal-gas entropy.
+
+\emph{Third}, the formalism is applied to the fully compressible Navier--Stokes equations for moist air under gravity and rotation, without Boussinesq or anelastic approximation. Gravity enters through the geopotential in the energy, Coriolis forces through the Poisson operator, and phase equilibrium through entropy maximization. Turbulent mixing of specific entropy and total water is coupled to TKE through the work of the mean pressure gradient on the turbulent mass flux. This is the compressible form of buoyant production, and it conserves energy exactly for any equation of state, including saturated air. The construction predicts a counter-gradient correction to the turbulent fluxes, proportional to $1/\Theta$, and it favours equal eddy diffusivities for heat and water.
+
+\emph{Fourth}, the equations are reduced to a horizontally homogeneous atmospheric boundary-layer column with Monin--Obukhov surface conditions, and the Boussinesq limit is derived.
+
+Throughout, results that follow from the structure are separated from closure relations that are imposed.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% ==============================================================================
+\section{Introduction and Overview}
+% ==============================================================================
+
+Reynolds-averaged turbulence models, such as the $k$--$\varepsilon$ model and its atmospheric variants, are usually built term by term. Each unclosed correlation is replaced by a gradient-diffusion or algebraic model, and the constants are calibrated against data. The resulting equations conserve energy and produce entropy only if the individual closures happen to fit together.
+
+The GENERIC framework \cite{GO1997a,GO1997b,Oettinger2005} reverses this logic. One specifies a total energy, a total entropy, and two operators: an antisymmetric operator $L$ for reversible dynamics and a symmetric, positive semidefinite operator $M$ for irreversible dynamics. If $L$ and $M$ satisfy two degeneracy conditions, every model built this way conserves energy and produces entropy. The closure freedom then lies only in the choice of state variables, entropy, and positive coefficients.
+
+This document applies that programme to turbulence and to the moist atmosphere. The steps are:
+\begin{enumerate}[leftmargin=1.5em]
+    \item The GENERIC structure, a general construction lemma for degenerate friction operators, and the balance laws for open systems (Section~\ref{sec:generic}).
+    \item The thermodynamics of the thermal and turbulent subsystems, including the turbulent temperature $\Theta$ and the turbulent pressure (Section~\ref{sec:thermo}).
+    \item The compressible turbulent fluid: reversible transport, shear production, cascade, diffusion, molecular dissipation (Section~\ref{sec:tke}).
+    \item Boundaries and the dissipation-rate equation (Section~\ref{sec:open_boundaries}).
+    \item The compressible moist atmosphere with gravity, rotation, phase equilibrium, and buoyancy coupling (Section~\ref{sec:atmos}).
+    \item The boundary-layer column with surface conditions (Section~\ref{sec:column}), and the Boussinesq limit (Section~\ref{sec:bouss_limit}).
+    \item A summary of what is derived and what is imposed (Section~\ref{sec:status}).
+\end{enumerate}
+
+% ==============================================================================
+\section{List of Variables and Symbols}
+% ==============================================================================
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.47\textwidth}>{\raggedright\arraybackslash}p{0.20\textwidth}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Physical Meaning} & \textbf{SI Units} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Symbol} & \textbf{Physical Meaning} & \textbf{SI Units} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+
+\multicolumn{3}{@{}l}{\textit{\textbf{GENERIC Operators and Functionals}}} \\
+$x$ & Vector of macroscopic state variables & -- \\
+$E(x)$, $S(x)$ & Total energy and total entropy functionals & $\mathrm{J}$, $\mathrm{J\,K^{-1}}$ \\
+$L(x)$ & Antisymmetric Poisson operator (reversible dynamics) & -- \\
+$M(x)$ & Symmetric, positive semidefinite friction operator (irreversible dynamics) & -- \\
+$\{\cdot,\cdot\}$, $[\cdot,\cdot]$ & Poisson bracket and dissipative bracket & -- \\
+$\mathcal{D}$, $W$ & Linear map and positive weight in the construction lemma & -- \\
+$\delta E/\delta x$, $\delta S/\delta x$ & Functional derivatives of $E$ and $S$ & -- \\
+$\Omega$, $\partial\Omega$, $\mathbf{n}$ & Spatial domain, its boundary, outward unit normal & $\mathrm{m^3}$, $\mathrm{m^2}$, -- \\
+$\Sigma_S$ & Entropy production rate ($\ge 0$) & $\mathrm{W\,K^{-1}}$ \\
+$\mathbf{J}_E$, $\mathbf{J}_S$ & Energy and entropy flux densities & $\mathrm{W\,m^{-2}}$, $\mathrm{W\,m^{-2}\,K^{-1}}$ \\
+\midrule
+
+\multicolumn{3}{@{}l}{\textit{\textbf{Hydrodynamic and Thermodynamic Variables}}} \\
+$\rho$ & Mass density & $\mathrm{kg\,m^{-3}}$ \\
+$\mathbf{v}$ & Mean (mass-weighted) velocity & $\mathrm{m\,s^{-1}}$ \\
+$\mathbf{m} = \rho \mathbf{v}$ & Momentum density & $\mathrm{kg\,m^{-2}\,s^{-1}}$ \\
+$e$ & Internal energy density & $\mathrm{J\,m^{-3}}$ \\
+$s$ & Thermal entropy density & $\mathrm{J\,m^{-3}\,K^{-1}}$ \\
+$T$ & Absolute temperature & $\mathrm{K}$ \\
+$\mu_c$ & Chemical potential per unit mass (single-component fluid) & $\mathrm{J\,kg^{-1}}$ \\
+$p$ & Thermodynamic pressure & $\mathrm{Pa}$ \\
+$\mu$, $\mu_b$ & Molecular shear and bulk viscosity & $\mathrm{Pa\,s}$ \\
+$\nu = \mu/\rho$ & Molecular kinematic viscosity & $\mathrm{m^2\,s^{-1}}$ \\
+$\lambda_T$ & Molecular heat conductivity & $\mathrm{W\,m^{-1}\,K^{-1}}$ \\
+$\mathbf{D}$, $\mathbf{D}^{\dev}$ & Strain rate $\tfrac12(\nabla\mathbf{v}+(\nabla\mathbf{v})^T)$ and its trace-free part & $\mathrm{s^{-1}}$ \\
+$\boldsymbol{\tau}^{\visc}$ & Molecular viscous stress & $\mathrm{Pa}$ \\
+$i,j,a,b$ & Cartesian tensor indices (summation convention) & -- \\
+\midrule
+
+\multicolumn{3}{@{}l}{\textit{\textbf{Turbulence Variables}}} \\
+$k$ & Specific turbulent kinetic energy, $\tfrac12\overline{v''_i v''_i}$ & $\mathrm{m^2\,s^{-2}}$ \\
+$K = \rho k$ & TKE density & $\mathrm{J\,m^{-3}}$ \\
+$\varepsilon$ & Specific TKE dissipation rate & $\mathrm{m^2\,s^{-3}}$ \\
+$\mathcal{E} = \rho\varepsilon$ & Dissipation rate density & $\mathrm{W\,m^{-3}}$ \\
+$s_K$ & Turbulent entropy density & $\mathrm{J\,m^{-3}\,K^{-1}}$ \\
+$\Theta$ & Turbulent temperature, $1/\Theta = \partial s_K/\partial K$ & $\mathrm{K}$ \\
+$\mu_K$, $\psi$ & Turbulent potentials conjugate to $\rho$ and $\mathcal{E}$ & $\mathrm{J\,kg^{-1}}$, -- \\
+$p_K$ & Turbulent pressure ($=\tfrac23 K$) & $\mathrm{Pa}$ \\
+$c$ & Constant in the Sackur--Tetrode turbulent entropy ($\Theta = k/c$) & $\mathrm{J\,kg^{-1}\,K^{-1}}$ \\
+$\boldsymbol{\tau}^R$ & Reynolds stress, $\boldsymbol{\tau}^{\dev} - p_K\mathbf{I}$ & $\mathrm{Pa}$ \\
+$\boldsymbol{\tau}^{\dev}$ & Trace-free (eddy-viscous) part of the Reynolds stress & $\mathrm{Pa}$ \\
+$\nu_t$, $\mu_t = \rho\nu_t$ & Eddy kinematic and dynamic viscosity & $\mathrm{m^2\,s^{-1}}$, $\mathrm{Pa\,s}$ \\
+$\eta_{ijab}$ & Trace-free isotropic eddy-viscosity tensor & $\mathrm{Pa\,s}$ \\
+$P_s$, $P_b$, $P_k$ & Shear, buoyant, and total TKE production & $\mathrm{W\,m^{-3}}$ \\
+$\Gamma_k$, $\Gamma_\varepsilon$ & Effective diffusivities $\mu + \mu_t/\sigma_k$, $\mu+\mu_t/\sigma_\varepsilon$ & $\mathrm{Pa\,s}$ \\
+$\mathbf{J}_K$ & TKE diffusion flux & $\mathrm{W\,m^{-2}}$ \\
+$C_\mu, C_{\varepsilon1}, C_{\varepsilon2}, C_{\varepsilon3}$ & $k$--$\varepsilon$ closure constants & -- \\
+$\sigma_k$, $\sigma_\varepsilon$ & Turbulent Prandtl/Schmidt numbers for $k$ and $\varepsilon$ & -- \\
+$\beta_{\mathrm{wall}}$ & Wall slip friction coefficient & $\mathrm{kg\,m^{-2}\,s^{-1}}$ \\
+\midrule
+
+\multicolumn{3}{@{}l}{\textit{\textbf{Atmospheric Variables}}} \\
+$\rho_d$, $\rho_w$ & Densities of dry air and total water & $\mathrm{kg\,m^{-3}}$ \\
+$\rho_v$, $\rho_l$ & Densities of water vapor and liquid water & $\mathrm{kg\,m^{-3}}$ \\
+$q_t = \rho_w/\rho$; $q_v$, $q_l$ & Total water; vapor and liquid specific humidity & $\mathrm{kg\,kg^{-1}}$ \\
+$e_s(T)$, $r_s(T,p)$ & Saturation vapor pressure; saturation mixing ratio & $\mathrm{Pa}$, $\mathrm{kg\,kg^{-1}}$ \\
+$q_s^*(T,p)$ & Saturation specific humidity of condensate-free air (written $q_s$ in Section~\ref{sec:bouss_limit}) & $\mathrm{kg\,kg^{-1}}$ \\
+$c_{pv}$, $c_l$, $L_v(T)$ & Specific heats of vapor and liquid; latent heat (Kirchhoff) & $\mathrm{J\,kg^{-1}\,K^{-1}}$, $\mathrm{J\,kg^{-1}}$ \\
+$T_0$, $e_0$, $L_0$ & Triple-point temperature and vapor pressure; $L_v(T_0)$ & $\mathrm{K}$, $\mathrm{Pa}$, $\mathrm{J\,kg^{-1}}$ \\
+$c$ ($c_p$, $c_*$), $a$, $B$ & $(\partial h/\partial T)_{p,q_t}$, $(\partial\sigma/\partial q_t)_{T,p}$, $(c/T)(\partial\Delta\mu/\partial q_t)_{T,p}$ & mixed \\
+$k_B$, $m_e$, $m_c$ & Boltzmann constant; eddy mass; droplet mass & $\mathrm{J\,K^{-1}}$, $\mathrm{kg}$, $\mathrm{kg}$ \\
+$\delta_c$ & Condensate mixing-entropy regularization, $k_BT/(m_cq_l)$ & $\mathrm{J\,kg^{-1}}$ \\
+$\mu_d$, $\mu_w$, $\mu_v$, $\mu_l$ & Chemical potentials (per unit mass) & $\mathrm{J\,kg^{-1}}$ \\
+$\Delta\mu = \mu_w - \mu_d$ & Chemical potential difference water--dry air & $\mathrm{J\,kg^{-1}}$ \\
+$\sigma = s/\rho$ & Specific (moist) entropy & $\mathrm{J\,kg^{-1}\,K^{-1}}$ \\
+$h(\sigma, q_t, p)$ & Specific enthalpy & $\mathrm{J\,kg^{-1}}$ \\
+$\upsilon = 1/\rho$ & Specific volume & $\mathrm{m^3\,kg^{-1}}$ \\
+$\upsilon_\sigma$, $\upsilon_q$ & $(\partial\upsilon/\partial\sigma)_{p,q_t}$, $(\partial\upsilon/\partial q_t)_{p,\sigma}$ & $\mathrm{m^3\,K\,J^{-1}}$, $\mathrm{m^3\,kg^{-1}}$ \\
+$\mathbb{H}$ & Hessian of $h$ with respect to $(\sigma, q_t)$ at fixed $p$ & mixed \\
+$R_m$ & Gas constant of moist air, $(1-q_t)R_d + q_vR_v$ & $\mathrm{J\,kg^{-1}\,K^{-1}}$ \\
+$T_v = TR_m/R_d$, $\theta$, $\theta_v$, $\theta_l$ & Virtual temperature; potential, virtual potential, liquid-water potential temperature & $\mathrm{K}$ \\
+$\Phi$ & Geopotential (gravity plus centrifugal) & $\mathrm{m^2\,s^{-2}}$ \\
+$\boldsymbol{\omega}_E$, $f_c$ & Earth's rotation vector; Coriolis parameter $2|\boldsymbol{\omega}_E|\sin\varphi$ & $\mathrm{s^{-1}}$ \\
+$u, v, w$ & Mean wind components in the column & $\mathrm{m\,s^{-1}}$ \\
+$u_g, v_g$ & Geostrophic wind components & $\mathrm{m\,s^{-1}}$ \\
+$\mathbf{J}_\sigma$, $\mathbf{j}$ & Turbulent fluxes $\overline{\rho\sigma''\mathbf{v}''}$, $\overline{\rho q_t''\mathbf{v}''}$ & $\mathrm{W\,m^{-2}\,K^{-1}}$, $\mathrm{kg\,m^{-2}\,s^{-1}}$ \\
+$\mathbf{J}_h$ & Turbulent enthalpy flux, $T\mathbf{J}_\sigma + \Delta\mu\,\mathbf{j}$ & $\mathrm{W\,m^{-2}}$ \\
+$\mathbf{v}_d$ & Turbulent drift velocity, $\overline{\mathbf{v}''} = -\overline{\rho'\mathbf{v}'}/\bar\rho$ & $\mathrm{m\,s^{-1}}$ \\
+$K_s$ ($K_H$, $K_q$) & Eddy diffusivity for $\sigma$ and $q_t$ & $\mathrm{m^2\,s^{-1}}$ \\
+$\gamma^{\cg}_\sigma$, $\gamma^{\cg}_q$ & Counter-gradient corrections from finite $\Theta$ & $\mathrm{J\,kg^{-1}\,K^{-1}\,m^{-1}}$, $\mathrm{m^{-1}}$ \\
+$g$ & Gravitational acceleration ($\approx 9.81$) & $\mathrm{m\,s^{-2}}$ \\
+$z$, $z_0$, $z_s$, $H$ & Height, roughness length, first model level, column top & $\mathrm{m}$ \\
+$c_p$, $c_{pd}$, $R_d$, $R_v$ & Specific heats at constant pressure (moist, dry); gas constants & $\mathrm{J\,kg^{-1}\,K^{-1}}$ \\
+$L_v$, $\delta_v$ & Latent heat of vaporization; $R_v/R_d - 1\approx0.608$ & $\mathrm{J\,kg^{-1}}$, -- \\
+$\Gamma_d$ & Dry adiabatic lapse rate, $g/c_p$ & $\mathrm{K\,m^{-1}}$ \\
+$u_*$, $B_s$ & Friction velocity; surface buoyancy flux & $\mathrm{m\,s^{-1}}$, $\mathrm{m^2\,s^{-3}}$ \\
+$H_s$, $E_s$ & Surface sensible heat flux and moisture flux & $\mathrm{W\,m^{-2}}$, $\mathrm{kg\,m^{-2}\,s^{-1}}$ \\
+$L_{\mathrm{MO}}$, $\zeta$ & Obukhov length; $z_s/L_{\mathrm{MO}}$ & $\mathrm{m}$, -- \\
+$\phi_m$, $\phi_\varepsilon$ & Dimensionless shear and dissipation functions (MOST) & -- \\
+$\kappa$ & von K\'arm\'an constant ($\approx 0.40$) & -- \\
+$\mathbf{F}_{\mathrm{rad}}$ & Net radiative flux & $\mathrm{W\,m^{-2}}$ \\
+$\rho_0$, $\theta_0$, $T_0$ & Boussinesq reference state (Section~\ref{sec:bouss_limit}) & $\mathrm{kg\,m^{-3}}$, $\mathrm{K}$, $\mathrm{K}$ \\
+$\alpha_\theta$, $\alpha_q$ & Buoyancy coefficients $\partial\theta_v/\partial\theta_l$, $\partial\theta_v/\partial q_t$ (Section~\ref{sec:bouss_limit}) & --, $\mathrm{K}$ \\
+\end{longtable}
+
+% ==============================================================================
+\section{The GENERIC Formalism}
+\label{sec:generic}
+% ==============================================================================
+
+\subsection{The Master Equation}
+For an isolated macroscopic system with state variables $x$, GENERIC \cite{GO1997a,GO1997b,Oettinger2005} postulates the evolution equation
+\begin{equation}
+\frac{\partial x}{\partial t} = L(x)\frac{\delta E(x)}{\delta x} + M(x)\frac{\delta S(x)}{\delta x}.
+\label{eq:generic_master}
+\end{equation}
+Here $E$ and $S$ are the total energy and entropy, written as integrals of local densities over $\Omega$. $\delta/\delta x$ denotes the functional (Volterra) derivative, defined by
+\[
+\frac{d}{d\epsilon}F(x + \epsilon\,\delta x)\Big|_{\epsilon=0} = \int_\Omega \fd{F}{x}\cdot\delta x\,dV .
+\]
+$L(x)$ generates reversible dynamics (advection, pressure forces, gravity, Coriolis forces). $M(x)$ generates irreversible dynamics (viscosity, heat conduction, turbulent transfer, cascade and diffusion).
+
+\paragraph{Bracket form.}
+With the $L^2$ pairing $\langle A, B\rangle = \int_\Omega A\cdot B\,dV$, define for functionals $A$ and $B$
+\begin{equation}
+\{A, B\} = \Big\langle\fd{A}{x}, L\fd{B}{x}\Big\rangle, \qquad [A, B] = \Big\langle\fd{A}{x}, M\fd{B}{x}\Big\rangle .
+\end{equation}
+Then Eq.~\eqref{eq:generic_master} is equivalent to $\frac{dA}{dt} = \{A, E\} + [A, S]$ for every functional $A$.
+
+\subsection{Structural Conditions}
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Antisymmetry and Jacobi identity of $L$:} $\{A, B\} = -\{B, A\}$ and
+    \[ \{A,\{B,C\}\} + \{B,\{C,A\}\} + \{C,\{A,B\}\} = 0 . \]
+    \item \textbf{Symmetry of $M$:} $[A, B] = [B, A]$ (Onsager reciprocity).
+    \item \textbf{Positive semidefiniteness of $M$:} $[A, A] \ge 0$.
+    \item \textbf{Degeneracy:}
+    \begin{equation}
+    L\frac{\delta S}{\delta x} = 0, \qquad M\frac{\delta E}{\delta x} = 0.
+    \label{eq:degeneracy}
+    \end{equation}
+    The first condition says that the reversible dynamics does not change the entropy. The second says that the irreversible dynamics does not change the energy.
+\end{enumerate}
+
+\begin{proposition}[First and Second Laws for isolated systems]
+Along solutions of Eq.~\eqref{eq:generic_master}, $dE/dt = 0$ and $dS/dt = [S,S] =: \Sigma_S \ge 0$.
+\end{proposition}
+\begin{proof}
+With $A = E$: $\frac{dE}{dt} = \{E, E\} + [E, S]$. The first term vanishes by antisymmetry. By symmetry, the second term equals $[S, E] = \langle \delta S/\delta x, M\,\delta E/\delta x\rangle = 0$ by degeneracy. With $A = S$: $\frac{dS}{dt} = \{S, E\} + [S, S]$. Here $\{S, E\} = -\{E, S\} = -\langle \delta E/\delta x, L\,\delta S/\delta x\rangle = 0$ by degeneracy, and $[S, S] \ge 0$ by positivity.
+\end{proof}
+
+\subsection{A Construction Lemma for Degenerate Friction Operators}
+All friction operators in this document are built from one lemma.
+
+\begin{lemma}[Construction of $M$]
+\label{lem:recipe}
+Let $\mathcal{D}$ be a linear (differential) map from test fields $A = (A^{(1)}, A^{(2)}, \dots)$ to vector- or tensor-valued fields, such that
+\begin{equation}
+\mathcal{D}\,\fd{E}{x} = 0 \quad \text{identically}.
+\end{equation}
+Let $W(x)$ be a pointwise symmetric, positive semidefinite weight. Define $M$ through
+\begin{equation}
+\langle B, MA\rangle = \int_\Omega (\mathcal{D}B)\cdot W\,(\mathcal{D}A)\,dV
+\label{eq:recipe}
+\end{equation}
+for all test fields vanishing on $\partial\Omega$, i.e.\ $M = \mathcal{D}^*W\mathcal{D}$ with $\mathcal{D}^*$ the formal adjoint. Then:
+\begin{enumerate}[label=(\roman*),leftmargin=2em]
+    \item $M$ is symmetric and positive semidefinite;
+    \item $M\,\delta E/\delta x = 0$;
+    \item the generated dynamics is $M\,\delta S/\delta x = \mathcal{D}^*(W\mathcal{F})$ with the thermodynamic force $\mathcal{F} := \mathcal{D}\,\delta S/\delta x$;
+    \item the entropy production is $\int_\Omega \mathcal{F}\cdot W\mathcal{F}\,dV \ge 0$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(i) The right-hand side of \eqref{eq:recipe} is symmetric in $A, B$ because $W$ is symmetric. It is non-negative for $A = B$ because $W$ is positive semidefinite. (ii) For any $B$, $\langle B, M\,\delta E/\delta x\rangle = \int (\mathcal{D}B)\cdot W\cdot 0\,dV = 0$. Since $B$ is arbitrary, $M\,\delta E/\delta x = 0$. (iii) This is the definition of the adjoint. (iv) $[S,S] = \langle \delta S/\delta x, M\,\delta S/\delta x\rangle = \int\mathcal{F}\cdot W\mathcal{F}\,dV$.
+\end{proof}
+
+\begin{remark}
+The lemma reduces the design of an irreversible process to two choices: a combination $\mathcal{D}$ of variations that leaves the energy unchanged, and a positive weight $W$. The only non-trivial requirement is that the force $\mathcal{F} = \mathcal{D}\,\delta S/\delta x$ is non-zero. Otherwise $M$ is degenerate and generates no dynamics. This requirement is what forces the introduction of a turbulent entropy in Section~\ref{sec:thermo}.
+\end{remark}
+
+\subsection{Open Systems}
+The proofs above use integrations by parts without boundary terms. When $\partial\Omega$ exchanges energy, mass or entropy with the surroundings, the same algebra produces surface integrals. The two laws then become balance laws \cite{Oettinger2006}:
+\begin{equation}
+\frac{dE}{dt} = -\oint_{\partial\Omega}\mathbf{J}_E\cdot\mathbf{n}\,dA, \qquad
+\frac{dS}{dt} = \Sigma_S - \oint_{\partial\Omega}\mathbf{J}_S\cdot\mathbf{n}\,dA, \qquad \Sigma_S \ge 0 .
+\end{equation}
+The fluxes $\mathbf{J}_E$ and $\mathbf{J}_S$ are identified for each process in Sections~\ref{sec:tke}--\ref{sec:atmos}. External forcings, such as radiation or a prescribed large-scale pressure gradient, enter as additional source terms outside the GENERIC structure.
+
+% ==============================================================================
+\section{Thermodynamics of the Thermal and Turbulent Subsystems}
+\label{sec:thermo}
+% ==============================================================================
+
+\subsection{Thermal Subsystem}
+For a single-component fluid, the entropy density $s(\rho, e)$ satisfies the Gibbs relation
+\begin{equation}
+ds = \frac1T\,de - \frac{\mu_c}{T}\,d\rho .
+\label{eq:gibbs}
+\end{equation}
+The pressure is defined by the Euler relation
+\begin{equation}
+p := Ts - e + \mu_c\rho .
+\label{eq:euler_thermal}
+\end{equation}
+Dividing by $T$ and differentiating gives
+\[
+d\!\left(\frac{p}{T}\right) = ds - e\,d\!\left(\frac1T\right) - \frac1T\,de + \rho\,d\!\left(\frac{\mu_c}{T}\right) + \frac{\mu_c}{T}\,d\rho .
+\]
+Inserting \eqref{eq:gibbs}, the terms $ds - \frac1T de + \frac{\mu_c}{T}d\rho$ cancel, leaving the Gibbs--Duhem identity
+\begin{equation}
+d\!\left(\frac{p}{T}\right) = -e\,d\!\left(\frac1T\right) + \rho\,d\!\left(\frac{\mu_c}{T}\right).
+\label{eq:gd_thermal}
+\end{equation}
+This identity holds for any $s(\rho, e)$ once $p$ is defined by \eqref{eq:euler_thermal}; it does not require $s$ to be extensive.
+
+\subsection{Turbulent Subsystem: Turbulent Entropy and Temperature}
+Turbulent kinetic energy is not a work-like reservoir. It is a statistical ensemble of eddies, and on average it is not converted back into mean-flow energy. Its statistical state therefore carries entropy. We introduce a turbulent entropy density $s_K(\rho, K)$, and define the turbulent temperature $\Theta$ and turbulent potential $\mu_K$ by
+\begin{equation}
+\frac{1}{\Theta} := \frac{\partial s_K}{\partial K}, \qquad \frac{\mu_K}{\Theta} := -\frac{\partial s_K}{\partial\rho},
+\qquad\text{so that}\qquad ds_K = \frac{1}{\Theta}\,dK - \frac{\mu_K}{\Theta}\,d\rho .
+\end{equation}
+We require:
+\begin{enumerate}[label=(T\arabic*),leftmargin=2.5em]
+    \item $\Theta > 0$ (more TKE means more turbulent entropy);
+    \item $\partial\Theta/\partial K > 0$, i.e.\ $s_K$ is concave in $K$ (stability of the turbulent subsystem);
+    \item $\Theta > T$ wherever the cascade is active. This is the condition for the cascade to run from the turbulent to the thermal subsystem (Section~\ref{sec:Mdiss}).
+\end{enumerate}
+Exactly as for the thermal subsystem, define the turbulent pressure by the Euler relation
+\begin{equation}
+p_K := \Theta s_K - K + \mu_K\rho .
+\label{eq:euler_turb}
+\end{equation}
+The same calculation gives the turbulent Gibbs--Duhem identity
+\begin{equation}
+d\!\left(\frac{p_K}{\Theta}\right) = -K\,d\!\left(\frac1\Theta\right) + \rho\,d\!\left(\frac{\mu_K}{\Theta}\right).
+\label{eq:gd_turb}
+\end{equation}
+
+\subsection{The Turbulent Pressure and the Monatomic Form of $s_K$}
+In the Boussinesq eddy-viscosity closure, the Reynolds stress is
+\begin{equation}
+\boldsymbol{\tau}^R = 2\mu_t\mathbf{D}^{\dev} - \tfrac23 K\,\mathbf{I}.
+\end{equation}
+Its isotropic part does power $-\tfrac23 K\,\nabla\cdot\mathbf{v}$. This has no definite sign, so it must be reversible, i.e.\ generated by $L$. Section~\ref{sec:L} shows that $L$ produces a pressure force $-\nabla p_K$ and a compression work $-p_K\nabla\cdot\mathbf{v}$. Hence we require
+\begin{equation}
+p_K = \tfrac23 K .
+\label{eq:pK_req}
+\end{equation}
+
+\begin{proposition}
+\label{prop:monatomic}
+$p_K = \tfrac23 K$ holds if and only if
+\begin{equation}
+s_K(\rho, K) = \rho\,\phi(\xi), \qquad \xi := K\rho^{-5/3},
+\label{eq:monatomic}
+\end{equation}
+for some function $\phi$. Then $\Theta = \rho^{2/3}/\phi'(\xi)$, and $s_K$ is concave in $K$ if and only if $\phi$ is concave.
+\end{proposition}
+\begin{proof}
+With \eqref{eq:euler_turb}, $p_K/\Theta = s_K - K\,\partial_K s_K - \rho\,\partial_\rho s_K$. The requirement $p_K/\Theta = \tfrac23 K/\Theta = \tfrac23 K\,\partial_K s_K$ becomes the linear first-order PDE
+\begin{equation}
+\tfrac53 K\,\partial_K s_K + \rho\,\partial_\rho s_K = s_K .
+\end{equation}
+This states that $s_K$ is weighted-homogeneous of degree one: $s_K(\lambda\rho, \lambda^{5/3}K) = \lambda\,s_K(\rho, K)$. Its characteristics are the curves $\xi = K\rho^{-5/3} = \mathrm{const}$, along which $s_K/\rho$ is constant. Hence $s_K = \rho\,\phi(\xi)$. Conversely, inserting \eqref{eq:monatomic} gives $\tfrac53 K\,\partial_K s_K = \tfrac53\rho\,\xi\phi'$ and $\rho\,\partial_\rho s_K = \rho\phi - \tfrac53\rho\,\xi\phi'$, whose sum is $s_K$. Finally, $\partial_K s_K = \rho^{-2/3}\phi'(\xi)$ gives $\Theta$, and $\partial_K^2 s_K = \rho^{-7/3}\phi''(\xi)$.
+\end{proof}
+
+This is the entropy of a monatomic ideal gas, for which also $p = \tfrac23 e$. The turbulent eddies behave, thermodynamically, like a gas with three translational degrees of freedom.
+
+\paragraph{Sackur--Tetrode choice.}
+The particular choice $\phi(\xi) = c\ln\xi$ with a constant $c > 0$ gives
+\begin{equation}
+s_K = c\,\rho\ln\!\left(K\rho^{-5/3}\right), \qquad \Theta = \frac{K}{c\rho} = \frac{k}{c}, \qquad \frac{\mu_K}{\Theta} = c\left(\tfrac53 - \ln\xi\right), \qquad p_K = \tfrac23 K .
+\label{eq:sackur}
+\end{equation}
+Here $\Theta$ depends on $k$ alone, which makes TKE diffusion exactly down the gradient of $k$ for any density field (Section~\ref{sec:Mdiff}). Condition (T2) holds. Condition (T3) requires $k > cT$, so $c$ is chosen small. The cascade direction is then guaranteed except at vanishingly small $k$. This choice is used from Section~\ref{sec:Mdiff} onwards. The general monatomic form \eqref{eq:monatomic} suffices elsewhere.
+
+\paragraph{Equipartition estimate of $c$ and $\Theta$.}
+Suppose the TKE is carried by energy-containing eddies of mass $m_e \approx \rho\ell^3$, with $\ell$ the integral length scale, regarded as the particles of a monatomic gas. Equipartition, $k = \frac32(k_B/m_e)\Theta$, and comparison of \eqref{eq:sackur} with the Sackur--Tetrode entropy give
+\begin{equation}
+c = \frac{3}{2}\frac{k_B}{m_e}, \qquad \Theta = \frac{2}{3}\,\frac{m_e\,k}{k_B} .
+\end{equation}
+For $\ell = 10\,\mathrm{m}$ and $k = 0.5\,\mathrm{m^2\,s^{-2}}$, $m_e \approx 1.2\times10^3\,\mathrm{kg}$ and $\Theta \approx 3\times10^{25}\,\mathrm{K}$. This is a heuristic estimate, not a derivation. It indicates that $\Theta/T$ is astronomically large, and that condition (T3) holds for all $k > \frac32 k_BT/m_e \approx 5\times10^{-24}\,\mathrm{m^2\,s^{-2}}$. Terms proportional to $1/\Theta$ are then negligible.
+
+\begin{remark}[Why $s_K$ is needed]
+If $s_K$ is omitted (formally $\Theta\to\infty$), then $\delta S/\delta K = 0$. Every friction operator that transfers energy between the mean flow and $K$, or redistributes $K$ in space, then has zero force $\mathcal{F}$ in Lemma~\ref{lem:recipe} and generates no dynamics. Shear production and TKE diffusion could then not be obtained from the GENERIC structure. A finite $\Theta$ is the minimal ingredient that makes them derivable. In all transport laws below, $\Theta$-dependent prefactors are chosen so that $\Theta$ cancels. It survives only in a small counter-gradient correction (Section~\ref{sec:comp_buoy}).
+\end{remark}
+
+% ==============================================================================
+\section{The Compressible Turbulent Fluid}
+\label{sec:tke}
+% ==============================================================================
+
+\subsection{State Variables, Energy, Entropy}
+For a turbulent single-component fluid in $\Omega\subset\mathbb{R}^3$, the state vector is
+\begin{equation}
+x = (\rho,\ \mathbf{m},\ e,\ K)^T .
+\end{equation}
+$\mathbf{v} = \mathbf{m}/\rho$ is the mass-weighted (Favre) mean velocity, $e$ the mean internal energy density, and $K = \rho k$ the TKE density. The energy and entropy are
+\begin{equation}
+E(x) = \int_\Omega \left( \frac{|\mathbf{m}|^2}{2\rho} + e + K \right) dV, \qquad
+S(x) = \int_\Omega \left[ s(\rho, e) + s_K(\rho, K) \right] dV .
+\end{equation}
+Varying with respect to each variable gives the gradients
+\begin{equation}
+\fd{E}{x} = \begin{pmatrix} -\tfrac12|\mathbf{v}|^2 \\ \mathbf{v} \\ 1 \\ 1 \end{pmatrix}, \qquad
+\fd{S}{x} = \begin{pmatrix} -\frac{\mu_c}{T} - \frac{\mu_K}{\Theta} \\ \mathbf{0} \\ \frac{1}{T} \\ \frac{1}{\Theta} \end{pmatrix}.
+\label{eq:grads_tke}
+\end{equation}
+The first entry of $\delta E/\delta x$ follows from $\partial_\rho(|\mathbf{m}|^2/2\rho) = -|\mathbf{m}|^2/2\rho^2 = -\tfrac12|\mathbf{v}|^2$ at fixed $\mathbf{m}$.
+
+\subsection{Reversible Dynamics: The Poisson Operator}
+\label{sec:L}
+\begin{equation}
+L(x) = -\begin{pmatrix}
+0 & \nabla \cdot (\rho\,\cdot) & 0 & 0 \\
+\rho \nabla (\cdot) & \mathcal{C}_{\mathbf{m}} & e \nabla (\cdot) + \nabla (p\, \cdot) & K \nabla (\cdot) + \nabla(p_K\,\cdot) \\
+0 & \nabla \cdot (e\, \cdot) + p\, \nabla \cdot (\cdot) & 0 & 0 \\
+0 & \nabla \cdot (K\, \cdot) + p_K \nabla\cdot(\cdot) & 0 & 0
+\end{pmatrix},
+\label{eq:L}
+\end{equation}
+where $(\mathcal{C}_{\mathbf{m}}\mathbf{w})_i := \partial_j(m_i w_j) + m_j\,\partial_i w_j$. In the second term, the derivative acts on the argument $\mathbf{w}$, not on $\mathbf{m}$.
+
+\paragraph{Antisymmetry.}
+Integration by parts (Appendix~\ref{app:adjoints}) shows that each off-diagonal pair consists of negative adjoints of each other. For example, the adjoint of $\mathbf{w}\mapsto\nabla\cdot(e\mathbf{w}) + p\nabla\cdot\mathbf{w}$ is $\phi\mapsto -e\nabla\phi - \nabla(p\phi)$, which is minus the $(\mathbf{m}, e)$ entry. $\mathcal{C}_{\mathbf{m}}$ is antisymmetric:
+\[
+\int w'_i\left[\partial_j(m_iw_j) + m_j\partial_iw_j\right]dV = \int\left[-m_iw_j\partial_jw'_i + m_jw'_i\partial_iw_j\right]dV,
+\]
+which changes sign under $\mathbf{w}\leftrightarrow\mathbf{w}'$.
+
+\paragraph{Action on $\delta E/\delta x$.}
+Row by row:
+\begin{align}
+\left(L\fd{E}{x}\right)_\rho &= -\nabla\cdot(\rho\mathbf{v}), \\
+\left(L\fd{E}{x}\right)_{m_i} &= -\left[\rho\,\partial_i\!\left(-\tfrac12|\mathbf{v}|^2\right) + \partial_j(m_iv_j) + m_j\partial_iv_j + \partial_i p + \partial_i p_K\right]
+= -\partial_j(m_iv_j) - \partial_i(p + p_K), \\
+\left(L\fd{E}{x}\right)_e &= -\nabla\cdot(e\mathbf{v}) - p\nabla\cdot\mathbf{v}, \\
+\left(L\fd{E}{x}\right)_K &= -\nabla\cdot(K\mathbf{v}) - p_K\nabla\cdot\mathbf{v}.
+\end{align}
+In the momentum row, $m_j\partial_iv_j = \rho\,\partial_i(\tfrac12|\mathbf{v}|^2)$ cancels the contribution of the $\rho$ column. The terms $e\nabla 1$ and $K\nabla 1$ vanish.
+
+\paragraph{Degeneracy $L\,\delta S/\delta x = 0$.}
+The $\rho$, $e$ and $K$ rows act only on $\delta S/\delta\mathbf{m} = 0$. The momentum row gives
+\begin{equation}
+-\Big[ \underbrace{-\rho\nabla\tfrac{\mu_c}{T} + e\nabla\tfrac1T + \nabla\tfrac{p}{T}}_{=0 \text{ by \eqref{eq:gd_thermal}}} \ \underbrace{- \rho\nabla\tfrac{\mu_K}{\Theta} + K\nabla\tfrac1\Theta + \nabla\tfrac{p_K}{\Theta}}_{=0 \text{ by \eqref{eq:gd_turb}}} \Big] = 0 .
+\end{equation}
+
+\paragraph{Jacobi identity.}
+Change variables from $(\rho, \mathbf{m}, e, K)$ to $(\rho, \mathbf{m}, s, s_K)$. This is invertible because $\partial e/\partial s = T > 0$ and $\partial K/\partial s_K = \Theta > 0$. In the new variables, $L$ becomes the standard Poisson operator of hydrodynamics for a mass density, a momentum density and two advected scalar densities \cite{Oettinger2005}, which satisfies the Jacobi identity. The Jacobi identity is invariant under changes of variables, and the transformation produces exactly the pressures \eqref{eq:euler_thermal} and \eqref{eq:euler_turb}.
+
+\subsection{Molecular Viscosity and Heat Conduction}
+With the molecular viscosity tensor $\eta^0_{ijab} = \mu(\delta_{ia}\delta_{jb} + \delta_{ib}\delta_{ja} - \tfrac23\delta_{ij}\delta_{ab}) + \mu_b\,\delta_{ij}\delta_{ab}$, Lemma~\ref{lem:recipe} is applied twice.
+\begin{itemize}[leftmargin=1.5em]
+    \item \emph{Viscosity:} $(\mathcal{D}A)_{ab} = \partial_bA^{(\mathbf{m})}_a - A^{(e)}\partial_bv_a$ and $W = T\eta^0$. $\mathcal{D}\,\delta E/\delta x = \partial_bv_a - \partial_bv_a = 0$. The force is $\mathcal{F}_{ab} = -\partial_bv_a/T$. The dynamics is $\partial_j\tau^{\visc}_{ij}$ in the momentum equation and $\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v}$ in the $e$ equation, with $\tau^{\visc}_{ij} = \eta^0_{ijab}\partial_bv_a$. The entropy production is $\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v}/T$.
+    \item \emph{Heat conduction:} $\mathcal{D}A = \nabla A^{(e)}$ and $W = \lambda_T T^2$. The force is $\nabla(1/T) = -\nabla T/T^2$. The dynamics is $\nabla\cdot(\lambda_T\nabla T)$ in the $e$ equation. The entropy production is $\lambda_T|\nabla T|^2/T^2$.
+\end{itemize}
+The factors $T$ and $T^2$ in the weights are chosen so that $T$ cancels in the resulting transport laws.
+
+\subsection{Shear Production: $M_{\mathrm{turb}}$}
+\label{sec:Mturb}
+Let $\tau^{\dev}_{ij} = \eta_{ijab}\,\partial_b v_a$ with the trace-free isotropic eddy-viscosity tensor
+\begin{equation}
+\eta_{ijab} = \mu_t\left(\delta_{ia}\delta_{jb} + \delta_{ib}\delta_{ja} - \tfrac{2}{3}\delta_{ij}\delta_{ab}\right).
+\end{equation}
+For any tensor $\mathbf{G}$, $\eta_{ijab}G_{ij}G_{ab} = \mu_t(G_{ab}G_{ab} + G_{ab}G_{ba} - \tfrac23 G_{aa}G_{bb}) = 2\mu_t|\mathbf{G}^{\dev}_{\mathrm{sym}}|^2 \ge 0$. So $\eta$ is positive semidefinite for $\mu_t \ge 0$.
+
+Apply Lemma~\ref{lem:recipe} with
+\begin{equation}
+(\mathcal{D}A)_{ab} = \partial_b A^{(\mathbf{m})}_a - A^{(K)}\partial_b v_a, \qquad W = \Theta\,\eta .
+\end{equation}
+\begin{equation}
+\langle B, M_{\mathrm{turb}} A \rangle = \int_\Omega \Theta\, \eta_{ijab} \left( \partial_j B^{(\mathbf{m})}_i - B^{(K)} \partial_j v_i \right) \left( \partial_b A^{(\mathbf{m})}_a - A^{(K)} \partial_b v_a \right) dV.
+\label{eq:bilinear_Mturb}
+\end{equation}
+Moving the derivative off $B^{(\mathbf{m})}$ by parts, the non-zero blocks in the $(\mathbf{m}, e, K)$ subspace are
+\begin{equation}
+M_{\mathrm{turb}} = \begin{pmatrix}
+-\partial_j \left( \Theta \eta_{ijab} \partial_b (\cdot)_a \right) & 0 & \partial_j \left( \Theta \eta_{ijab} (\partial_b v_a)(\cdot) \right) \\
+0 & 0 & 0 \\
+-\Theta \eta_{ijab} (\partial_j v_i)\partial_b (\cdot)_a & 0 & \Theta \eta_{ijab} (\partial_j v_i)(\partial_b v_a)(\cdot)
+\end{pmatrix}.
+\label{eq:Mturb_matrix}
+\end{equation}
+
+\paragraph{Degeneracy.}
+$\mathcal{D}\,\delta E/\delta x = \partial_b v_a - 1\cdot\partial_b v_a = 0$. Explicitly, the momentum component of $M_{\mathrm{turb}}\,\delta E/\delta x$ is $-\partial_j(\Theta\tau^{\dev}_{ij}) + \partial_j(\Theta\tau^{\dev}_{ij}) = 0$. The $K$ component is $-\Theta\,\boldsymbol{\tau}^{\dev}:\nabla\mathbf{v} + \Theta\,\boldsymbol{\tau}^{\dev}:\nabla\mathbf{v} = 0$.
+
+\paragraph{Dynamics.}
+The force is $\mathcal{F}_{ab} = 0 - \frac1\Theta\partial_bv_a$. Then
+\begin{align}
+\left(M_{\mathrm{turb}}\fd{S}{x}\right)_{m_i} &= \partial_j\!\left(\Theta\,\eta_{ijab}\,\partial_b v_a\,\tfrac{1}{\Theta}\right) = \partial_j \tau^{\dev}_{ij}, \\
+\left(M_{\mathrm{turb}}\fd{S}{x}\right)_{K} &= \Theta\,\eta_{ijab}(\partial_j v_i)(\partial_b v_a)\,\tfrac{1}{\Theta} = \boldsymbol{\tau}^{\dev}:\nabla\mathbf{v} = 2\mu_t|\mathbf{D}^{\dev}|^2 =: P_s \ge 0 .
+\end{align}
+The weight $\Theta\eta$ makes $\Theta$ cancel. The entropy production is $\int_\Omega P_s/\Theta\,dV \ge 0$. It is the entropy gained by the turbulent subsystem.
+
+\subsection{Cascade to Heat: $M_{\mathrm{diss}}$}
+\label{sec:Mdiss}
+In the $(e, K)$ subspace, take $\mathcal{D}A = A^{(e)} - A^{(K)}$, which annihilates $\delta E/\delta x$ since $1 - 1 = 0$, and a scalar weight $\lambda_d \ge 0$:
+\begin{equation}
+M_{\mathrm{diss}} = \lambda_d\begin{pmatrix} 1 & -1 \\ -1 & 1\end{pmatrix}, \qquad
+\lambda_d := \frac{\mathcal{E}}{\frac1T - \frac1\Theta} = \frac{\mathcal{E}\,T\,\Theta}{\Theta - T}.
+\end{equation}
+The force is $\mathcal{F} = \frac1T - \frac1\Theta$. The dynamics is $+\lambda_d\mathcal{F} = +\mathcal{E}$ in the $e$ equation and $-\mathcal{E}$ in the $K$ equation. The entropy production is $\lambda_d\mathcal{F}^2 = \mathcal{E}\left(\frac1T - \frac1\Theta\right)$.
+
+$\lambda_d \ge 0$ requires $\Theta > T$ wherever $\mathcal{E} > 0$ (condition T3). The cascade runs from the ``hotter'' turbulent subsystem to the colder thermal one, exactly like heat flowing from hot to cold. For $\Theta \gg T$, $\lambda_d \approx T\mathcal{E}$.
+
+\subsection{TKE Diffusion: $M_{\mathrm{diff}}$}
+\label{sec:Mdiff}
+Take $\mathcal{D}A = \nabla A^{(K)}$, which annihilates $\delta E/\delta K = 1$, and the weight
+\begin{equation}
+\lambda_K = \frac{\Gamma_k\,\Theta^2}{\rho\,\partial_K\Theta} \ge 0
+\end{equation}
+($\partial_K$ at fixed $\rho$). The operator is $-\nabla\cdot(\lambda_K\nabla\,\cdot)$ in the $KK$ entry. Acting on $\delta S/\delta K = 1/\Theta$, it gives $-\nabla\cdot\mathbf{J}_K$ with the flux
+\begin{equation}
+\mathbf{J}_K = \lambda_K\nabla\frac{1}{\Theta} = -\frac{\lambda_K}{\Theta^2}\nabla\Theta
+= -\frac{\Gamma_k}{\rho}\left(\nabla K + \frac{\partial_\rho\Theta}{\partial_K\Theta}\nabla\rho\right).
+\end{equation}
+For the Sackur--Tetrode choice \eqref{eq:sackur}, $\Theta = k/c$ and $\partial_K\Theta = 1/(c\rho)$, so $\lambda_K = c\,\Gamma_k\Theta^2$ and
+\begin{equation}
+\mathbf{J}_K = -c\,\Gamma_k\,\nabla\!\left(\frac{k}{c}\right) = -\Gamma_k\nabla k
+\end{equation}
+exactly, for any density field. The entropy production is $\lambda_K|\nabla(1/\Theta)|^2 \ge 0$.
+
+\subsection{Assembled Equations}
+With $L$ from \eqref{eq:L} and $M = M_{\visc} + M_{\mathrm{heat}} + M_{\mathrm{turb}} + M_{\mathrm{diss}} + M_{\mathrm{diff}}$:
+\begin{align}
+\partial_t\rho + \nabla\cdot(\rho\mathbf{v}) &= 0, \\
+\partial_t\mathbf{m} + \nabla\cdot(\mathbf{m}\mathbf{v}) &= -\nabla p + \nabla\cdot\left(\boldsymbol{\tau}^{\visc} + \boldsymbol{\tau}^R\right),
+\qquad \boldsymbol{\tau}^R = \boldsymbol{\tau}^{\dev} - \tfrac23 K\,\mathbf{I}, \\
+\partial_t e + \nabla\cdot(e\mathbf{v}) &= -p\nabla\cdot\mathbf{v} + \boldsymbol{\tau}^{\visc}:\nabla\mathbf{v} + \mathcal{E} + \nabla\cdot(\lambda_T\nabla T), \\
+\partial_t K + \nabla\cdot(K\mathbf{v}) &= \underbrace{\boldsymbol{\tau}^R:\nabla\mathbf{v}}_{P_k} - \mathcal{E} + \nabla\cdot\left(\Gamma_k\nabla k\right).
+\label{eq:tke_final}
+\end{align}
+The total production $P_k = P_s - \tfrac23 K\nabla\cdot\mathbf{v}$ consists of an irreversible part (from $M_{\mathrm{turb}}$) and a reversible part (from $L$).
+
+\paragraph{Local energy balance.}
+Adding $\mathbf{v}\cdot$(momentum equation), the $e$ equation and the $K$ equation, and using the continuity equation, gives
+\begin{equation}
+\begin{gathered}
+\partial_t\!\left(\tfrac12\rho|\mathbf{v}|^2 + e + K\right) + \nabla\cdot\mathbf{J}_E = 0, \\
+\mathbf{J}_E = \left(\tfrac12\rho|\mathbf{v}|^2 + e + K + p + p_K\right)\mathbf{v} - (\boldsymbol{\tau}^{\visc} + \boldsymbol{\tau}^{\dev})\cdot\mathbf{v} - \lambda_T\nabla T + \mathbf{J}_K .
+\end{gathered}
+\end{equation}
+
+\paragraph{Local entropy balance.}
+Using the Gibbs relations, $\partial_t(s + s_K) + \nabla\cdot\left((s + s_K)\mathbf{v} + \mathbf{J}_S\right) = \pi_S$, with $\mathbf{J}_S = -\lambda_T\nabla T/T + \mathbf{J}_K/\Theta$ and
+\begin{equation}
+\pi_S = \frac{\boldsymbol{\tau}^{\visc}:\nabla\mathbf{v}}{T} + \frac{\lambda_T|\nabla T|^2}{T^2} + \frac{P_s}{\Theta} + \mathcal{E}\left(\frac1T - \frac1\Theta\right) + \lambda_K\left|\nabla\frac1\Theta\right|^2 \ \ge 0 .
+\end{equation}
+The closure $\mu_t = C_\mu\rho k^2/\varepsilon$ and the model for $\mathcal{E}$ (Section~\ref{sec:eps}) are inputs. They do not affect the structure as long as $\mu_t \ge 0$ and $\mathcal{E} \ge 0$.
+
+% ==============================================================================
+\section{Boundaries and the Dissipation Rate}
+\label{sec:open_boundaries}
+% ==============================================================================
+
+\subsection{Boundary Terms and Balance Laws}
+Without the assumption of vanishing test fields on $\partial\Omega$, each integration by parts leaves a surface term. For the diffusion block,
+\begin{equation}
+\int_\Omega \lambda_K \nabla B^{(K)}\cdot\nabla A^{(K)}\,dV
+= -\int_\Omega B^{(K)}\,\nabla\cdot(\lambda_K\nabla A^{(K)})\,dV
++ \oint_{\partial\Omega} B^{(K)}\,\lambda_K\nabla A^{(K)}\cdot\mathbf{n}\,dA .
+\end{equation}
+With $B = \delta E/\delta x$ (so $B^{(K)} = 1$, $\nabla B^{(K)} = 0$) and $A = \delta S/\delta x$, the left-hand side vanishes. The bulk operator therefore satisfies $\langle \delta E/\delta x, M_\Omega\,\delta S/\delta x\rangle = -\oint \mathbf{J}_K\cdot\mathbf{n}\,dA$: TKE energy leaves through $\partial\Omega$ at the rate $\oint\mathbf{J}_K\cdot\mathbf{n}\,dA$. Collecting all such terms reproduces the fluxes $\mathbf{J}_E$, $\mathbf{J}_S$ of the local balances in Section~\ref{sec:tke}. Zero-flux conditions close the boundary for the corresponding quantity. Inflow and outflow boundaries need the full boundary operators of \cite{Oettinger2006} and are not treated here.
+
+\subsection{Thermodynamically Admissible Wall Conditions}
+\begin{enumerate}[leftmargin=1.5em]
+    \item \textbf{Wall slip.} In the wall frame, let $\mathbf{v}_t$ be the tangential velocity on $\partial\Omega$ and $T_w$ the wall temperature. Lemma~\ref{lem:recipe} on the boundary, with $\mathcal{D}A = A^{(\mathbf{m})}_t - A^{(e)}\mathbf{v}_t$ and weight $T_w\beta_{\mathrm{wall}}$, gives
+    \begin{equation}
+    \langle B, M_{\partial\Omega}A\rangle = \oint_{\partial\Omega} T_w\,\beta_{\mathrm{wall}}\left(B^{(\mathbf{m})}_t - B^{(e)}\mathbf{v}_t\right)\cdot\left(A^{(\mathbf{m})}_t - A^{(e)}\mathbf{v}_t\right)dA .
+    \end{equation}
+    It annihilates $\delta E/\delta x$ ($\mathbf{v}_t - 1\cdot\mathbf{v}_t = 0$). The force is $-\mathbf{v}_t/T_w$. The dynamics is the wall traction $-\beta_{\mathrm{wall}}\mathbf{v}_t$ in the momentum balance and the boundary heating $\beta_{\mathrm{wall}}|\mathbf{v}_t|^2$ in the energy balance. The surface entropy production is
+    \begin{equation}
+    \Sigma_{S,\partial\Omega} = \oint_{\partial\Omega} \frac{\beta_{\mathrm{wall}}\,|\mathbf{v}_t|^2}{T_w}\,dA \ge 0 .
+    \end{equation}
+    \item \textbf{TKE at a no-slip wall ($y = 0$).} Velocity fluctuations vanish at the wall. By continuity and the no-slip condition, the leading behaviour is $v''_i = O(y)$, so $k = O(y^2)$. Hence $k|_{\partial\Omega} = 0$ and $\partial k/\partial y|_{\partial\Omega} = 0$. The TKE flux $\mathbf{J}_K\cdot\mathbf{n}$ vanishes, and since $\mathbf{v} = 0$ the stresses do no work. No mechanical or turbulent energy crosses the wall; only heat can.
+    \item \textbf{Wall functions at $y = y_p$.} The condition $\partial k/\partial n = 0$ at the first node is a modelling choice. It is motivated by local equilibrium ($P_s \approx \mathcal{E}$) and $k \approx u_*^2/\sqrt{C_\mu}$ being nearly constant in the logarithmic layer. It closes the boundary for TKE. Mean-flow energy still crosses it, through the work of the wall shear stress $\boldsymbol{\tau}_w\cdot\mathbf{v}_p$. That energy is produced and dissipated in the unresolved layer $0 < y < y_p$.
+\end{enumerate}
+
+\subsection{The Dissipation Rate as a State Variable}
+\label{sec:eps}
+Append $\mathcal{E} = \rho\varepsilon$ to the state vector. Since $\varepsilon$ is a cascade rate, not an energy reservoir,
+\begin{equation}
+x = (\rho,\ \mathbf{m},\ e,\ K,\ \mathcal{E})^T, \qquad \fd{E}{\mathcal{E}} = 0 .
+\end{equation}
+The turbulent entropy becomes $s_K(\rho, K, \mathcal{E})$, with $\partial s_K/\partial\mathcal{E} =: -\psi/\Theta$, so $\delta S/\delta\mathcal{E} = -\psi/\Theta$.
+
+\paragraph{Reversible part.}
+Advection $-\nabla\cdot(\mathcal{E}\mathbf{v})$ follows from $L_{\mathcal{E}\mathbf{m}} = -\nabla\cdot(\mathcal{E}\,\cdot)$. Antisymmetry requires $L_{\mathbf{m}\mathcal{E}} = -\mathcal{E}\nabla(\cdot)$. $L\,\delta S/\delta x = 0$ continues to hold with the generalized Euler relation $p_K = \Theta s_K - K + \mu_K\rho + \psi\mathcal{E}$, for which the Gibbs--Duhem identity acquires the term $-\mathcal{E}\,d(\psi/\Theta)$.
+
+\paragraph{Irreversible part.}
+The standard model equation \cite{LaunderSpalding1974}
+\begin{equation}
+\partial_t\mathcal{E} + \nabla\cdot(\mathcal{E}\mathbf{v}) = \frac{\varepsilon}{k}\left(C_{\varepsilon1}P_s + C_{\varepsilon3}P_b\right) - C_{\varepsilon2}\frac{\rho\varepsilon^2}{k} + \nabla\cdot\left(\Gamma_\varepsilon\nabla\varepsilon\right)
+\label{eq:eps}
+\end{equation}
+is \emph{imposed}. ($P_b$ is the buoyant production of Section~\ref{sec:atmos}.) Any embedding into the GENERIC structure must respect three constraints:
+\begin{enumerate}[leftmargin=1.5em]
+    \item Since $\delta E/\delta\mathcal{E} = 0$, the $\mathcal{E}$ column of $M$ never affects $M\,\delta E/\delta x$. By symmetry, however, the $\mathcal{E}$ row must annihilate $(\delta E/\delta\mathbf{m}, \delta E/\delta e, \delta E/\delta K)$.
+    \item \emph{Reciprocity.} If the $C_{\varepsilon1}$ term is generated by an off-diagonal block $M_{\mathcal{E}\mathbf{m}}$ coupling $\mathcal{E}$ to the mean shear, Onsager symmetry requires the block $M_{\mathbf{m}\mathcal{E}}$. That block adds to the momentum equation a stress proportional to $\delta S/\delta\mathcal{E} = -\psi/\Theta$, which the standard model does not contain. Consistency requires either $\psi\approx0$ along solutions ($\mathcal{E}$ close to the maximizer of $s_K$ at fixed $\rho, K$), or that the $C_{\varepsilon1}$ term arises from the state dependence of coefficients rather than from an $M_{\mathcal{E}\mathbf{m}}$ block.
+    \item Whether positivity of the joint $(K,\mathcal{E})$ friction matrix implies bounds on $(C_{\varepsilon1}, C_{\varepsilon2}, \sigma_k, \sigma_\varepsilon)$ depends on the choice of $s_K(\rho, K, \mathcal{E})$. It is not established here.
+\end{enumerate}
+
+\paragraph{Wall conditions for $\varepsilon$.}
+Typical choices are the low-Reynolds-number condition $\varepsilon_{\mathrm{wall}} = 2\nu(\partial\sqrt{k}/\partial y)^2_{\mathrm{wall}}$ \cite{JonesLaunder1972} and the wall-function value $\varepsilon(y_p) = u_*^3/(\kappa y_p)$. As Dirichlet conditions they prescribe $\mathcal{E}$ on $\partial\Omega$. Because $\delta E/\delta\mathcal{E} = 0$, they do not enter the energy balance.
+
+% ==============================================================================
+\section{The Compressible Moist Atmosphere}
+\label{sec:atmos}
+% ==============================================================================
+
+This section applies the construction to the compressible Navier--Stokes equations for moist air under gravity and rotation. No Boussinesq or anelastic approximation is made.
+
+\subsection{State Variables}
+Moist air is treated as a two-component fluid: dry air and total water (vapor plus condensate). The state vector is
+\begin{equation}
+x = (\rho_d,\ \rho_w,\ \mathbf{m},\ e,\ K,\ \mathcal{E})^T, \qquad
+\rho = \rho_d + \rho_w, \quad \mathbf{m} = \rho\mathbf{v}, \quad q_t = \frac{\rho_w}{\rho}.
+\end{equation}
+$\mathbf{v}$ is the Favre velocity, so mass conservation $\partial_t\rho + \nabla\cdot\mathbf{m} = 0$ is exact and has no turbulent mass-diffusion term. $e$ is the internal energy density of moist air. Latent energy is contained in $e$ through the reference energies of the water phases.
+
+\subsection{Thermodynamics of Moist Air}
+\label{sec:moist_thermo}
+
+\subsubsection{General Relations}
+The Gibbs relation is
+\begin{equation}
+de = T\,ds + \mu_d\,d\rho_d + \mu_w\,d\rho_w .
+\end{equation}
+Per unit mass, with $\sigma = s/\rho$, $\upsilon = 1/\rho$ and $h = (e + p)/\rho$, this becomes
+\begin{equation}
+dh = T\,d\sigma + \upsilon\,dp + \Delta\mu\,dq_t, \qquad \Delta\mu := \mu_w - \mu_d .
+\label{eq:dh}
+\end{equation}
+Hence $T = h_\sigma$, $\upsilon = h_p$, $\Delta\mu = h_q$, where subscripts denote partial derivatives of $h(\sigma, q_t, p)$. Equality of mixed partial derivatives gives the Maxwell relations
+\begin{equation}
+\upsilon_\sigma := \left(\frac{\partial\upsilon}{\partial\sigma}\right)_{p,q_t} = \left(\frac{\partial T}{\partial p}\right)_{\sigma,q_t}, \qquad
+\upsilon_q := \left(\frac{\partial\upsilon}{\partial q_t}\right)_{p,\sigma} = \left(\frac{\partial\Delta\mu}{\partial p}\right)_{\sigma,q_t}, \qquad
+\left(\frac{\partial T}{\partial q_t}\right)_{\sigma,p} = \left(\frac{\partial\Delta\mu}{\partial\sigma}\right)_{q_t,p} .
+\label{eq:maxwell}
+\end{equation}
+Let $\mathbb{H}$ denote the Hessian of $h$ with respect to $(\sigma, q_t)$ at fixed $p$:
+\begin{equation}
+\mathbb{H} = \begin{pmatrix} h_{\sigma\sigma} & h_{\sigma q} \\ h_{q\sigma} & h_{qq}\end{pmatrix}
+= \begin{pmatrix} (\partial T/\partial\sigma)_{p,q_t} & (\partial T/\partial q_t)_{p,\sigma} \\ (\partial\Delta\mu/\partial\sigma)_{p,q_t} & (\partial\Delta\mu/\partial q_t)_{p,\sigma}\end{pmatrix}.
+\end{equation}
+$\mathbb{H}$ is symmetric by \eqref{eq:maxwell}. Thermodynamic stability requires it to be positive semidefinite. Section~\ref{sec:exact_coeff} shows that it is positive definite in unsaturated air but only of rank one in saturated air.
+
+\paragraph{Reduction to the variables $(T, p, q_t)$.}
+The equation of state is most easily written in $(T, p, q_t)$. With the specific Gibbs function $g = h - T\sigma$, $dg = -\sigma\,dT + \upsilon\,dp + \Delta\mu\,dq_t$, so $(\partial\sigma/\partial q_t)_{T,p} = -(\partial\Delta\mu/\partial T)_{p,q_t}$. Define
+\begin{equation}
+c := T\left(\frac{\partial\sigma}{\partial T}\right)_{p,q_t} = \left(\frac{\partial h}{\partial T}\right)_{p,q_t}, \qquad
+a := \left(\frac{\partial\sigma}{\partial q_t}\right)_{T,p}, \qquad
+B := \frac{c}{T}\left(\frac{\partial\Delta\mu}{\partial q_t}\right)_{T,p} .
+\label{eq:cab}
+\end{equation}
+The Jacobian of $(T, p, q_t)\mapsto(\sigma, p, q_t)$ gives, exactly,
+\begin{gather}
+\left(\frac{\partial T}{\partial\sigma}\right)_{p,q_t} = \frac{T}{c}, \qquad
+\left(\frac{\partial T}{\partial q_t}\right)_{\sigma,p} = -\frac{aT}{c}, \qquad
+\upsilon_\sigma = \frac{T}{c}\left(\frac{\partial\upsilon}{\partial T}\right)_{p,q_t}, \qquad
+\upsilon_q = \left(\frac{\partial\upsilon}{\partial q_t}\right)_{T,p} - a\,\upsilon_\sigma, \label{eq:jac1}\\
+\mathbb{H} = \frac{T}{c}\begin{pmatrix} 1 & -a \\ -a & a^2 + B\end{pmatrix}, \qquad \det\mathbb{H} = \frac{T^2}{c^2}\,B . \label{eq:H_general}
+\end{gather}
+For the last entry, $(\partial\Delta\mu/\partial q_t)_{\sigma,p} = (\partial\Delta\mu/\partial q_t)_{T,p} + (\partial\Delta\mu/\partial T)_{p,q_t}(\partial T/\partial q_t)_{\sigma,p} = \frac{T}{c}B + a\cdot\frac{aT}{c}$.
+
+\subsubsection{The Rankine--Kirchhoff Model}
+The following model of moist air is standard \cite{Ambaum2010,Romps2017}. All formulas below are exact within it.
+\begin{enumerate}[label=(R\arabic*),leftmargin=2.5em]
+    \item Dry air and water vapor are ideal gases with constant specific heats $c_{pd}$, $c_{pv}$, and gas constants $R_d$, $R_v$. They obey Dalton's law.
+    \item Liquid water is incompressible with constant specific heat $c_l$. Its volume is neglected in the equation of state (relative error $\rho q_l/\rho_{\mathrm{liq}} \lesssim 10^{-5}$).
+    \item Saturation is with respect to a flat surface of pure liquid. Ice, droplet curvature, solute effects and the Poynting correction (relative effect $\lesssim10^{-3}$) are neglected.
+    \item References: triple point $T_0 = 273.16\,\mathrm{K}$, $e_0 = 611.657\,\mathrm{Pa}$. The enthalpy and entropy of liquid vanish at $T_0$. The enthalpy of dry air vanishes at $T_0$ and its entropy at $(T_0, p_0)$. Vapor at $(T_0, e_0)$ coexists with liquid, which fixes the vapor reference.
+\end{enumerate}
+Typical constants are $c_{pd} = 1004.6$, $c_{pv} = 1846$, $c_l = 4219$ (all $\mathrm{J\,kg^{-1}\,K^{-1}}$), $R_d = 287.04$, $R_v = 461.5\,\mathrm{J\,kg^{-1}\,K^{-1}}$, and $L_0 = 2.5008\times10^6\,\mathrm{J\,kg^{-1}}$ at $T_0$.
+
+\paragraph{Component functions.}
+With $\Delta c := c_{pv} - c_l$, partial pressures $p_d$ (dry air) and $e$ (vapor):
+\begin{align}
+h_d &= c_{pd}(T - T_0), & \sigma_d &= c_{pd}\ln\frac{T}{T_0} - R_d\ln\frac{p_d}{p_0}, \\
+h_l &= c_l(T - T_0), & \sigma_l &= c_l\ln\frac{T}{T_0}, \\
+h_v &= L_0 + c_{pv}(T - T_0), & \sigma_v &= \frac{L_0}{T_0} + c_{pv}\ln\frac{T}{T_0} - R_v\ln\frac{e}{e_0},
+\end{align}
+and $g_\alpha = h_\alpha - T\sigma_\alpha$. The latent heat $L_v(T) := h_v - h_l = L_0 + \Delta c\,(T - T_0)$ obeys Kirchhoff's law.
+
+\paragraph{Saturation vapor pressure.}
+Coexistence of vapor and liquid requires $g_v = g_l$. With the functions above,
+\[
+g_v - g_l = L_v(T) - T\left(\frac{L_0}{T_0} + \Delta c\ln\frac{T}{T_0} - R_v\ln\frac{e}{e_0}\right) = 0 .
+\]
+Solving for $e$, and using $L_v(T)/T = (L_0 - \Delta c\,T_0)/T + \Delta c$, gives the exact closed form
+\begin{equation}
+e_s(T) = e_0\left(\frac{T}{T_0}\right)^{\Delta c/R_v}\exp\!\left[\frac{L_0 - \Delta c\,T_0}{R_v}\left(\frac{1}{T_0} - \frac{1}{T}\right)\right],
+\qquad \frac{d\ln e_s}{dT} = \frac{L_v(T)}{R_vT^2}.
+\label{eq:es}
+\end{equation}
+The second relation, the Clausius--Clapeyron equation, holds exactly in this model. For general vapor pressure, $g_v - g_l = R_vT\ln(e/e_s)$.
+
+\paragraph{Mixture.}
+Per unit mass of moist air, $q_d = 1 - q_t$, and
+\begin{equation}
+R_m = q_dR_d + q_vR_v, \qquad p_d = \frac{q_dR_d}{R_m}\,p, \qquad e = \frac{q_vR_v}{R_m}\,p, \qquad \upsilon = \frac{R_mT}{p},
+\end{equation}
+\begin{equation}
+h = q_dh_d + q_vh_v + q_lh_l, \qquad \sigma = q_d\sigma_d(T, p_d) + q_v\sigma_v(T, e) + q_l\sigma_l(T).
+\end{equation}
+The chemical potentials per unit mass are $\mu_d = g_d(T, p_d)$, $\mu_v = g_v(T, e)$, $\mu_l = g_l(T)$. Water as a whole has $\mu_w = \mu_v$ (and $= \mu_l$ when condensate is present).
+
+\paragraph{Phase equilibrium.}
+Maximizing $\sigma$ at fixed $(h, p, q_t)$ over the split $q_t = q_v + q_l$, $q_l \ge 0$, gives the optimality conditions $\mu_v = \mu_l$ if $q_l > 0$ and $\mu_v \le \mu_l$ if $q_l = 0$. Equivalently, $e = e_s(T)$ when condensate is present, and $e \le e_s(T)$ otherwise. Define the saturation mixing ratio and the saturation specific humidity of condensate-free air,
+\begin{equation}
+r_s(T, p) = \frac{\varepsilon_R\,e_s}{p - e_s}, \qquad q_s^*(T, p) = \frac{r_s}{1 + r_s} = \frac{\varepsilon_R\,e_s}{p - (1 - \varepsilon_R)e_s}, \qquad \varepsilon_R = \frac{R_d}{R_v}.
+\end{equation}
+Then, exactly,
+\begin{equation}
+\text{unsaturated } (q_t \le q_s^*):\ \ q_v = q_t,\ q_l = 0; \qquad
+\text{saturated } (q_t > q_s^*):\ \ q_v = (1 - q_t)\,r_s,\ q_l = q_t - q_v .
+\label{eq:phase}
+\end{equation}
+In saturated air, the vapor specific humidity is $(1 - q_t)r_s$, not $q_s^*$. The two differ by the factor $(1 - q_t)(1 + r_s) = 1 - q_l$. Since $T$ enters $e_s$, \eqref{eq:phase} is solved together with $h$ or $\sigma$ by Newton iteration on $T$.
+
+\paragraph{Virtual temperature.}
+Exactly, $\upsilon = R_dT_v/p$ with
+\begin{equation}
+T_v := \frac{R_m}{R_d}\,T = T\left(1 + \delta_vq_v - q_l\right), \qquad \theta_v := T_v\left(\frac{p_0}{p}\right)^{R_d/c_{pd}},
+\end{equation}
+so at fixed pressure $\upsilon'/\upsilon = T_v'/T_v = \theta_v'/\theta_v$ for perturbations of any amplitude.
+
+\subsubsection{Exact Coefficients}
+\label{sec:exact_coeff}
+
+\paragraph{Unsaturated air.}
+At fixed $(T, p)$, varying $q_t$ changes the partial pressures, $\partial\ln p_d/\partial q_t = -1/q_d - \Delta R/R_m$ and $\partial\ln e/\partial q_t = 1/q_t - \Delta R/R_m$, with $\Delta R = R_v - R_d$. The mixing contributions to $\partial\sigma/\partial q_t$ are
+\[
+-q_dR_d\,\frac{\partial\ln p_d}{\partial q_t} - q_tR_v\,\frac{\partial\ln e}{\partial q_t} = R_d - R_v + \Delta R\,\frac{q_dR_d + q_tR_v}{R_m} = 0 .
+\]
+Hence
+\begin{equation}
+c = c_p := q_dc_{pd} + q_tc_{pv}, \qquad a_u = \sigma_v - \sigma_d, \qquad
+\left(\frac{\partial\upsilon}{\partial T}\right)_{p,q_t} = \frac{\upsilon}{T}, \qquad \left(\frac{\partial\upsilon}{\partial q_t}\right)_{T,p} = \frac{\Delta R\,T}{p}.
+\end{equation}
+Further, $\partial\Delta\mu/\partial q_t|_{T,p} = R_vT\,\partial\ln e/\partial q_t - R_dT\,\partial\ln p_d/\partial q_t$. Simplifying with $R_m = q_dR_d + q_tR_v$ gives
+\begin{equation}
+\left(\frac{\partial\Delta\mu}{\partial q_t}\right)_{T,p} = \frac{R_dR_v\,T}{q_d\,q_t\,R_m}, \qquad B_u = \frac{c_p\,R_dR_v}{q_d\,q_t\,R_m} > 0 .
+\end{equation}
+Therefore
+\begin{equation}
+\upsilon_\sigma = \frac{\upsilon}{c_p}, \qquad \upsilon_q = \frac{\Delta R\,T}{p} - (\sigma_v - \sigma_d)\,\frac{\upsilon}{c_p}, \qquad
+\mathbb{H}_u = \frac{T}{c_p}\begin{pmatrix} 1 & -a_u \\ -a_u & a_u^2 + B_u\end{pmatrix},
+\label{eq:unsat_coeff}
+\end{equation}
+and $\mathbb{H}_u$ is positive definite.
+
+\paragraph{Saturated air.}
+Using \eqref{eq:phase} and $\sigma_v = \sigma_l + L_v/T$ at saturation,
+\begin{equation}
+h = (q_dc_{pd} + q_tc_l)(T - T_0) + q_vL_v(T), \qquad
+\sigma = q_d\left[\sigma_d(T, p_d) + r_s\,\frac{L_v}{T}\right] + q_t\,\sigma_l(T), \qquad
+\upsilon = \frac{q_dR_dT}{p_d},
+\end{equation}
+with $p_d = p - e_s(T)$. From $d\ln r_s/dT = (p/p_d)\,d\ln e_s/dT$ and \eqref{eq:es}:
+\begin{gather}
+c_* := \left(\frac{\partial h}{\partial T}\right)_{p,q_t} = c_p^{\mathrm{mix}} + q_v\,\frac{p}{p_d}\,\frac{L_v^2}{R_vT^2}, \qquad c_p^{\mathrm{mix}} := q_dc_{pd} + q_vc_{pv} + q_lc_l, \label{eq:cstar}\\
+\left(\frac{\partial\upsilon}{\partial T}\right)_{p,q_t} = \frac{\upsilon}{T}\left(1 + \frac{L_v\,r_s}{R_dT}\right), \qquad
+\left(\frac{\partial\upsilon}{\partial q_t}\right)_{T,p} = -\frac{R_dT}{p_d}, \qquad
+a_s = \sigma_l - \sigma_d - r_s\,\frac{L_v}{T} .
+\end{gather}
+At fixed $(T, p)$, adding water to saturated air adds only condensate. So $\mu_w = \mu_l(T)$ and $\mu_d = g_d(T, p - e_s(T))$ do not depend on $q_t$, and
+\begin{equation}
+\left(\frac{\partial\Delta\mu}{\partial q_t}\right)_{T,p} = 0, \qquad B_s = 0 .
+\end{equation}
+Therefore
+\begin{equation}
+\upsilon_\sigma = \frac{\upsilon}{c_*}\left(1 + \frac{L_v\,r_s}{R_dT}\right), \qquad
+\upsilon_q = -\frac{R_dT}{p_d} - a_s\,\upsilon_\sigma, \qquad
+\mathbb{H}_s = \frac{T}{c_*}\begin{pmatrix} 1 & -a_s \\ -a_s & a_s^2\end{pmatrix}.
+\label{eq:sat_coeff}
+\end{equation}
+The term $-R_dT/p_d$ in $\upsilon_q$ is condensate loading: more total water at fixed $T$ and $p$ is more liquid, hence denser air.
+
+\paragraph{Magnitudes.}
+In saturated air, $\upsilon_\sigma$ is \emph{smaller} than in unsaturated air at the same state. Part of any entropy increase goes into evaporating condensate, so the temperature rises less. For example, $\upsilon_\sigma\,c_{pd}/\upsilon = 0.59$, $0.50$, $0.43$, $0.38$ at $(T, p) = (275\,\mathrm{K}, 800\,\mathrm{hPa})$, $(285, 900)$, $(293, 950)$, $(300, 1000)$, compared with $\approx 1$ in unsaturated air. The in-cloud enhancement of the buoyancy flux comes from the water channel (Section~\ref{sec:moist_buoy_eval}).
+
+\paragraph{Rank deficiency of $\mathbb{H}_s$.}
+$\mathbb{H}_s$ has rank one, with null vector $(a_s, 1)$: the direction $\delta\sigma = a_s\,\delta q_t$ of adding condensate at fixed $T$ and $p$. Pure condensate has no mixing entropy, so this change costs no free energy. The consequence for turbulent transport is discussed in Section~\ref{sec:closure}. The degeneracy is lifted by the configurational entropy of the condensate. Treating the droplets of mass $m_c$ as an ideal gas of particles adds $-(k_B/m_c)\,q_l\ln(q_l\rho/\rho_{c,\mathrm{ref}})$ to $\sigma$. This gives, to leading order,
+\begin{equation}
+\left(\frac{\partial\Delta\mu}{\partial q_t}\right)_{T,p} = \delta_c := \frac{k_BT}{m_c\,q_l}, \qquad B_s = \frac{c_*\,k_B}{m_c\,q_l} > 0 .
+\label{eq:deltac}
+\end{equation}
+For $10\,\mu\mathrm{m}$ droplets ($m_c \approx 4\times10^{-12}\,\mathrm{kg}$) and $q_l = 10^{-3}$, $\delta_c \approx 10^{-6}\,\mathrm{J\,kg^{-1}}$. This is thermodynamically negligible, but it makes $\mathbb{H}_s$ positive definite.
+
+All formulas of this subsection were verified against finite differences of the exact Rankine--Kirchhoff functions (relative agreement better than $10^{-8}$).
+
+\paragraph{Non-equilibrium condensation.}
+Instead of assuming phase equilibrium, $\rho_v$ and $\rho_l$ can be kept as separate variables. Condensation is then a friction block by Lemma~\ref{lem:recipe} with $\mathcal{D}A = A^{(v)} - A^{(l)}$, which annihilates $\delta E/\delta x$ because $\delta E/\delta\rho_v = \delta E/\delta\rho_l$. With weight $T\Lambda_c$ ($\Lambda_c \ge 0$ a rate coefficient), the force is $-(\mu_v - \mu_l)/T = -R_v\ln(e/e_s)$, and the condensation rate is $\Lambda_c(\mu_v - \mu_l) = \Lambda_cR_vT\ln(e/e_s)$. It vanishes at saturation and is positive in supersaturated air. Fast relaxation, $\Lambda_c\to\infty$, recovers \eqref{eq:phase}.
+
+\subsection{Energy and Entropy}
+With geopotential $\Phi(\mathbf{r})$ (gravity plus centrifugal):
+\begin{equation}
+E(x) = \int_\Omega\left(\frac{|\mathbf{m}|^2}{2\rho} + \rho\,\Phi + e + K\right)dV, \qquad
+S(x) = \int_\Omega\left(s(\rho_d, \rho_w, e) + s_K(\rho, K, \mathcal{E})\right)dV .
+\end{equation}
+The gradients are
+\begin{align}
+\fd{E}{x} &= \left(\Phi - \tfrac12|\mathbf{v}|^2,\ \ \Phi - \tfrac12|\mathbf{v}|^2,\ \ \mathbf{v},\ \ 1,\ \ 1,\ \ 0\right)^T, \label{eq:dE_atm} \\
+\fd{S}{x} &= \left(-\frac{\mu_d}{T} - \frac{\mu_K}{\Theta},\ \ -\frac{\mu_w}{T} - \frac{\mu_K}{\Theta},\ \ \mathbf{0},\ \ \frac1T,\ \ \frac1\Theta,\ \ -\frac{\psi}{\Theta}\right)^T . \label{eq:dS_atm}
+\end{align}
+Since $\delta E/\delta\rho_d = \delta E/\delta\rho_w$, exchanging dry air and water at fixed total mass and fixed $e$ costs no energy. The energetics of moisture lie entirely in $e$ and in the pressure work of Section~\ref{sec:comp_buoy}.
+
+\subsection{Reversible Dynamics: Gravity and Coriolis Forces}
+The Poisson operator has the structure of \eqref{eq:L}. The single density row and column are replaced by one row and column for each of $\rho_d$ and $\rho_w$, with entries $-\nabla\cdot(\rho_\alpha\,\cdot)$ and $-\rho_\alpha\nabla(\cdot)$. A Coriolis block is added to the $\mathbf{m}\mathbf{m}$ entry:
+\begin{equation}
+L_{\mathbf{m}\mathbf{m}} = -\mathcal{C}_{\mathbf{m}} - 2\rho\,[\boldsymbol{\omega}_E]_\times, \qquad [\boldsymbol{\omega}_E]_\times\mathbf{w} := \boldsymbol{\omega}_E\times\mathbf{w}.
+\end{equation}
+The Coriolis block is pointwise antisymmetric: $\mathbf{w}'\cdot(\boldsymbol{\omega}_E\times\mathbf{w}) = -\mathbf{w}\cdot(\boldsymbol{\omega}_E\times\mathbf{w}')$. It arises from the canonical bracket in the rotating frame, in which the absolute momentum $\mathbf{m} + \rho\,\boldsymbol{\omega}_E\times\mathbf{r}$ replaces $\mathbf{m}$. The Jacobi identity is preserved because $\nabla\times(\boldsymbol{\omega}_E\times\mathbf{r}) = 2\boldsymbol{\omega}_E$ is constant.
+
+\paragraph{Gravity.}
+The momentum row of $L\,\delta E/\delta x$ contains $-\rho_d\nabla(\Phi - \tfrac12|\mathbf{v}|^2) - \rho_w\nabla(\Phi - \tfrac12|\mathbf{v}|^2) = -\rho\nabla\Phi + \rho\nabla(\tfrac12|\mathbf{v}|^2)$. The second term cancels against $\mathcal{C}_{\mathbf{m}}$ as in Section~\ref{sec:L}. Therefore
+\begin{equation}
+\left(L\fd{E}{x}\right)_{\mathbf{m}} = -\nabla\cdot(\mathbf{m}\mathbf{v}) - \nabla(p + p_K) - \rho\nabla\Phi - 2\boldsymbol{\omega}_E\times\mathbf{m}.
+\end{equation}
+The gravity force is not added by hand. It follows from $\rho\Phi$ in the energy.
+
+\paragraph{Degeneracy.}
+$L\,\delta S/\delta x = 0$ holds by the Gibbs--Duhem identities for $(\rho_d, \rho_w, e)$ and for $(\rho, K, \mathcal{E})$, exactly as in Section~\ref{sec:L}. The Coriolis block acts on $\delta S/\delta\mathbf{m} = 0$, and $\Phi$ does not appear in $\delta S/\delta x$.
+
+\subsection{Shear Production, Cascade, and TKE Diffusion}
+These are $M_{\mathrm{turb}}$, $M_{\mathrm{diss}}$ and $M_{\mathrm{diff}}$ of Section~\ref{sec:tke}, unchanged. They involve only $(\mathbf{m}, e, K)$ and the velocity gradient, and gravity does not enter them. The dissipated energy $\mathcal{E}$ enters $e$ exactly, so dissipative heating needs no separate treatment.
+
+\subsection{Turbulent Heat and Water Transport with Buoyancy Coupling}
+\label{sec:comp_buoy}
+
+\subsubsection{Physical Content from Favre Averaging}
+For a field $\phi$, denote the Reynolds average by $\bar\phi$ and the Favre average by $\tilde\phi = \overline{\rho\phi}/\bar\rho$, with fluctuations $\phi' = \phi - \bar\phi$ and $\phi'' = \phi - \tilde\phi$. Since $\overline{\rho\phi''} = 0$,
+\begin{equation}
+\mathbf{v}_d := \overline{\mathbf{v}''} = \bar{\mathbf{v}} - \tilde{\mathbf{v}} = -\frac{\overline{\rho'\mathbf{v}'}}{\bar\rho} .
+\end{equation}
+This turbulent drift velocity is non-zero whenever density and velocity fluctuations are correlated. In the Favre-averaged internal energy equation, the pressure work contains $-\bar p\,\nabla\cdot\mathbf{v}_d$. Combined with the turbulent flux of internal energy, and neglecting correlations with pressure fluctuations, this gives
+\[
+-\nabla\cdot\overline{\rho e''\mathbf{v}''} - \bar p\,\nabla\cdot\mathbf{v}_d = -\nabla\cdot\mathbf{J}_h + \mathbf{v}_d\cdot\nabla\bar p, \qquad \mathbf{J}_h := \overline{\rho h''\mathbf{v}''},
+\]
+while the TKE equation contains $-\mathbf{v}_d\cdot\nabla\bar p$. The sum is a divergence, so energy is conserved.
+
+Turbulence mixes parcels at nearly constant pressure. With $\upsilon' = \upsilon_\sigma\sigma'' + \upsilon_q q_t''$ at fixed pressure, and $\rho' \approx -\bar\rho^2\upsilon'$,
+\begin{equation}
+\mathbf{v}_d = \overline{\rho\,\upsilon''\mathbf{v}''} = \upsilon_\sigma\mathbf{J}_\sigma + \upsilon_q\,\mathbf{j}, \qquad \mathbf{J}_\sigma := \overline{\rho\sigma''\mathbf{v}''}, \quad \mathbf{j} := \overline{\rho q_t''\mathbf{v}''} .
+\label{eq:drift}
+\end{equation}
+By \eqref{eq:dh} at fixed pressure, $h'' = T\sigma'' + \Delta\mu\,q_t''$, so $\mathbf{J}_h = T\mathbf{J}_\sigma + \Delta\mu\,\mathbf{j}$. The water flux $\mathbf{j}$ is balanced by an equal and opposite dry-air flux, since there is no net turbulent mass flux in Favre variables. The GENERIC construction below reproduces all of these terms from the structure alone.
+
+\subsubsection{Construction}
+Define two vector-valued maps on test fields $A = (A^{(d)}, A^{(w)}, A^{(\mathbf{m})}, A^{(e)}, A^{(K)}, A^{(\mathcal{E})})$:
+\begin{align}
+\mathcal{D}_\sigma A &= T^2\,\nabla A^{(e)} + T\,\upsilon_\sigma\nabla p\,\left(A^{(e)} - A^{(K)}\right), \label{eq:Dsigma} \\
+\mathcal{D}_q A &= T\,\nabla\!\left(A^{(w)} - A^{(d)}\right) + \Delta\mu\,T\,\nabla A^{(e)} + T\,\upsilon_q\nabla p\,\left(A^{(e)} - A^{(K)}\right). \label{eq:Dq}
+\end{align}
+For a symmetric, positive semidefinite $2\times2$ weight $\mathbb{W}$, set
+\begin{equation}
+\langle B, M_{\mathrm{mix}}A\rangle = \int_\Omega
+\begin{pmatrix}\mathcal{D}_\sigma B \\ \mathcal{D}_q B\end{pmatrix}^{\!T}
+\mathbb{W}
+\begin{pmatrix}\mathcal{D}_\sigma A \\ \mathcal{D}_q A\end{pmatrix} dV .
+\label{eq:Mmix}
+\end{equation}
+
+\begin{proposition}[Degeneracy]
+$M_{\mathrm{mix}}\,\delta E/\delta x = 0$ for any equation of state, with or without condensate.
+\end{proposition}
+\begin{proof}
+Insert \eqref{eq:dE_atm}: $A^{(e)} = A^{(K)} = 1$ and $A^{(w)} = A^{(d)} = \Phi - \frac12|\mathbf{v}|^2$. In $\mathcal{D}_\sigma$: $\nabla 1 = 0$ and $1 - 1 = 0$. In $\mathcal{D}_q$: $\nabla(A^{(w)} - A^{(d)}) = \nabla 0 = 0$, $\nabla 1 = 0$, $1 - 1 = 0$. Both maps vanish pointwise, and Lemma~\ref{lem:recipe} applies.
+\end{proof}
+
+\subsubsection{Thermodynamic Forces}
+Insert \eqref{eq:dS_atm}. In $\mathcal{D}_\sigma$: $T^2\nabla(1/T) = -\nabla T$. In $\mathcal{D}_q$: $A^{(w)} - A^{(d)} = -\Delta\mu/T$, and
+\[
+T\nabla\!\left(-\frac{\Delta\mu}{T}\right) + \Delta\mu\,T\,\nabla\frac1T = -\nabla\Delta\mu + \frac{\Delta\mu}{T}\nabla T - \frac{\Delta\mu}{T}\nabla T = -\nabla\Delta\mu .
+\]
+The coupling terms contribute $T\upsilon_\sigma\nabla p\,(\frac1T - \frac1\Theta)$ and $T\upsilon_q\nabla p\,(\frac1T - \frac1\Theta)$. Therefore
+\begin{equation}
+\begin{pmatrix}\mathcal{F}_\sigma \\ \mathcal{F}_q\end{pmatrix} :=
+\begin{pmatrix}\mathcal{D}_\sigma \\ \mathcal{D}_q\end{pmatrix}\fd{S}{x}
+= \begin{pmatrix} -\nabla T + \upsilon_\sigma\nabla p \\ -\nabla\Delta\mu + \upsilon_q\nabla p\end{pmatrix} - \frac{T}{\Theta}\begin{pmatrix}\upsilon_\sigma \\ \upsilon_q\end{pmatrix}\nabla p .
+\end{equation}
+By the chain rule for $T(\sigma, q_t, p)$ and $\Delta\mu(\sigma, q_t, p)$,
+\[
+\nabla T = h_{\sigma\sigma}\nabla\sigma + h_{\sigma q}\nabla q_t + h_{\sigma p}\nabla p, \qquad
+\nabla\Delta\mu = h_{q\sigma}\nabla\sigma + h_{qq}\nabla q_t + h_{qp}\nabla p,
+\]
+and by \eqref{eq:maxwell}, $h_{\sigma p} = \upsilon_\sigma$ and $h_{qp} = \upsilon_q$. The pressure-gradient parts cancel exactly:
+\begin{equation}
+\boxed{\begin{pmatrix}\mathcal{F}_\sigma \\ \mathcal{F}_q\end{pmatrix}
+= -\,\mathbb{H}\begin{pmatrix}\nabla\sigma \\ \nabla q_t\end{pmatrix} - \frac{T}{\Theta}\begin{pmatrix}\upsilon_\sigma \\ \upsilon_q\end{pmatrix}\nabla p .}
+\label{eq:forces}
+\end{equation}
+The forces are gradients of the variables conserved under mixing at constant pressure, $\sigma$ and $q_t$, plus a term proportional to $1/\Theta$.
+
+\subsubsection{Dynamics}
+Let $\mathbf{F} = (\mathbf{F}_\sigma, \mathbf{F}_q)^T := \mathbb{W}(\mathcal{F}_\sigma, \mathcal{F}_q)^T$, and define $\mathbf{J}_\sigma := T\mathbf{F}_\sigma$ and $\mathbf{j} := T\mathbf{F}_q$. By Lemma~\ref{lem:recipe}(iii), $M_{\mathrm{mix}}\,\delta S/\delta x = \mathcal{D}^*\mathbf{F}$. Reading off the adjoint term by term from $\int(\mathcal{D}_\sigma B\cdot\mathbf{F}_\sigma + \mathcal{D}_qB\cdot\mathbf{F}_q)\,dV$:
+\begin{itemize}[leftmargin=1.5em]
+    \item terms with $B^{(e)}$: $\int[T^2\nabla B^{(e)}\cdot\mathbf{F}_\sigma + \Delta\mu\,T\nabla B^{(e)}\cdot\mathbf{F}_q + B^{(e)}T(\upsilon_\sigma\mathbf{F}_\sigma + \upsilon_q\mathbf{F}_q)\cdot\nabla p]\,dV$;
+    \item terms with $B^{(K)}$: $-\int B^{(K)}T(\upsilon_\sigma\mathbf{F}_\sigma + \upsilon_q\mathbf{F}_q)\cdot\nabla p\,dV$;
+    \item terms with $B^{(w)}$, $B^{(d)}$: $\int T\nabla(B^{(w)} - B^{(d)})\cdot\mathbf{F}_q\,dV$.
+\end{itemize}
+Integrating the gradient terms by parts gives
+\begin{align}
+\left(M_{\mathrm{mix}}\fd{S}{x}\right)_{\rho_w} &= -\nabla\cdot\mathbf{j}, \qquad
+\left(M_{\mathrm{mix}}\fd{S}{x}\right)_{\rho_d} = +\nabla\cdot\mathbf{j}, \\
+\left(M_{\mathrm{mix}}\fd{S}{x}\right)_{e} &= -\nabla\cdot\mathbf{J}_h + \mathbf{v}_d\cdot\nabla p, \qquad \mathbf{J}_h = T\,\mathbf{J}_\sigma + \Delta\mu\,\mathbf{j}, \\
+\left(M_{\mathrm{mix}}\fd{S}{x}\right)_{K} &= -\mathbf{v}_d\cdot\nabla p =: P_b, \qquad \mathbf{v}_d = \upsilon_\sigma\mathbf{J}_\sigma + \upsilon_q\,\mathbf{j}.
+\end{align}
+These are exactly the Favre-averaged terms identified above. The enthalpy flux, the drift velocity and the buoyant production follow from the operator; none was assumed. The $e$ and $K$ rows sum to $-\nabla\cdot\mathbf{J}_h$, and the $\rho_w$ and $\rho_d$ rows sum to zero, so total mass and energy are conserved locally.
+
+\subsubsection{Entropy Balance}
+From the Gibbs relation at fixed $\rho$, the thermal entropy changes by
+\[
+\partial_ts\big|_{\mathrm{mix}} = \frac1T\left(-\nabla\cdot\mathbf{J}_h + \mathbf{v}_d\cdot\nabla p\right) + \frac{\Delta\mu}{T}\nabla\cdot\mathbf{j}
+= -\nabla\cdot\mathbf{J}_\sigma - \frac1T\Big[\mathbf{J}_\sigma\cdot(\nabla T - \upsilon_\sigma\nabla p) + \mathbf{j}\cdot(\nabla\Delta\mu - \upsilon_q\nabla p)\Big].
+\]
+$\mathbf{J}_\sigma$ is therefore the turbulent entropy flux. Adding the turbulent-entropy change $P_b/\Theta$ and using \eqref{eq:forces}, the entropy production is
+\begin{equation}
+\pi_{\mathrm{mix}} = \frac{1}{T}\begin{pmatrix}\mathbf{J}_\sigma \\ \mathbf{j}\end{pmatrix}\cdot\begin{pmatrix}\mathcal{F}_\sigma \\ \mathcal{F}_q\end{pmatrix}
+= \mathbf{F}\cdot\mathbb{W}^{-1}\mathbf{F} \ \ge 0 ,
+\end{equation}
+in agreement with Lemma~\ref{lem:recipe}(iv).
+
+\subsubsection{Closure}
+\label{sec:closure}
+For equal diffusivities $K_H = K_q =: K_s \ge 0$, and wherever $\mathbb{H}$ is positive definite, the choice
+\begin{equation}
+\mathbb{W} = \frac{\rho K_s}{T}\,\mathbb{H}^{-1}
+\end{equation}
+is symmetric and positive definite. It gives the down-gradient fluxes
+\begin{equation}
+\boxed{\begin{pmatrix}\mathbf{J}_\sigma \\ \mathbf{j}\end{pmatrix} = -\rho K_s\left[\begin{pmatrix}\nabla\sigma \\ \nabla q_t\end{pmatrix} + \frac{T}{\Theta}\,\mathbb{H}^{-1}\begin{pmatrix}\upsilon_\sigma \\ \upsilon_q\end{pmatrix}\nabla p\right]}
+\label{eq:comp_fluxes}
+\end{equation}
+and the entropy production $\pi_{\mathrm{mix}} = (\rho K_sT)^{-1}(\mathbf{J}_\sigma, \mathbf{j})\cdot\mathbb{H}(\mathbf{J}_\sigma, \mathbf{j})^T \ge 0$.
+
+For $K_H \neq K_q$, the natural generalization $\mathbb{W} = (\rho/T)\,\mathrm{diag}(K_H, K_q)\,\mathbb{H}^{-1}$ is symmetric only if $\mathbb{H}$ is diagonal. Otherwise Onsager symmetry requires cross-diffusion terms. This is a structural argument for $K_H = K_q$.
+
+\paragraph{Saturated air.}
+Under strict phase equilibrium, $\mathbb{H}_s$ has rank one \eqref{eq:sat_coeff}. Using $\nabla T = \frac{T}{c_*}(\nabla\sigma - a_s\nabla q_t) + \upsilon_\sigma\nabla p$, the forces \eqref{eq:forces} become
+\begin{equation}
+\mathcal{F}_\sigma = -\frac{T}{c_*}\,\boldsymbol{\chi} - \frac{T}{\Theta}\upsilon_\sigma\nabla p, \qquad
+\mathcal{F}_q = a_s\,\frac{T}{c_*}\,\boldsymbol{\chi} - \frac{T}{\Theta}\upsilon_q\nabla p, \qquad
+\boldsymbol{\chi} := \nabla\sigma - a_s\nabla q_t = \frac{c_*}{T}\left(\nabla T - \upsilon_\sigma\nabla p\right).
+\end{equation}
+Apart from the $1/\Theta$ terms, both forces are proportional to the single vector $\boldsymbol{\chi}$: the departure of the temperature gradient from the saturated-adiabatic gradient. Redistributing condensate at fixed $T$ and $p$ is force-free and produces no entropy. Under strict equilibrium, no positive semidefinite $\mathbb{W}$ can therefore produce down-gradient transport of $q_t$ independently of $\sigma$.
+
+With the configurational entropy of the condensate \eqref{eq:deltac}, $\mathbb{H}_s$ is positive definite, and \eqref{eq:comp_fluxes} holds in saturated air as well. Then
+\[
+\pi_{\mathrm{mix}} = \frac{|\mathbf{J}_\sigma - a_s\mathbf{j}|^2}{\rho K_s\,c_*} + \frac{\delta_c\,|\mathbf{j}|^2}{\rho K_s\,T} .
+\]
+The fluxes themselves do not depend on $\delta_c$ (except through the $1/\Theta$ term below). The entropy production associated with condensate redistribution vanishes as $\delta_c \to 0$. Turbulent transport of condensate is thus mechanically driven, and its thermodynamic cost is the vanishingly small mixing entropy of the droplets.
+
+\paragraph{Counter-gradient terms.}
+With $\mathbb{H}$ from \eqref{eq:H_general}, $\mathbb{H}^{-1}(\upsilon_\sigma, \upsilon_q)^T = \frac{c}{T}\left(\upsilon_\sigma + \frac{a}{B}\upsilon_{q|T},\ \frac{1}{B}\upsilon_{q|T}\right)^T$, where $\upsilon_{q|T} := (\partial\upsilon/\partial q_t)_{T,p}$. In hydrostatic balance ($\nabla p = -\rho g\hat{\mathbf{z}}$), the vertical fluxes are $J_{\sigma,z} = -\rho K_s(\partial_z\sigma - \gamma^{\cg}_\sigma)$ and $j_z = -\rho K_s(\partial_zq_t - \gamma^{\cg}_q)$, with
+\begin{equation}
+\gamma^{\cg}_q = \frac{\rho g\,c}{\Theta\,B}\,\upsilon_{q|T}, \qquad \gamma^{\cg}_\sigma = \frac{\rho g\,c}{\Theta}\,\upsilon_\sigma + a\,\gamma^{\cg}_q .
+\label{eq:cg_general}
+\end{equation}
+Explicitly:
+\begin{align}
+\text{unsaturated:}\quad & \gamma^{\cg}_q = \frac{g}{\Theta}\left(\frac{1}{R_d} - \frac{1}{R_v}\right)q_d\,q_t, &
+\gamma^{\cg}_\sigma &= \frac{g}{\Theta} + (\sigma_v - \sigma_d)\,\gamma^{\cg}_q, \\
+\text{saturated:}\quad & \gamma^{\cg}_q = -\frac{g}{\Theta}\,\frac{m_c\,q_l}{k_B\,q_d}, &
+\gamma^{\cg}_\sigma &= \frac{g}{\Theta}\left(1 + \frac{L_v\,r_s}{R_dT}\right) + a_s\,\gamma^{\cg}_q .
+\end{align}
+With the equipartition estimate of Section~\ref{sec:thermo}, $\Theta = \frac23 m_ek/k_B$. Then $g/\Theta = \frac32 g\,k_B/(m_ek) \sim 10^{-25}\,\mathrm{J\,kg^{-1}\,K^{-1}\,m^{-1}}$ and $|\gamma^{\cg}_q| \approx \frac32 g\,q_l\,(m_c/m_e)/(q_dk) \sim 10^{-16}\,\mathrm{m^{-1}}$ (for $\ell = 10\,\mathrm{m}$, $k = 0.5\,\mathrm{m^2\,s^{-2}}$, $q_l = 10^{-3}$). These are negligible compared with typical gradients, $\partial_z\sigma\sim10^{-2}\,\mathrm{J\,kg^{-1}\,K^{-1}\,m^{-1}}$ and $\partial_zq_t\sim10^{-6}\,\mathrm{m^{-1}}$. For all practical purposes, the fluxes are exactly down-gradient in $\sigma$ and $q_t$.
+
+\begin{remark}[Independence of reference states]
+\label{rem:reference}
+The specific entropy is defined only up to $\sigma \to \sigma + a + b\,q_t$, where the constants $a$, $b$ reflect the reference entropies of dry air and water. Under this transformation $\mathbf{J}_\sigma \to \mathbf{J}_\sigma + b\,\mathbf{j}$, $\nabla\sigma \to \nabla\sigma + b\nabla q_t$, and $\upsilon_q \to \upsilon_q - b\,\upsilon_\sigma$. The drift velocity $\mathbf{v}_d = \upsilon_\sigma\mathbf{J}_\sigma + \upsilon_q\mathbf{j}$, and hence $P_b$, is invariant. The closure \eqref{eq:comp_fluxes} with $K_H = K_q$ is invariant. With $K_H \ne K_q$ it would depend on the arbitrary constant $b$, which gives a second argument for equal diffusivities.
+\end{remark}
+
+\subsubsection{Dry Ideal Gas}
+With $\mathbb{H} = T/c_p$ and $\upsilon_\sigma = 1/(\rho c_p)$, Eq.~\eqref{eq:comp_fluxes} becomes
+\begin{equation}
+\mathbf{J}_\sigma = -\rho K_H\left(\nabla\sigma + \frac{\nabla p}{\rho\,\Theta}\right), \qquad
+P_b = -\frac{\mathbf{J}_\sigma\cdot\nabla p}{\rho c_p} .
+\end{equation}
+In hydrostatic balance, $\nabla p = -\rho g\,\hat{\mathbf{z}}$. With $d\sigma = c_p\,d\ln\theta$ at fixed composition,
+\begin{equation}
+J_{\sigma,z} = -\rho K_H\,\frac{c_p}{\theta}\left(\partial_z\theta - \Gamma_d\,\frac{\theta}{\Theta}\right), \qquad
+P_b = -\rho K_H\,\frac{g}{\theta}\left(\partial_z\theta - \Gamma_d\,\frac{\theta}{\Theta}\right) = \rho\,\frac{g}{\theta}\,\overline{w'\theta'} .
+\end{equation}
+This is the classical buoyant production, with the local $\theta$ in the denominator and a counter-gradient correction $\Gamma_d\,\theta/\Theta$. In stable stratification ($\partial_z\theta > \Gamma_d\theta/\Theta$), $P_b < 0$: TKE is converted into potential energy. The general formula $P_b = -\mathbf{v}_d\cdot\nabla p$ remains valid without hydrostatic balance, using the actual pressure gradient. In the hydrostatic case it equals $-g\,\overline{\rho'w'}$.
+
+\subsubsection{Moist Air}
+\label{sec:moist_buoy_eval}
+Since $\upsilon \propto \theta_v$ at fixed pressure, for perturbations of any amplitude, the drift velocity and the buoyant production are, to second order in fluctuations,
+\begin{equation}
+\mathbf{v}_d = \overline{\rho\,\upsilon''\mathbf{v}''} = \frac{\overline{\theta_v''\mathbf{v}''}}{\theta_v}, \qquad
+P_b = -\mathbf{v}_d\cdot\nabla p \ \stackrel{\text{hydrostatic}}{=}\ \rho\,\frac{g}{\theta_v}\,\overline{w''\theta_v''} .
+\end{equation}
+This is the classical moist buoyancy production, with the local $\theta_v$. The representation $\mathbf{v}_d = \upsilon_\sigma\mathbf{J}_\sigma + \upsilon_q\mathbf{j}$ uses the exact coefficients \eqref{eq:unsat_coeff} and \eqref{eq:sat_coeff}:
+\begin{itemize}[leftmargin=1.5em]
+    \item \emph{Unsaturated air.} The thermal channel has $\upsilon_\sigma = \upsilon/c_p$. The water channel combines the lightness of vapor, $\Delta R\,T/p$, with a reference-dependent part $-(\sigma_v - \sigma_d)\upsilon_\sigma$ that compensates the corresponding part of $\mathbf{J}_\sigma$ (Remark~\ref{rem:reference}).
+    \item \emph{Saturated air.} The thermal channel is weaker ($\upsilon_\sigma c_{pd}/\upsilon \approx 0.4$--$0.6$), because heating partly evaporates condensate. The water channel contains condensate loading, $-R_dT/p_d$. In the reference-independent $(\theta_l, q_t)$ form of Section~\ref{sec:bouss_limit}, the water coefficient rises from $\delta_v\theta \approx 0.6\,\theta$ to $\theta(L_v\alpha_\theta/(c_{pd}T) - 1) \approx 3\,\theta$ at cloud base. This, together with the usual upward flux of total water, is the well-known enhancement of the in-cloud buoyancy flux.
+\end{itemize}
+Energy conservation is exact pointwise, because the coupling uses the local $\nabla p$. No height-dependent potential energy and no separate buoyancy coefficients are involved. The moist entropy $\sigma$ \cite{Marquet2011} is the natural conserved thermal variable.
+
+\paragraph{Partial cloudiness.}
+The coefficients $\upsilon_\sigma$, $\upsilon_q$, $\mathbb{H}$ change discontinuously at $q_t = q_s^*$. The representation $\upsilon'' = \upsilon_\sigma\sigma'' + \upsilon_q q_t''$ is linear in fluctuations. It is therefore exact only where the subgrid fluctuations stay on one side of saturation. Where they straddle it, the coefficients in $\mathbf{v}_d$ must be averaged over the subgrid distribution of $(\sigma, q_t)$, as in statistical cloud schemes \cite{SommeriaDeardorff1977}. Degeneracy $M_{\mathrm{mix}}\,\delta E/\delta x = 0$ holds for any coefficients in \eqref{eq:Dsigma}--\eqref{eq:Dq}, so energy conservation is unaffected. Only the exact cancellation of pressure gradients in \eqref{eq:forces}, which uses $\upsilon_\sigma = h_{\sigma p}$ and $\upsilon_q = h_{qp}$ pointwise, becomes approximate.
+
+\begin{remark}[A naive alternative]
+One might transport the entropy density $s$ at fixed $\rho$, with $\mathcal{D}A = \nabla A^{(s)} - A^{(K)}\nabla T$ in variables $(\rho, \mathbf{m}, s, K)$. This also conserves energy. But its force is $\propto\nabla T$ rather than $\nabla\sigma$, and its $K$ equation contains the term $\rho K_H\,\nabla\sigma\cdot\nabla T$. For an ideal gas in hydrostatic balance, $\nabla T = (T/c_p)\nabla\sigma - (g/c_p)\hat{\mathbf{z}}$. The term therefore splits into the correct buoyancy term plus a spurious source $\rho K_H T|\nabla\sigma|^2/c_p \ge 0$. The ratio of the two is $\partial_z\theta/\Gamma_d$, about $0.3$ in a typical stable boundary layer. The pressure-work coupling of \eqref{eq:Dsigma} is what removes the spurious source.
+\end{remark}
+
+\subsection{Complete Compressible System}
+Collecting $L$ and $M = M_{\visc} + M_{\mathrm{heat}} + M_{\mathrm{turb}} + M_{\mathrm{diss}} + M_{\mathrm{diff}} + M_{\mathrm{mix}}$ (molecular water diffusion omitted):
+\begin{align}
+\partial_t\rho_d + \nabla\cdot(\rho_d\mathbf{v}) &= \nabla\cdot\mathbf{j}, \qquad
+\partial_t\rho_w + \nabla\cdot(\rho_w\mathbf{v}) = -\nabla\cdot\mathbf{j}, \\
+\partial_t\mathbf{m} + \nabla\cdot(\mathbf{m}\mathbf{v}) &= -\nabla p - \rho\nabla\Phi - 2\boldsymbol{\omega}_E\times\mathbf{m} + \nabla\cdot\left(\boldsymbol{\tau}^{\visc} + \boldsymbol{\tau}^R\right), \\
+\partial_t e + \nabla\cdot(e\mathbf{v}) &= -p\nabla\cdot\mathbf{v} + \boldsymbol{\tau}^{\visc}:\nabla\mathbf{v} + \mathcal{E} - \nabla\cdot\mathbf{J}_h + \mathbf{v}_d\cdot\nabla p + \nabla\cdot(\lambda_T\nabla T) - \nabla\cdot\mathbf{F}_{\mathrm{rad}}, \\
+\partial_t K + \nabla\cdot(K\mathbf{v}) &= P_s - \tfrac23K\nabla\cdot\mathbf{v} + P_b - \mathcal{E} + \nabla\cdot(\Gamma_k\nabla k), \\
+\partial_t\mathcal{E} + \nabla\cdot(\mathcal{E}\mathbf{v}) &= \frac{\varepsilon}{k}\left(C_{\varepsilon1}P_s + C_{\varepsilon3}P_b\right) - C_{\varepsilon2}\frac{\rho\varepsilon^2}{k} + \nabla\cdot(\Gamma_\varepsilon\nabla\varepsilon),
+\end{align}
+with $\boldsymbol{\tau}^R = \boldsymbol{\tau}^{\dev} - \tfrac23K\mathbf{I}$, $P_s = \boldsymbol{\tau}^{\dev}:\nabla\mathbf{v}$, $P_b = -\mathbf{v}_d\cdot\nabla p$, $\mu_t = C_\mu\rho k^2/\varepsilon$, the fluxes \eqref{eq:comp_fluxes}, and phase equilibrium for $q_l$. Radiation $\mathbf{F}_{\mathrm{rad}}$ is an external flux. It exports entropy to the radiation field and is not part of $M$, which can only produce entropy.
+
+\paragraph{Total energy balance.}
+\begin{equation}
+\partial_t\!\left(\tfrac12\rho|\mathbf{v}|^2 + \rho\Phi + e + K\right) + \nabla\cdot\mathbf{J}_E = -\nabla\cdot\mathbf{F}_{\mathrm{rad}},
+\end{equation}
+\begin{equation}
+\mathbf{J}_E = \left(\tfrac12\rho|\mathbf{v}|^2 + \rho\Phi + e + K + p + p_K\right)\mathbf{v} - (\boldsymbol{\tau}^{\visc} + \boldsymbol{\tau}^{\dev})\cdot\mathbf{v} - \lambda_T\nabla T + \mathbf{J}_K + \mathbf{J}_h .
+\end{equation}
+The gravity terms combine as $\Phi\,\partial_t\rho - \mathbf{m}\cdot\nabla\Phi = -\nabla\cdot(\Phi\mathbf{m})$. The Coriolis term does no work, and the pressure work $\mathbf{v}_d\cdot\nabla p$ cancels between $e$ and $K$.
+
+\paragraph{Total entropy balance.}
+\begin{equation}
+\partial_t(s + s_K) + \nabla\cdot\left((s + s_K)\mathbf{v} - \frac{\lambda_T\nabla T}{T} + \frac{\mathbf{J}_K}{\Theta} + \mathbf{J}_\sigma\right) = \pi_S - \frac{\nabla\cdot\mathbf{F}_{\mathrm{rad}}}{T},
+\end{equation}
+with $\pi_S$ the sum of the productions of all friction blocks ($\ge 0$).
+
+% ==============================================================================
+\section{The Atmospheric Boundary-Layer Column}
+\label{sec:column}
+% ==============================================================================
+
+\subsection{Column Equations}
+Consider a column $z\in[0, H]$ with $\Phi = gz$, horizontal homogeneity of all mean fields, and a large-scale horizontal pressure gradient written geostrophically as $-\nabla_h p_{\mathrm{ls}} = \rho f_c\,\hat{\mathbf{z}}\times\mathbf{u}_g$ (an external force). With the Coriolis parameter $f_c$ (traditional approximation), $\mathbf{v} = (u, v, w)$, and acoustic modes filtered by hydrostatic balance:
+\begin{align}
+\partial_t\rho + \partial_z(\rho w) &= 0, \qquad \partial_z p = -\rho g, \\
+\partial_t(\rho u) + \partial_z(\rho u w) &= \rho f_c(v - v_g) + \partial_z(\mu_t\,\partial_z u), \\
+\partial_t(\rho v) + \partial_z(\rho v w) &= -\rho f_c(u - u_g) + \partial_z(\mu_t\,\partial_z v), \\
+\partial_t\rho_w + \partial_z(\rho_w w) &= -\partial_z j, \\
+\partial_t e + \partial_z(e w) &= -p\,\partial_z w + \mathcal{E} - \partial_z(T J_\sigma + \Delta\mu\,j) - \rho g\,v_d - \partial_z F_{\mathrm{rad}}, \\
+\partial_t K + \partial_z(K w) &= P_s - \tfrac23 K\,\partial_z w + P_b - \mathcal{E} + \partial_z(\Gamma_k\,\partial_z k), \\
+\partial_t\mathcal{E} + \partial_z(\mathcal{E}w) &= \frac{\varepsilon}{k}\left(C_{\varepsilon1}P_s + C_{\varepsilon3}P_b\right) - C_{\varepsilon2}\frac{\rho\varepsilon^2}{k} + \partial_z(\Gamma_\varepsilon\,\partial_z\varepsilon),
+\end{align}
+with
+\begin{gather}
+P_s = \mu_t\left[(\partial_z u)^2 + (\partial_z v)^2\right], \qquad P_b = \rho g\,v_d, \qquad v_d = \upsilon_\sigma J_\sigma + \upsilon_q\,j, \\
+J_\sigma = -\rho K_s\left(\partial_z\sigma - \gamma^{\cg}_\sigma\right), \qquad j = -\rho K_s\left(\partial_z q_t - \gamma^{\cg}_q\right), \qquad
+\begin{pmatrix}\gamma^{\cg}_\sigma \\ \gamma^{\cg}_q\end{pmatrix} = \frac{\rho g\,T}{\Theta}\,\mathbb{H}^{-1}\begin{pmatrix}\upsilon_\sigma \\ \upsilon_q\end{pmatrix}.
+\end{gather}
+For dry air, $\gamma^{\cg}_\sigma = (\rho gT/\Theta)(c_p/T)(1/\rho c_p) = g/\Theta$. The eddy diffusivity is $K_s = \nu_t/Pr_t(Ri)$, with the moist gradient Richardson number
+\begin{equation}
+Ri = \frac{N^2}{(\partial_z u)^2 + (\partial_z v)^2}, \qquad
+N^2 := \rho g\left[\upsilon_\sigma\left(\partial_z\sigma - \gamma^{\cg}_\sigma\right) + \upsilon_q\left(\partial_z q_t - \gamma^{\cg}_q\right)\right].
+\end{equation}
+For dry air, $N^2 = \frac{g}{\theta}(\partial_z\theta - \Gamma_d\theta/\Theta)$, the squared Brunt--V\"ais\"al\"a frequency with the counter-gradient correction. With this definition, $P_b = -\rho K_s N^2$.
+
+\subsection{The Mean Vertical Velocity}
+In a compressible column, $w$ is generally non-zero: heating, cooling or moistening changes the specific volume, and the column must expand or contract to stay hydrostatic. Integrating the continuity equation from $z$ to the top, with $w(H) = 0$ and fixed $p(H)$, and using $p(z) = p(H) + g\int_z^H\rho\,dz'$:
+\begin{equation}
+\partial_t p(z) = g\int_z^H\partial_t\rho\,dz' = -g\int_z^H\partial_{z'}(\rho w)\,dz' = g\,\rho(z)\,w(z) .
+\end{equation}
+On the other hand, $\partial_tp$ follows from the equation of state $p(\rho_d, \rho_w, e)$ and the tendencies of $\rho_d$, $\rho_w$, $e$, which themselves contain $w$. Equating the two expressions gives a linear first-order equation for $w(z)$, solved with $w(0) = 0$. Equivalently, the column can be formulated in pressure coordinates, where layers of fixed mass make this diagnostic implicit. In the Boussinesq limit, $w\to0$.
+
+\subsection{Surface Conditions}
+At $z = 0$, the turbulent fluxes are prescribed boundary values in the balance laws:
+\begin{equation}
+j\big|_0 = E_s, \qquad (T J_\sigma + \Delta\mu\,j)\big|_0 = H_s + \left(h_v - h_d\right)\big|_{T_s} E_s, \qquad \boldsymbol{\tau}\big|_0 = \rho_s u_*^2\,\hat{\mathbf{u}}_s .
+\end{equation}
+Here $H_s := \rho c_p\,\overline{w''T''}|_0$ is the sensible heat flux and $h_v - h_d = L_0 + (c_{pv} - c_{pd})(T_s - T_0)$. This follows exactly from $dh = c_p\,dT + (h_v - h_d)\,dq_t$ at fixed pressure in unsaturated surface air. With the conventional $L_v E_s$, the latent heat flux differs from $(h_v - h_d)E_s$ by $(c_l - c_{pd})(T_s - T_0)E_s$, a reference-state convention. The surface entropy flux is $J_\sigma|_0 = (J_h|_0 - \Delta\mu_s E_s)/T_s$.
+
+\paragraph{Obukhov length.}
+The surface buoyancy flux is $B_s := g\,v_d|_0 = -(g/\rho)\overline{\rho'w'}|_0 = (g/\theta_v)\overline{w'\theta_v'}|_0$. The Obukhov length is
+\begin{equation}
+L_{\mathrm{MO}} = -\frac{u_*^3}{\kappa\,B_s}, \qquad \zeta = \frac{z_s}{L_{\mathrm{MO}}} ,
+\end{equation}
+defined without reference to a Boussinesq reference state.
+
+\paragraph{Similarity conditions at the first model level.}
+Monin--Obukhov similarity theory (MOST) holds for $z_0 \ll z \ll |L_{\mathrm{MO}}|$, so its conditions are applied at the first model level $z_s$, not at $z_0$. In the surface layer, the specific shear production and buoyant production are
+\[
+\frac{P_s}{\rho} = u_*^2\,\partial_z|\mathbf{u}| = \frac{u_*^3}{\kappa z}\,\phi_m(\zeta), \qquad \frac{P_b}{\rho} = B_s = -\frac{u_*^3}{\kappa L_{\mathrm{MO}}} = -\frac{u_*^3}{\kappa z}\,\zeta .
+\]
+Local equilibrium (production equals dissipation, transport neglected) gives
+\begin{equation}
+\varepsilon(z_s) = \frac{u_*^3}{\kappa z_s}\,\phi_\varepsilon(\zeta), \qquad \phi_\varepsilon = \phi_m - \zeta .
+\end{equation}
+With $\nu_t = \kappa u_*z/\phi_m$ and $\nu_t = C_\mu k^2/\varepsilon$:
+\begin{equation}
+k^2 = \frac{\nu_t\,\varepsilon}{C_\mu} = \frac{u_*^4}{C_\mu}\,\frac{\phi_m - \zeta}{\phi_m}
+\quad\Longrightarrow\quad
+k(z_s) = \frac{u_*^2}{\sqrt{C_\mu}}\left(1 - \frac{\zeta}{\phi_m(\zeta)}\right)^{1/2} .
+\end{equation}
+With the Businger--Dyer functions \cite{Businger1971,Dyer1974}:
+
+\begin{center}
+\small
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.10\textwidth}>{\raggedright\arraybackslash}p{0.16\textwidth}>{\raggedright\arraybackslash}p{0.17\textwidth}>{\raggedright\arraybackslash}p{0.32\textwidth}@{}}
+\toprule
+\textbf{Regime} & \textbf{$\zeta$} & \textbf{Buoyancy flux} & \textbf{$\phi_m(\zeta)$} & \textbf{Consequence at $z_s$} \\
+\midrule
+Convective & $\zeta < 0$ & $B_s > 0$ (upward) & $(1 - 16\zeta)^{-1/4}$ & $\phi_\varepsilon > \phi_m$; $k$ above neutral value \\
+Neutral & $\zeta = 0$ & $B_s = 0$ & $1$ & $k = u_*^2/\sqrt{C_\mu}$, $\varepsilon = u_*^3/(\kappa z_s)$ \\
+Stable & $\zeta > 0$ & $B_s < 0$ (downward) & $1 + 5\zeta$ & $\phi_\varepsilon = 1 + 4\zeta$; $k$ below neutral value \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In strongly convective conditions, $k$ scales increasingly with the convective velocity $w_* = (B_s z_i)^{1/3}$ ($z_i$: boundary-layer depth) rather than with $u_*$. The local-equilibrium expression is then only a first approximation.
+
+\subsection{Cloud-Top Radiative Cooling}
+In stratocumulus-topped boundary layers, longwave cooling is concentrated within tens of metres below cloud top. It enters the $e$ equation as $-\partial_zF_{\mathrm{rad}}$. The cooled air has smaller specific volume than its surroundings at the same pressure, so it sinks. This drives convection from the top down and gives positive $P_b$ below cloud top. In the present formulation, this needs no extra term: it follows from $P_b = \rho g\,v_d$ with the fluxes driven by the radiatively modified $\sigma$ profile.
+
+% ==============================================================================
+\section{The Boussinesq Limit}
+\label{sec:bouss_limit}
+% ==============================================================================
+
+\subsection{Assumptions and Reduced Terms}
+Consider a layer much shallower than the density scale height $H_\rho = R_dT/g \approx 8\,\mathrm{km}$, with small departures from a hydrostatic reference state $(\rho_0, \theta_0, T_0)$. To leading order:
+\begin{enumerate}[leftmargin=1.5em]
+    \item $\rho\to\rho_0$ in all transport and production terms, and $w\to0$ (the expansion velocity is of relative order $H/H_\rho$).
+    \item $P_b = \rho g\,v_{d,z} \to \rho_0\,\frac{g}{\theta_0}\,\overline{w'\theta_v'}$, the standard buoyant production.
+    \item $J_\sigma \to \rho_0c_p\,\overline{w'\theta'}/\theta_0$ for dry air. The counter-gradient term becomes $\gamma^{\cg}_\theta = \Gamma_d\,\theta_0/\Theta$ in $\overline{w'\theta'} = -K_H(\partial_z\theta - \gamma^{\cg}_\theta)$.
+    \item Dissipative heating in temperature units becomes $\varepsilon/c_p$, about $0.1\,\mathrm{K\,day^{-1}}$ for $\varepsilon\sim10^{-3}\,\mathrm{m^2\,s^{-3}}$.
+\end{enumerate}
+
+\subsection{Moist Buoyancy Coefficients}
+Boussinesq models usually use $(\theta_l, q_t)$ as conserved variables. Here $\theta_l \approx \theta - \frac{L_v}{c_{pd}}\frac{\theta}{T}q_l$. Since $\upsilon\propto\theta_v$ at fixed pressure, $\overline{w'\theta_v'} = \alpha_\theta\overline{w'\theta_l'} + \alpha_q\overline{w'q_t'}$ with $\alpha_\theta = \partial\theta_v/\partial\theta_l$ and $\alpha_q = \partial\theta_v/\partial q_t$ at fixed pressure.
+
+\paragraph{Unsaturated air.}
+$\theta_l = \theta$ and $\theta_v = \theta(1 + \delta_vq_t)$, so
+\begin{equation}
+\alpha_\theta = 1 + \delta_vq_t, \qquad \alpha_q = \delta_v\theta .
+\end{equation}
+
+\paragraph{Saturated air.}
+Write $\theta_v = \theta(1 + (1+\delta_v)q_s - q_t)$ and $\theta = \theta_l + \frac{L_v\theta}{c_{pd}T}(q_t - q_s)$. At fixed pressure, $\delta q_s = \frac{q_sL_v}{R_vT^2}\delta T$ and $\delta T = \frac{T}{\theta}\delta\theta$. Hence $\delta q_s = \frac{q_sL_v}{R_vT\theta}\delta\theta$. From the second relation (holding $\theta/T$ fixed),
+\[
+\delta\theta\left(1 + \frac{L_v^2q_s}{c_{pd}R_vT^2}\right) = \delta\theta_l + \frac{L_v\theta}{c_{pd}T}\delta q_t .
+\]
+From the first,
+\[
+\delta\theta_v = \delta\theta\left(1 - q_t + (1+\delta_v)q_s\right) + \theta\left((1+\delta_v)\delta q_s - \delta q_t\right)
+= \delta\theta\left(1 - q_t + (1+\delta_v)q_s + \frac{L_vq_s}{R_dT}\right) - \theta\,\delta q_t ,
+\]
+using $(1+\delta_v)/R_v = 1/R_d$. Combining:
+\begin{equation}
+\alpha_\theta = \frac{1 - q_t + (1+\delta_v)q_s + \dfrac{L_vq_s}{R_dT}}{1 + \dfrac{L_v^2q_s}{c_{pd}R_vT^2}}, \qquad
+\alpha_q = \theta\left(\frac{L_v}{c_{pd}T}\,\alpha_\theta - 1\right),
+\label{eq:alphas_bouss}
+\end{equation}
+in agreement with \cite{Stull1988,CuijpersDuynkerke1993}. These are the standard approximate coefficients. $\theta_l$ is itself only an approximate invariant, $q_s$ here denotes $q_s^*$, and terms of relative order $q_t$ in the $\theta/T$ factors are neglected. The exact coefficients are $\upsilon_\sigma$, $\upsilon_q$ of Section~\ref{sec:exact_coeff}.
+
+\paragraph{Linearized virtual potential temperature.}
+Substituting $q_v = q_t - q_l$ and $\theta \approx \theta_l + \frac{L_v\theta_0}{c_{pd}T_0}q_l$ into $\theta_v = \theta(1 + \delta_vq_v - q_l)$ gives
+\begin{equation}
+\theta_v \approx \theta_l + \theta_0\left[\left(\frac{L_v}{c_{pd}T_0} - (1+\delta_v)\right)q_l + \delta_v q_t\right].
+\end{equation}
+
+\subsection{Choice of Thermal Variable}
+The compressible formulation mixes $(\sigma, q_t)$, whereas Boussinesq models mix $(\theta_l, q_t)$. Both pairs are conserved under reversible moist-adiabatic processes, and the total buoyancy flux $\overline{w'\theta_v'}$ is the same. Its split into a thermal part and a water part differs, because $q_t$ is held fixed with $\sigma$ in one case and with $\theta_l$ in the other. Down-gradient closures in the two pairs are equivalent for $K_H = K_q$ up to terms of the order of the curvature of $\sigma(\theta_l, q_t)$.
+
+% ==============================================================================
+\section{Summary of Assumptions and Open Problems}
+\label{sec:status}
+% ==============================================================================
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.42\textwidth}>{\raggedright\arraybackslash}p{0.52\textwidth}@{}}
+\toprule
+\textbf{Element} & \textbf{Status} \\
+\midrule
+Reversible transport, turbulent pressure $p_K = \tfrac23 K$ & Derived from $L$, given the monatomic form of $s_K$ \\
+Reynolds stress, shear production, cascade, TKE diffusion & Derived from $M$, given $\mu_t \ge 0$, $\mathcal{E}\ge0$, $\Gamma_k \ge 0$, $\Theta > T$ \\
+Gravity, Coriolis, moist phase equilibrium & Derived from $E$, $L$ and maximization of $s$ \\
+Turbulent enthalpy and water fluxes, buoyant production $-\mathbf{v}_d\cdot\nabla p$, exact energy conservation & Derived from $M_{\mathrm{mix}}$, given $K_s \ge 0$ and a stable equation of state \\
+Preference for $K_H = K_q$ & Consequence of Onsager symmetry and of independence of entropy reference states \\
+Counter-gradient terms $\gamma^{\cg}$ & Predictions of the construction; negligible for the equipartition estimate of $\Theta$ \\
+Moist thermodynamics & Exact within the Rankine--Kirchhoff model (ideal gases, constant heat capacities, flat liquid surface, no ice) \\
+Condensate transport in saturated air & Requires the (negligible) configurational entropy of droplets; otherwise force-free \\
+Partially cloudy air & Coefficients must be averaged over the subgrid distribution \\
+Choice of $s_K$ (hence $\Theta$, and the constant $c$) & Open; constrained by $\Theta > T$ and concavity \\
+$\varepsilon$ equation and its constants & Imposed; GENERIC embedding open (Section~\ref{sec:eps}) \\
+$\mu_t = C_\mu\rho k^2/\varepsilon$, $Pr_t(Ri)$, $C_{\varepsilon3}(Ri)$ & Imposed closures \\
+MOST surface conditions & Imposed; consistent with local equilibrium \\
+Radiation, large-scale pressure gradient & External forcings outside the GENERIC structure \\
+Inflow/outflow boundaries, precipitation, sedimentation & Not treated \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\appendix
+
+% ==============================================================================
+\section{Adjoints and Integration by Parts}
+\label{app:adjoints}
+% ==============================================================================
+
+For fields vanishing on $\partial\Omega$, the following formal adjoints (with respect to the $L^2$ pairing) are used throughout. Here $\phi$ is a scalar, $\mathbf{w}$ a vector, and $a$ a scalar coefficient field.
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Operator} & \textbf{Formal adjoint} \\
+\midrule
+$\phi\mapsto a\nabla\phi$ & $\mathbf{w}\mapsto -\nabla\cdot(a\mathbf{w})$ \\
+$\phi\mapsto\nabla(a\phi)$ & $\mathbf{w}\mapsto -a\nabla\cdot\mathbf{w}$ \\
+$\phi\mapsto -\nabla\cdot(\lambda\nabla\phi)$ & itself (symmetric, positive semidefinite for $\lambda\ge0$) \\
+$\mathbf{w}\mapsto\mathcal{C}_{\mathbf{m}}\mathbf{w}$ & $-\mathcal{C}_{\mathbf{m}}$ (antisymmetric) \\
+$\mathbf{w}\mapsto\boldsymbol{\omega}\times\mathbf{w}$ & $-\boldsymbol{\omega}\times(\cdot)$ (antisymmetric) \\
+\bottomrule
+\end{tabular}
+\end{center}
+With non-vanishing boundary values, each line acquires a surface term; for example,
+$\int_\Omega \mathbf{w}\cdot a\nabla\phi\,dV = -\int_\Omega\phi\,\nabla\cdot(a\mathbf{w})\,dV + \oint_{\partial\Omega}a\,\phi\,\mathbf{w}\cdot\mathbf{n}\,dA$.
+
+% ==============================================================================
+\section{Consistency Checks}
+% ==============================================================================
+
+The following identities were verified with computer algebra (SymPy):
+\begin{enumerate}[leftmargin=1.5em]
+    \item $p_K = \tfrac23 K$ for $s_K = \rho\phi(K\rho^{-5/3})$ with arbitrary $\phi$, and $\Theta = k/c$ for the Sackur--Tetrode form.
+    \item $(\mathcal{D}_\sigma, \mathcal{D}_q)\,\delta E/\delta x = 0$; the $\rho_w$, $\rho_d$, $e$ and $K$ rows of $M_{\mathrm{mix}}\,\delta S/\delta x$ obtained by variational differentiation of \eqref{eq:Mmix} agree with Section~\ref{sec:comp_buoy} for an arbitrary weight $\mathbb{W}$; and the energy rate density is a pure divergence.
+    \item The force identity $-\nabla T + \upsilon_\sigma\nabla p = -(T/c_p)\nabla\sigma$ for a dry ideal gas, and the hydrostatic form of $P_b$ including the counter-gradient term.
+    \item The saturated coefficients \eqref{eq:alphas_bouss}, obtained by implicit differentiation of the saturation constraint.
+    \item The local-equilibrium expression for $k(z_s)$.
+    \item All coefficients of Section~\ref{sec:exact_coeff} ($c$, $\upsilon_\sigma$, $\upsilon_q$ and the entries of $\mathbb{H}$, unsaturated and saturated), against central finite differences of the exact Rankine--Kirchhoff functions in the variables $(\sigma, q_t)$ at fixed $p$, with $T$ obtained by root finding (relative agreement $10^{-8}$ or better), including the Maxwell symmetry $h_{\sigma q} = h_{q\sigma}$ and $\det\mathbb{H}_s = 0$.
+    \item The inverse $\mathbb{H}^{-1}(\upsilon_\sigma, \upsilon_q)^T$ leading to \eqref{eq:cg_general}.
+\end{enumerate}
+
+% ==============================================================================
+\begin{thebibliography}{99}
+% ==============================================================================
+
+\bibitem{GO1997a} M.~Grmela and H.\,C.~\"Ottinger, Dynamics and thermodynamics of complex fluids. I. Development of a general formalism, \emph{Phys.\ Rev.\ E} \textbf{56}, 6620--6632 (1997).
+
+\bibitem{GO1997b} H.\,C.~\"Ottinger and M.~Grmela, Dynamics and thermodynamics of complex fluids. II. Illustrations of a general formalism, \emph{Phys.\ Rev.\ E} \textbf{56}, 6633--6655 (1997).
+
+\bibitem{Oettinger2005} H.\,C.~\"Ottinger, \emph{Beyond Equilibrium Thermodynamics}, Wiley, Hoboken (2005).
+
+\bibitem{Oettinger2006} H.\,C.~\"Ottinger, Nonequilibrium thermodynamics for open systems, \emph{Phys.\ Rev.\ E} \textbf{73}, 036126 (2006).
+
+\bibitem{LaunderSpalding1974} B.\,E.~Launder and D.\,B.~Spalding, The numerical computation of turbulent flows, \emph{Comput.\ Methods Appl.\ Mech.\ Eng.} \textbf{3}, 269--289 (1974).
+
+\bibitem{JonesLaunder1972} W.\,P.~Jones and B.\,E.~Launder, The prediction of laminarization with a two-equation model of turbulence, \emph{Int.\ J.\ Heat Mass Transfer} \textbf{15}, 301--314 (1972).
+
+\bibitem{Businger1971} J.\,A.~Businger, J.\,C.~Wyngaard, Y.~Izumi, and E.\,F.~Bradley, Flux-profile relationships in the atmospheric surface layer, \emph{J.\ Atmos.\ Sci.} \textbf{28}, 181--189 (1971).
+
+\bibitem{Dyer1974} A.\,J.~Dyer, A review of flux-profile relationships, \emph{Boundary-Layer Meteorol.} \textbf{7}, 363--372 (1974).
+
+\bibitem{Stull1988} R.\,B.~Stull, \emph{An Introduction to Boundary Layer Meteorology}, Kluwer, Dordrecht (1988).
+
+\bibitem{CuijpersDuynkerke1993} J.\,W.\,M.~Cuijpers and P.\,G.~Duynkerke, Large eddy simulation of trade wind cumulus clouds, \emph{J.\ Atmos.\ Sci.} \textbf{50}, 3894--3908 (1993).
+
+\bibitem{Ambaum2010} M.\,H.\,P.~Ambaum, \emph{Thermal Physics of the Atmosphere}, Wiley-Blackwell, Chichester (2010).
+
+\bibitem{Romps2017} D.\,M.~Romps, Exact expression for the lifting condensation level, \emph{J.\ Atmos.\ Sci.} \textbf{74}, 3891--3900 (2017).
+
+\bibitem{SommeriaDeardorff1977} G.~Sommeria and J.\,W.~Deardorff, Subgrid-scale condensation in models of nonprecipitating clouds, \emph{J.\ Atmos.\ Sci.} \textbf{34}, 344--355 (1977).
+
+\bibitem{Marquet2011} P.~Marquet, Definition of a moist entropy potential temperature: application to FIRE-I data flights, \emph{Q.\ J.\ R.\ Meteorol.\ Soc.} \textbf{137}, 768--791 (2011).
+
+\end{thebibliography}
+
+\end{document}
