@@ -427,12 +427,34 @@ L(x) = -\begin{pmatrix}
 \end{equation}
 where $(\mathcal{C}_{\mathbf{m}}\mathbf{w})_i := \partial_j(m_i w_j) + m_j\,\partial_i w_j$. In the second term, the derivative acts on the argument $\mathbf{w}$, not on $\mathbf{m}$.
 
+\paragraph{Reading the operator.}
+$L$ acts on a test field $A = (A^{(\rho)}, A^{(\mathbf{m})}, A^{(e)}, A^{(K)})$: three scalar fields and one vector field. The entry in row $\alpha$ and column $\beta$ acts on $A^{(\beta)}$, and the results of a row are added. Written out in Cartesian components ($\partial_i = \partial/\partial x_i$, repeated indices are summed from 1 to 3; the notation is explained in detail in Section~\ref{sec:tke_mol}),
+\begin{align}
+(LA)_\rho &= -\partial_j\big(\rho A^{(\mathbf{m})}_j\big), \nonumber\\
+(LA)_{m_i} &= -\Big[\rho\,\partial_iA^{(\rho)} + \partial_j\big(m_iA^{(\mathbf{m})}_j\big) + m_j\,\partial_iA^{(\mathbf{m})}_j \nonumber\\
+&\qquad + e\,\partial_iA^{(e)} + \partial_i\big(pA^{(e)}\big) + K\,\partial_iA^{(K)} + \partial_i\big(p_KA^{(K)}\big)\Big], \nonumber\\
+(LA)_e &= -\Big[\partial_j\big(eA^{(\mathbf{m})}_j\big) + p\,\partial_jA^{(\mathbf{m})}_j\Big], \qquad
+(LA)_K = -\Big[\partial_j\big(KA^{(\mathbf{m})}_j\big) + p_K\,\partial_jA^{(\mathbf{m})}_j\Big].
+\label{eq:L_components}
+\end{align}
+The entries are of three kinds: the divergence of a vector, $\nabla\cdot(\rho\,\mathbf{w}) = \partial_j(\rho w_j)$, a scalar; the gradient of a scalar times a coefficient, $\rho\nabla\phi$ or $\nabla(p\phi)$, a vector; and the two terms of $\mathcal{C}_{\mathbf{m}}$, which are vectors built from the vector $\mathbf{m}$ and the vector argument $\mathbf{w}$. The first, $\partial_j(m_iw_j) = \big(\nabla\cdot(\mathbf{m}\otimes\mathbf{w})\big)_i$, is the divergence of the dyad $(\mathbf{m}\otimes\mathbf{w})_{ij} = m_iw_j$; for $\mathbf{w} = \mathbf{v}$ it is the momentum flux divergence $\nabla\cdot(\mathbf{m}\mathbf{v})$. The second, $m_j\partial_iw_j = \big((\nabla\mathbf{w})^T\mathbf{m}\big)_i$, contracts $\mathbf{m}$ with the transposed gradient of $\mathbf{w}$; for $\mathbf{w} = \mathbf{v}$ it is $\rho v_j\partial_iv_j = \rho\,\partial_i(\frac12|\mathbf{v}|^2)$.
+
 \paragraph{Antisymmetry.}
-Integration by parts (Appendix~\ref{app:adjoints}) shows that each off-diagonal pair consists of negative adjoints of each other. For example, the adjoint of $\mathbf{w}\mapsto\nabla\cdot(e\mathbf{w}) + p\nabla\cdot\mathbf{w}$ is $\phi\mapsto -e\nabla\phi - \nabla(p\phi)$, which is minus the $(\mathbf{m}, e)$ entry. $\mathcal{C}_{\mathbf{m}}$ is antisymmetric:
-\[
-\int w'_i\left[\partial_j(m_iw_j) + m_j\partial_iw_j\right]dV = \int\left[-m_iw_j\partial_jw'_i + m_jw'_i\partial_iw_j\right]dV,
-\]
-which changes sign under $\mathbf{w}\leftrightarrow\mathbf{w}'$.
+$L$ is antisymmetric if every entry is the negative adjoint of its mirror entry, $L_{\beta\alpha} = -L_{\alpha\beta}^*$, and the diagonal entries are antisymmetric themselves. Integration by parts (Appendix~\ref{app:adjoints}) gives, pair by pair:
+\begin{itemize}[leftmargin=1.5em]
+    \item $(\rho, \mathbf{m})$: $\int\phi\,\partial_j(\rho w_j)\,dV = -\int\rho\,w_j\partial_j\phi\,dV$. The adjoint of $\mathbf{w}\mapsto\nabla\cdot(\rho\mathbf{w})$ is $\phi\mapsto-\rho\nabla\phi$, so $L_{\mathbf{m}\rho} = -\rho\nabla = -L_{\rho\mathbf{m}}^*$ with $L_{\rho\mathbf{m}} = -\nabla\cdot(\rho\,\cdot)$.
+    \item $(e, \mathbf{m})$: $\int\phi\,\partial_j(ew_j)\,dV = -\int e\,w_j\partial_j\phi\,dV$ and $\int\phi\,p\,\partial_jw_j\,dV = -\int w_j\partial_j(p\phi)\,dV$. The adjoint of $\mathbf{w}\mapsto\nabla\cdot(e\mathbf{w}) + p\nabla\cdot\mathbf{w}$ is $\phi\mapsto-e\nabla\phi - \nabla(p\phi)$, which is minus the bracket of the $(\mathbf{m}, e)$ entry.
+    \item $(K, \mathbf{m})$: the same with $e \to K$, $p \to p_K$.
+    \item $(\mathbf{m}, \mathbf{m})$: with $\mathbf{w}'$ a second vector field,
+    \[
+    \int w'_i\,\partial_j(m_iw_j)\,dV = -\int m_iw_j\,\partial_jw'_i\,dV = -\int m_jw_i\,\partial_iw'_j\,dV
+    \]
+    (integration by parts, then renaming $i \leftrightarrow j$), and therefore
+    \[
+    \int\mathbf{w}'\cdot\mathcal{C}_{\mathbf{m}}\mathbf{w}\,dV = \int m_j\big(w'_i\,\partial_iw_j - w_i\,\partial_iw'_j\big)\,dV ,
+    \]
+    which changes sign under $\mathbf{w}\leftrightarrow\mathbf{w}'$: $\mathcal{C}_{\mathbf{m}}$ is antisymmetric.
+\end{itemize}
 
 \paragraph{Action on $\delta E/\delta x$.}
 Row by row:
@@ -443,7 +465,7 @@ Row by row:
 \left(L\fd{E}{x}\right)_e &= -\nabla\cdot(e\mathbf{v}) - p\nabla\cdot\mathbf{v}, \\
 \left(L\fd{E}{x}\right)_K &= -\nabla\cdot(K\mathbf{v}) - p_K\nabla\cdot\mathbf{v}.
 \end{align}
-In the momentum row, $m_j\partial_iv_j = \rho\,\partial_i(\tfrac12|\mathbf{v}|^2)$ cancels the contribution of the $\rho$ column. The terms $e\nabla 1$ and $K\nabla 1$ vanish.
+These follow from \eqref{eq:L_components} with $A^{(\rho)} = -\frac12|\mathbf{v}|^2$, $\mathbf{A}^{(\mathbf{m})} = \mathbf{v}$, $A^{(e)} = A^{(K)} = 1$. In the momentum row the $\rho$ column gives $\rho\,\partial_i(-\frac12|\mathbf{v}|^2) = -\rho v_j\partial_iv_j$, and the second term of $\mathcal{C}_{\mathbf{m}}$ gives $m_j\partial_iv_j = \rho v_j\partial_iv_j$; the two cancel. The terms $e\,\partial_i1$ and $K\,\partial_i1$ vanish, and $\partial_i(p\cdot1) + \partial_i(p_K\cdot1)$ is the pressure gradient. In the $e$ row, $\nabla\cdot(e\mathbf{v})$ is advection and $p\nabla\cdot\mathbf{v}$ the compression work; in the $K$ row, $p_K\nabla\cdot\mathbf{v}$ is the compression work of the turbulent pressure, the reversible part of the TKE production.
 
 \paragraph{Degeneracy $L\,\delta S/\delta x = 0$.}
 The $\rho$, $e$ and $K$ rows act only on $\delta S/\delta\mathbf{m} = 0$. The momentum row gives
@@ -578,6 +600,13 @@ Let $\tau^{\dev}_{ij} = \eta_{ijab}\,\partial_b v_a$ with the trace-free isotrop
 \end{equation}
 For any second-order tensor $\mathbf{X}$ (as in Section~\ref{sec:tke_mol}), $\eta_{ijab}X_{ij}X_{ab} = \mu_t(X_{ab}X_{ab} + X_{ab}X_{ba} - \tfrac23 X_{aa}X_{bb}) = 2\mu_t|\mathbf{X}^{s,\dev}|^2 \ge 0$. So $\eta$ is positive semidefinite for $\mu_t \ge 0$.
 
+\paragraph{The eddy stress.}
+$\eta$ is the viscosity tensor \eqref{eq:eta0} with $\mu \to \mu_t$ and $\mu_b = 0$. The substitutions of Section~\ref{sec:tke_mol} give
+\begin{equation}
+\tau^{\dev}_{ij} = \eta_{ijab}\,\partial_bv_a = \mu_t\Big(\partial_jv_i + \partial_iv_j - \tfrac23\delta_{ij}\nabla\cdot\mathbf{v}\Big) = 2\mu_t\,D^{\dev}_{ij} .
+\end{equation}
+It is symmetric and trace-free, $\tau^{\dev}_{ii} = \mu_t(2\nabla\cdot\mathbf{v} - \frac23\cdot3\,\nabla\cdot\mathbf{v}) = 0$. The full Reynolds stress $\boldsymbol{\tau}^R = \boldsymbol{\tau}^{\dev} - \frac23K\mathbf{I}$ has the trace $-2K$; its isotropic part is the turbulent pressure $p_K = \frac23K$ of the Poisson operator, not part of $M_{\mathrm{turb}}$. Since $\eta$ has the same major and minor symmetries as $\eta^0$, all statements of Section~\ref{sec:tke_mol} on symmetry and positivity carry over.
+
 Apply Lemma~\ref{lem:recipe} with
 \begin{equation}
 (\mathcal{D}A)_{ab} = \partial_b A^{(\mathbf{m})}_a - A^{(K)}\partial_b v_a, \qquad W = \Theta\,\eta .
@@ -586,6 +615,21 @@ Apply Lemma~\ref{lem:recipe} with
 \langle B, M_{\mathrm{turb}} A \rangle = \int_\Omega \Theta\, \eta_{ijab} \left( \partial_j B^{(\mathbf{m})}_i - B^{(K)} \partial_j v_i \right) \left( \partial_b A^{(\mathbf{m})}_a - A^{(K)} \partial_b v_a \right) dV.
 \label{eq:bilinear_Mturb}
 \end{equation}
+\paragraph{Expanding the bilinear form.}
+Multiplying out the two brackets in \eqref{eq:bilinear_Mturb} and using $\eta_{ijab}\partial_bv_a = \tau^{\dev}_{ij}$ and $\eta_{ijab}\partial_jv_i = \tau^{\dev}_{ab}$ (major symmetry) gives four terms, one for each block:
+\begin{align*}
+\int\Theta\,\eta_{ijab}\,\partial_jB^{(\mathbf{m})}_i\,\partial_bA^{(\mathbf{m})}_a\,dV &\qquad (\mathbf{m}, \mathbf{m}), \\
+-\int\Theta\,\partial_jB^{(\mathbf{m})}_i\,\tau^{\dev}_{ij}\,A^{(K)}\,dV &\qquad (\mathbf{m}, K), \\
+-\int B^{(K)}\,\Theta\,\tau^{\dev}_{ab}\,\partial_bA^{(\mathbf{m})}_a\,dV &\qquad (K, \mathbf{m}), \\
+\int B^{(K)}A^{(K)}\,\Theta\,\boldsymbol{\tau}^{\dev}:\nabla\mathbf{v}\,dV &\qquad (K, K).
+\end{align*}
+The operator entry $M_{\alpha\beta}$ is read off by writing each term as $\int B^{(\alpha)}\,(M_{\alpha\beta}A^{(\beta)})\,dV$. The last two terms already have this form. In the first two, the derivative on $B^{(\mathbf{m})}$ is moved by integration by parts:
+\begin{gather*}
+\int\Theta\,\eta_{ijab}\,\partial_jB^{(\mathbf{m})}_i\,\partial_bA^{(\mathbf{m})}_a\,dV = -\int B^{(\mathbf{m})}_i\,\partial_j\big(\Theta\,\eta_{ijab}\,\partial_bA^{(\mathbf{m})}_a\big)\,dV, \\
+-\int\Theta\,\partial_jB^{(\mathbf{m})}_i\,\tau^{\dev}_{ij}A^{(K)}\,dV = \int B^{(\mathbf{m})}_i\,\partial_j\big(\Theta\,\tau^{\dev}_{ij}A^{(K)}\big)\,dV .
+\end{gather*}
+The first entry is the divergence of the eddy stress of the test field, $-\nabla\cdot(\Theta\,\boldsymbol{\tau}^{\dev}[\mathbf{w}])$ with $\tau^{\dev}[\mathbf{w}]_{ij} = \eta_{ijab}\partial_bw_a$ (a vector), the second the divergence of $\Theta\boldsymbol{\tau}^{\dev}$ times a scalar (a vector), the third the double contraction $-\Theta\,\boldsymbol{\tau}^{\dev}:\nabla\mathbf{w}$ (a scalar), and the fourth a multiplication.
+
 The construction is that of the viscosity with $A^{(e)}$ replaced by $A^{(K)}$ and $T\eta^0$ by $\Theta\eta$. (a) The columns are $(\mathcal{D}_{\mathbf{m}}\mathbf{w})_{ab} = \partial_bw_a$ and $(\mathcal{D}_K\phi)_{ab} = -\phi\,\partial_bv_a$. (b) Their adjoints are $(\mathcal{D}_{\mathbf{m}}^*\mathbf{G})_i = -\partial_jG_{ij}$ and $\mathcal{D}_K^*\mathbf{G} = -G_{ab}\partial_bv_a$. (c) Moving the derivative off $B^{(\mathbf{m})}$ in \eqref{eq:bilinear_Mturb} by parts and using $\eta_{ijab} = \eta_{abij}$, the entries are, in the ordering $(\rho, \mathbf{m}, e, K)$,
 \begin{equation}
 M_{\mathrm{turb}} = \begin{pmatrix}
@@ -608,6 +652,14 @@ The force is $\mathcal{F}_{ab} = 0 - \frac1\Theta\partial_bv_a$. Then
 \left(M_{\mathrm{turb}}\fd{S}{x}\right)_{K} &= \Theta\,\eta_{ijab}(\partial_j v_i)(\partial_b v_a)\,\tfrac{1}{\Theta} = \boldsymbol{\tau}^{\dev}:\nabla\mathbf{v} = 2\mu_t|\mathbf{D}^{\dev}|^2 =: P_s \ge 0 .
 \end{align}
 The weight $\Theta\eta$ makes $\Theta$ cancel. The entropy production is $\int_\Omega P_s/\Theta\,dV \ge 0$. It is the entropy gained by the turbulent subsystem.
+
+\paragraph{Shear-flow example.}
+For a horizontal shear flow $\mathbf{v} = (u(z), 0, 0)$ the only non-zero gradient is $\partial_3v_1 = u'$, so $\tau^{\dev}_{13} = \tau^{\dev}_{31} = \mu_tu'$ and all other components vanish. Then
+\[
+\Big(M_{\mathrm{turb}}\fd{S}{x}\Big)_{m_1} = \partial_3\tau^{\dev}_{13} = \partial_z(\mu_t\,\partial_zu), \qquad
+P_s = \tau^{\dev}_{13}\,\partial_3v_1 = \mu_t\,u'^2 ,
+\]
+the momentum diffusion and shear production of the boundary-layer column (Section~\ref{sec:column}) with $K_m = \mu_t/\rho$. The kinetic energy lost by the mean flow, $u\,\partial_z(\mu_tu') = \partial_z(u\mu_tu') - \mu_tu'^2$, is a divergence minus exactly $P_s$.
 
 \subsection{Cascade to Heat: $M_{\mathrm{diss}}$}
 \label{sec:Mdiss}
@@ -1039,6 +1091,15 @@ For a symmetric, positive semidefinite $2\times2$ weight $\mathbb{W}$, set
 \label{eq:Mmix}
 \end{equation}
 
+\paragraph{What the products mean.}
+Each of $\mathcal{D}_\sigma A$ and $\mathcal{D}_qA$ is a vector field: $\nabla A^{(e)}$ and $\nabla(A^{(w)} - A^{(d)})$ are gradients of scalars, and $T\upsilon_\sigma\nabla p\,(A^{(e)} - A^{(K)})$ is the vector $\nabla p$ times scalars. Together they form a pair of vectors, a $2\times3$ array with one index $r \in \{\sigma, q\}$ for the channel and one Cartesian index. The weight $\mathbb{W}$ acts only on the channel index, $(\mathbb{W}\mathbf{Y})_r = \sum_s\mathbb{W}_{rs}\mathbf{Y}_s$ for a pair $\mathbf{Y} = (\mathbf{Y}_\sigma, \mathbf{Y}_q)$, and the dot in \eqref{eq:Mmix} contracts the Cartesian index:
+\[
+\begin{pmatrix}\mathcal{D}_\sigma B \\ \mathcal{D}_q B\end{pmatrix}^{\!T}\mathbb{W}\begin{pmatrix}\mathcal{D}_\sigma A \\ \mathcal{D}_q A\end{pmatrix}
+= \sum_{r,s\in\{\sigma,q\}}\mathbb{W}_{rs}\,(\mathcal{D}_rB)\cdot(\mathcal{D}_sA)
+= \sum_{r,s}\mathbb{W}_{rs}\,(\mathcal{D}_rB)_j\,(\mathcal{D}_sA)_j .
+\]
+The three kinds of terms in the maps have a physical meaning, which becomes visible when $\delta S/\delta x$ is inserted (Section~\ref{sec:comp_buoy}): $T^2\nabla A^{(e)}$ and $\Delta\mu T\nabla A^{(e)}$ produce the enthalpy flux, $T\nabla(A^{(w)} - A^{(d)})$ exchanges water against dry air without net mass flux, and $T\upsilon\nabla p\,(A^{(e)} - A^{(K)})$ transfers energy between $e$ and $K$ through the pressure work of the turbulent drift. The factor $(A^{(e)} - A^{(K)})$ is what makes this transfer energy-neutral: it vanishes for $A = \delta E/\delta x$.
+
 \begin{proposition}[Degeneracy]
 $M_{\mathrm{mix}}\,\delta E/\delta x = 0$ for any equation of state, with or without condensate.
 \end{proposition}
@@ -1072,7 +1133,7 @@ $\mathbf{b}$ is a pair of scalars, $\mathbf{a}$ a pair of vectors. Then $(\mathc
 \mathcal{C}_K^*\mathbf{Y} = -\mathbf{a}^T\mathbf{Y} .
 \end{equation}
 
-(c) With the symmetric weight $\mathbb{W}$ and \eqref{eq:Mblocks}, $M_{\alpha\beta} = \mathcal{C}_\alpha^*\mathbb{W}\mathcal{C}_\beta$. Introduce the scalar, vector and scalar coefficients
+(c) With the symmetric weight $\mathbb{W}$ and \eqref{eq:Mblocks}, $M_{\alpha\beta} = \mathcal{C}_\alpha^*\mathbb{W}\mathcal{C}_\beta$. The products of pairs with $\mathbb{W}$ in between are sums over the channel index, $\mathbf{b}^T\mathbb{W}\mathbf{a} = \sum_{r,s}b_r\mathbb{W}_{rs}\mathbf{a}_s$: a pair of scalars times a pair of scalars gives a scalar, a pair of scalars times a pair of vectors a vector, and a pair of vectors times a pair of vectors (with the Cartesian dot product) a scalar. For example, $\mathcal{C}_e^*\mathbb{W}\mathcal{C}_K\phi = \big(-\nabla\cdot(\mathbf{b}^T\,\cdot) + \mathbf{a}^T\,\cdot\big)\big(-\mathbb{W}\mathbf{a}\phi\big) = \nabla\cdot(\mathbf{b}^T\mathbb{W}\mathbf{a}\,\phi) - \mathbf{a}^T\mathbb{W}\mathbf{a}\,\phi$. Introduce the scalar, vector and scalar coefficients
 \begin{gather}
 w_{qq} = \mathbf{e}_q^T\mathbb{W}\mathbf{e}_q = \mathbb{W}_{qq}, \qquad
 \beta_q = \mathbf{e}_q^T\mathbb{W}\mathbf{b}, \qquad
@@ -1124,7 +1185,20 @@ w_{qq} = \frac{\rho K_s}{T}(\mathbb{H}^{-1})_{qq}, \quad
 \gamma = \rho K_sT\,\boldsymbol{\upsilon}^T\mathbb{H}^{-1}\boldsymbol{\upsilon}\,|\nabla p|^2, \quad
 \boldsymbol{\upsilon} = \begin{pmatrix}\upsilon_\sigma\\ \upsilon_q\end{pmatrix}.
 \end{gather}
-For the dry ideal gas ($\mathbb{H} = T/c_p$, $\upsilon_\sigma = 1/(\rho c_p)$, no water) only the $(e, K)$ block remains, with $\beta = \rho K_Hc_pT^2$, $\boldsymbol{\alpha} = K_HT\nabla p$ and $\gamma = K_H|\nabla p|^2/(\rho c_p)$:
+\paragraph{Worked example: dry air.}
+Without water only the channel $\sigma$ remains, and all pairs become single quantities: $\mathbf{b} = T^2$, $\mathbf{a} = T\upsilon_\sigma\nabla p$ and $\mathbb{W} = W_{\sigma\sigma}$. For the ideal gas, $h = c_pT$ at fixed composition gives $\mathbb{H} = h_{\sigma\sigma} = (\partial T/\partial\sigma)_p = T/c_p$ and $\upsilon_\sigma = (\partial T/\partial p)_\sigma = 1/(\rho c_p)$ (from $T \propto p^{R/c_p}$ at fixed $\sigma$). The closure weight is $W_{\sigma\sigma} = (\rho K_H/T)\,\mathbb{H}^{-1} = \rho K_Hc_p/T^2$. Step by step,
+\[
+\beta = b\,W_{\sigma\sigma}\,b = T^2\cdot\frac{\rho K_Hc_p}{T^2}\cdot T^2 = \rho K_Hc_pT^2, \qquad
+\boldsymbol{\alpha} = b\,W_{\sigma\sigma}\,\mathbf{a} = T^2\cdot\frac{\rho K_Hc_p}{T^2}\cdot\frac{T\nabla p}{\rho c_p} = K_HT\nabla p,
+\]
+\[
+\gamma = \mathbf{a}\cdot W_{\sigma\sigma}\,\mathbf{a} = \frac{T^2|\nabla p|^2}{\rho^2c_p^2}\cdot\frac{\rho K_Hc_p}{T^2} = \frac{K_H|\nabla p|^2}{\rho c_p} .
+\]
+The force is $\mathcal{F}_\sigma = \mathcal{D}_\sigma\,\delta S/\delta x = -\nabla T + \upsilon_\sigma\nabla p - (T/\Theta)\upsilon_\sigma\nabla p$; with $\nabla T = (T/c_p)\nabla\sigma + \nabla p/(\rho c_p)$ the pressure terms cancel, and for $\Theta\to\infty$, $\mathcal{F}_\sigma = -(T/c_p)\nabla\sigma$. Then $\mathbf{F}_\sigma = W_{\sigma\sigma}\mathcal{F}_\sigma = -(\rho K_H/T)\nabla\sigma$, the entropy flux $\mathbf{J}_\sigma = T\mathbf{F}_\sigma = -\rho K_H\nabla\sigma$, and with $d\sigma = c_p\,d\theta/\theta$ the heat flux $\rho\overline{w'\theta'} = (\theta/c_p)J_{\sigma,z} = -\rho K_H\partial_z\theta$. The drift velocity is $\mathbf{v}_d = \upsilon_\sigma\mathbf{J}_\sigma = -(K_H/c_p)\nabla\sigma$, and the buoyant production in hydrostatic balance, $\nabla p = -\rho g\hat{\mathbf{z}}$,
+\[
+P_b = -\mathbf{v}_d\cdot\nabla p = \frac{K_H}{c_p}\nabla\sigma\cdot\nabla p = -\rho\,\frac{g}{\theta}\,K_H\,\partial_z\theta = \rho\,\frac{g}{\theta}\,\overline{w'\theta'} .
+\]
+In operator form only the $(e, K)$ block of $M_{\mathrm{mix}}$ remains:
 \begin{equation}
 \begin{aligned}
 M_{ee}^{\mathrm{dry}}\phi &= -\nabla\cdot\big(\rho K_Hc_pT^2\nabla\phi + K_HT\nabla p\,\phi\big) + K_HT\nabla p\cdot\nabla\phi + \frac{K_H|\nabla p|^2}{\rho c_p}\phi, \\
@@ -1134,7 +1208,7 @@ M_{KK}^{\mathrm{dry}}\phi &= \frac{K_H|\nabla p|^2}{\rho c_p}\phi
 \end{aligned}
 \label{eq:Mmix_dry}
 \end{equation}
-in the $(e, K)$ block. Applied to $\delta S/\delta x$ with $\nabla T = (T/c_p)\nabla\sigma + \nabla p/(\rho c_p)$ and $\Theta\to\infty$, the $K$ row gives $-K_HT\nabla p\cdot\nabla\frac1T - \frac{K_H|\nabla p|^2}{\rho c_pT} = \frac{K_H}{c_p}\nabla p\cdot\nabla\sigma = P_b$. This is the operator behind the dry buoyancy production of Section~\ref{sec:comp_buoy}.
+Applied to $\delta S/\delta x$ with $\nabla T = (T/c_p)\nabla\sigma + \nabla p/(\rho c_p)$ and $\Theta\to\infty$, the $K$ row gives $-K_HT\nabla p\cdot\nabla\frac1T - \frac{K_H|\nabla p|^2}{\rho c_pT} = \frac{K_H}{c_p}\nabla p\cdot\nabla\sigma = P_b$. This is the operator behind the dry buoyancy production of Section~\ref{sec:comp_buoy}.
 
 \subsubsection{Thermodynamic Forces}
 Insert \eqref{eq:dS_atm}. In $\mathcal{D}_\sigma$: $T^2\nabla(1/T) = -\nabla T$. In $\mathcal{D}_q$: $A^{(w)} - A^{(d)} = -\Delta\mu/T$, and
