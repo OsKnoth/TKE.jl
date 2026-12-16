@@ -93,3 +93,15 @@ BOMEX, hours 3–6 (energy, water and mass conserved to round-off):
 With EDMF the environment stays unsaturated and the cloud is the updraft; the result is independent
 of Δt, Δz and τ_c. The subcloud layer becomes 0.5–0.8 K too warm and too dry (cloud-base mass flux
 about twice the LES value); the calibration of a_u and β is open.
+
+## Further moist cases
+
+| case | call | result (k–ε) |
+|---|---|---|
+| DYCOMS-II RF01 stratocumulus (Stevens et al. 2005), idealized longwave radiation | `run_mzscm(dycoms_params(), dycoms_rf01())` | deck persists, LWP 48–61 g/m², cloud 490–850 m, entrainment 3–4 mm/s |
+| Convective boundary layer (Soares et al. 2004) | `run_mzscm(soares_params(), soares())` | z_i 1375 → 2450 m in 8 h; EDMF reduces the superadiabatic mixed-layer gradient from −1.9e-4 to −1.3e-4 K/m; entrainment ratio ≈ 0.5 (too large) |
+| Radiation fog: humid GABLS1, saturated cooling surface | `run_mzscm(gabls1(sfc_implicit = :explicit), gabls1_fog())` | fog fills the 230 m stable layer, LWP 33–40 g/m² after 9 h; evaporation first, dew after about 3 h |
+
+Energy and water close to round-off in all cases. In DYCOMS the surface-driven EDMF updraft
+evaporates the deck: it accelerates through the radiatively cooled cloud layer and carries about
+70 W/m² into the top cell. Stratocumulus needs cloud-top downdrafts, so EDMF is off by default there.

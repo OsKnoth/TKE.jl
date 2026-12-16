@@ -1009,6 +1009,73 @@ The remaining bias is in the subcloud layer, which becomes 0.5--0.8\,K too warm 
 dry, so the cloud base rises from 600 to 760\,m; the cloud-base mass flux (0.06\,kg/(m$^2$s)) is about
 twice the LES value. The calibration of $a_u$ and $\beta$ in the subcloud layer is open.
 
+\subsection{Stratocumulus, convective boundary layer and fog}
+
+Three further cases use the same column; their budgets close to round-off as in BOMEX
+(energy $\le 2\cdot10^{-11}$ of the surface input, water $\le 10^{-13}$ of the content).
+
+\paragraph{DYCOMS-II RF01} \cite{Stevens2005} (nocturnal marine stratocumulus, 4\,h, 1500\,m,
+$\Delta z = 10$\,m, $\Delta t = 5$\,s): $\theta_l = 289$\,K and $q_t = 9$\,g/kg below the inversion at
+840\,m, $\theta_l = 297.5 + (z - 840)^{1/3}$, $q_t = 1.5$\,g/kg above; surface fluxes 15 and 115\,W/m$^2$,
+$u_* = 0.25$\,m/s, subsidence $-Dz$ with $D = 3.75\cdot10^{-6}$\,s$^{-1}$, $f = 7.62\cdot10^{-5}$\,s$^{-1}$, and
+the idealized longwave flux
+\begin{equation}
+F = F_0e^{-Q(z,\infty)} + F_1e^{-Q(0,z)} + \rho_ic_pD\alpha_z\Big[\tfrac14(z - z_i)^{4/3} + z_i(z - z_i)^{1/3}\Big]_{z > z_i},
+\qquad Q(a, b) = \kappa\int_a^b\rho_c\,dz ,
+\end{equation}
+$F_0 = 70$, $F_1 = 22$\,W/m$^2$, $\kappa = 85$\,m$^2$/kg, $\alpha_z = 1$\,m$^{-4/3}$, $z_i$ the highest level with
+$q_t \ge 8$\,g/kg. Its divergence changes $E$ and is part of the recorded forcing. With eddy
+diffusion the deck persists (Table~\ref{tab:cases}): LWP 48--61\,g/m$^2$ in hours 2--4, cloud between
+490 and 850\,m, and an entrainment velocity $w_e = \dot z_i + Dz_i \approx 3$--$4$\,mm/s, independent of
+$\Delta z$ (10 or 20\,m) and $\Delta t$ (5 or 10\,s); \cite{Stevens2005} derived about 4\,mm/s from the
+observations. With the surface-driven EDMF updraft the deck evaporates within two hours. The updraft
+condenses and accelerates through the cloud layer, whose top is cooled by the radiation; at cloud
+top it is about 1.5\,K warmer than the grid mean and carries about 70\,W/m$^2$ of heat into the top
+cell, which cancels the cloud-top cooling that drives the deck. Stratocumulus turbulence is driven
+from cloud top; an updraft-only mass flux overestimates the transport, and cloud-top downdrafts
+would be needed. EDMF is therefore off by default in \texttt{dycoms\_rf01}.
+
+\paragraph{Convective boundary layer} of \cite{Soares2004}, the reference case of EDMF (8\,h, 3000\,m,
+$\Delta z = 25$\,m): $\theta = 300$\,K up to 1350\,m and 2\,K/km above, $q_t = 5$\,g/kg decreasing with height,
+$\overline{w'\theta'}_0 = 0.06$\,K\,m/s, $\overline{w'q'}_0 = 2.5\cdot10^{-5}$\,m/s, $u_* = 0.28$\,m/s, no wind.
+The boundary layer grows from 1375 to 2450\,m with and without EDMF. The mixed layer is slightly
+superadiabatic with eddy diffusion alone ($\partial_z\theta_\rho = -1.9\cdot10^{-4}$\,K/m between 200 and
+800\,m); EDMF ($M_{\max} = 0.11$\,kg/(m$^2$s)) reduces this to $-1.3\cdot10^{-4}$\,K/m. The mixed layer
+warms by 1.3\,K in 8\,h, against 0.9\,K from the surface flux alone over the mean depth: the
+entrainment ratio is about 0.5 instead of the usual 0.2, so the $k$--$\varepsilon$ column over-entrains
+in convective conditions.
+
+\paragraph{Radiation fog.} GABLS1 with humid air (relative humidity 95 or 98\,\% of the initial
+temperature) and a saturated cooling surface: Monin--Obukhov moisture flux with the same $\psi_h$ as
+the heat flux, $\overline{w'q'}_0 = -u_*\kappa(q_{v,1} - q_s(T_s))/(\ln(z_1/z_0) - \psi_h)$, no EDMF. Fog forms
+at the ground within the first hours and fills the stable boundary layer (about 230\,m) with
+LWP 33--40\,g/m$^2$ after 9\,h. The saturated surface first evaporates into the subsaturated air;
+after about 3\,h the surface is cold enough for dew, and from 6.5\,h on the accumulated surface water
+flux is downward ($-9$\,g/m$^2$ after 9\,h). $u_*$ is that of the dry
+case; the boundary-layer depth drops from 221 to about 200\,m.
+
+\begin{table}[ht]
+\centering
+\caption{Further moist cases ($k$--$\varepsilon$). DYCOMS: hours 2/3/4; $w_e$ from $z_i$ between hours
+1 and 4. Soares: $z_i$ at the largest $\theta_\rho$ gradient after 8\,h. Fog: after 9\,h.}
+\label{tab:cases}
+\small
+\begin{tabular}{llcl}
+\toprule
+case & run & LWP [g/m$^2$] & further \\
+\midrule
+DYCOMS RF01 & $\Delta z = 10$\,m & 47.5 / 54.1 / 60.8 & cloud 490--850\,m, $w_e = 4.0$\,mm/s \\
+ & $\Delta z = 20$\,m & 49.0 / 55.4 / 62.5 & cloud 480--840\,m, $w_e = 3.1$\,mm/s \\
+ & mixing length & 32.0 / 48.8 / 49.2 & cloud 590--830\,m, $w_e \approx 0$ \\
+ & EDMF & 0 / 0 / 0 & deck evaporated, $w_e = 6.8$\,mm/s \\
+Soares & EDMF & -- & $z_i = 2450$\,m, $\partial_z\theta_\rho = -1.3\cdot10^{-4}$\,K/m \\
+ & eddy diffusion & -- & $z_i = 2425$\,m, $\partial_z\theta_\rho = -1.9\cdot10^{-4}$\,K/m \\
+GABLS1 fog & RH 95\,\% & 32.5 & fog 0--231\,m, $u_* = 0.287$, $h = 203$\,m \\
+ & RH 98\,\% & 39.8 & fog 0--231\,m, $u_* = 0.286$, $h = 201$\,m \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 % ==============================================================================
 \section{Implementation}
 % ==============================================================================
@@ -1025,7 +1092,10 @@ run_scm(gabls1(closure = :mixing_length))   # mixing-length closure
 run_scm(gabls1(nz = 256, c_S = 1e-26))      # dz = 1.5625 m, with gamma
 run_zscm(gabls1())                          # compressible column on fixed heights
 run_zscm(gabls1(); zf = zfaces)             # stretched grid
-run_mzscm(bomex_params(), bomex())          # moist column, BOMEX
+run_mzscm(bomex_params(), bomex())          # moist column, BOMEX (EDMF)
+run_mzscm(dycoms_params(), dycoms_rf01())   # stratocumulus with longwave radiation
+run_mzscm(soares_params(), soares())        # convective boundary layer, EDMF
+run_mzscm(gabls1(sfc_implicit = :explicit), gabls1_fog())   # radiation fog
 \end{verbatim}
 All parameters are keyword arguments of \texttt{gabls1}; \texttt{closure} selects the closure,
 \texttt{w\_impl} the implicitness and \texttt{sfc\_implicit} the surface fluxes
@@ -1203,6 +1273,17 @@ Siebesma, A.~P., C.~S. Bretherton, A.~Brown, A.~Chlond, J.~Cuxart, P.~G. Duynker
 M.~Khairoutdinov, D.~Lewellen, C.-H. Moeng, E.~Sanchez, B.~Stevens and D.~E. Stevens, 2003: A large
 eddy simulation intercomparison study of shallow cumulus convection. \textit{J. Atmos. Sci.}, 60,
 1201--1219.
+
+\bibitem{Soares2004}
+Soares, P.~M.~M., P.~M.~A. Miranda, A.~P. Siebesma and J.~Teixeira, 2004: An eddy-diffusivity/mass-flux
+parametrization for dry and shallow cumulus convection. \textit{Quart. J. Roy. Meteor. Soc.}, 130,
+3365--3383.
+
+\bibitem{Stevens2005}
+Stevens, B., C.-H. Moeng, A.~S. Ackerman, C.~S. Bretherton, A.~Chlond, S.~de Roode, J.~Edwards,
+J.-C. Golaz, H.~Jiang, M.~Khairoutdinov, M.~P. Kirkpatrick, D.~C. Lewellen, A.~Lock, F.~M\"uller,
+D.~E. Stevens, E.~Whelan and P.~Zhu, 2005: Evaluation of large-eddy simulations via observations of
+nocturnal marine stratocumulus. \textit{Mon. Wea. Rev.}, 133, 1443--1462.
 
 \end{thebibliography}
 \end{document}

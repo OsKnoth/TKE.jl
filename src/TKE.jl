@@ -18,6 +18,7 @@ using Printf
 export Params, gabls1, Grid, State, init_state, run_scm, step!,
        ZGrid, ZState, init_zstate, run_zscm, zstep!,
        MoistCase, MZState, bomex, bomex_params, gabls1_moist, init_mzstate, run_mzscm, mzstep!,
+       dycoms_rf01, dycoms_params, soares, soares_params, gabls1_fog,
        write_profiles, write_timeseries, summary_table
 
 include("params.jl")

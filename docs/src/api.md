@@ -80,6 +80,13 @@ TKE.plume_condense
 TKE.fbsolve
 TKE.sigma_p
 TKE.T_of_sigma
+dycoms_rf01
+dycoms_params
+soares
+soares_params
+gabls1_fog
+TKE.dycoms_radiation
+TKE.inversion_height
 TKE.summary_table
 write_profiles
 write_timeseries

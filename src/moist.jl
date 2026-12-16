@@ -31,7 +31,7 @@ the initial profiles and the forcing of a moist column case. Surface `sfc = :pre
 fluxes `wth0` [K m/s], `wq0` [m/s] and friction velocity `ustar`) or `sfc = :most` (Monin–Obukhov
 with the density potential temperature of the first level and `theta_s(t)`, no evaporation).
 """
-Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11}
+Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     Rv::Float64 = 461.5
     cpv::Float64 = 1846.0
     cl::Float64 = 4219.0
@@ -65,6 +65,11 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11}
     a_b::Float64 = 1.0              # updraft velocity: d(w_u²/2)/dz = a_b B - b_w ε w_u²
     b_w::Float64 = 2.0
     det_c::Float64 = 2e-3           # net detrainment of the cloudy updraft, ∂z ln M = -det_c [1/m]
+    # surface heat fluxes in W/m² (sfc = :prescribed; NaN: use wth0, wq0)
+    shf::Float64 = NaN
+    lhf::Float64 = NaN
+    moist_sfc::Bool = false         # sfc = :most: evaporation/dew to a saturated surface at θ_s
+    radiation::F12 = nothing        # (p, mc, g, st) -> net upward radiative flux at the faces [W/m²]
 end
 
 """
@@ -85,6 +90,84 @@ function bomex(; edmf::Bool = true, kw...)
                      w_ls = wls, dthdt_rad = rad, dqdt_ls = dq, sfc = :prescribed, wth0 = 8e-3,
                      wq0 = 5.2e-5, ustar = 0.28, theta_s = t -> 300.4, theta_l = θl, q_t = qt, u0 = u,
                      v0 = z -> 0.0, tke0 = z -> max(1 - z / 3000, 0.0), edmf, kw...)
+end
+
+"""
+Idealized longwave radiation of DYCOMS-II (Stevens et al. 2005), net upward flux at the faces:
+`F = F0 exp(-Q(z,∞)) + F1 exp(-Q(0,z)) + ρ_i c_p D α_z ((z - z_i)^(4/3)/4 + z_i (z - z_i)^(1/3))`,
+`Q = κ ∫ρ_c dz`, the last term above the inversion `z_i` (highest level with q_t ≥ 8 g/kg).
+"""
+function dycoms_radiation(p::Params, mc::MoistCase, g::ZGrid, st;
+                          F0 = 70.0, F1 = 22.0, κ = 85.0, D = 3.75e-6, αz = 1.0)
+    nz = g.nz
+    Qb = zeros(nz + 1)
+    for i in 1:nz
+        Qb[i+1] = Qb[i] + κ * st.rc[i] * g.dz[i]
+    end
+    k = findlast(i -> (st.rv[i] + st.rc[i]) / st.rho[i] >= 8e-3, 1:nz)
+    zi, ρi = k === nothing ? (g.zc[1], st.rho[1]) : (g.zc[k], st.rho[k])
+    F = zeros(nz + 1)
+    for f in 1:nz+1
+        z = g.zf[f]
+        F[f] = F0 * exp(-(Qb[end] - Qb[f])) + F1 * exp(-Qb[f])
+        z > zi && (F[f] += ρi * p.cp * D * αz * (cbrt(z - zi)^4 / 4 + zi * cbrt(z - zi)))
+    end
+    return F
+end
+
+"""Inversion height of DYCOMS: highest cell centre with q_t ≥ 8 g/kg [m]."""
+function inversion_height(g::ZGrid, st; q = 8e-3)
+    k = findlast(i -> (st.rv[i] + st.rc[i]) / st.rho[i] >= q, 1:g.nz)
+    return k === nothing ? NaN : g.zc[k]
+end
+
+"""
+DYCOMS-II RF01 (Stevens et al. 2005): nocturnal marine stratocumulus, 4 h, prescribed surface
+fluxes 15 and 115 W/m², u* = 0.25 m/s, subsidence D z, idealized longwave radiation, f = 7.62e-5.
+"""
+function dycoms_rf01(; edmf::Bool = false, kw...)
+    D = 3.75e-6
+    θl(z) = z <= 840 ? 289.0 : 297.5 + cbrt(z - 840)
+    qt(z) = z <= 840 ? 9e-3 : 1.5e-3
+    return MoistCase(; p_s = 1.0178e5, f = 7.62e-5, ug = z -> 7.0, vg = z -> -5.5, w_ls = z -> -D * z,
+                     sfc = :prescribed, shf = 15.0, lhf = 115.0, ustar = 0.25, theta_l = θl, q_t = qt,
+                     u0 = z -> 7.0, v0 = z -> -5.5, tke0 = z -> z <= 800 ? 1 - z / 1000 : 0.0,
+                     radiation = dycoms_radiation, edmf, kw...)
+end
+"""Parameters of DYCOMS-II RF01 for the column: 1500 m, Δz = 10 m, Δt = 5 s, 4 h."""
+dycoms_params(; kw...) = Params(; H = 1500.0, nz = 150, dt = 5.0, t_end = 4 * 3600.0, dt_diag = 300.0, kw...)
+
+"""
+Convective boundary layer of Soares et al. (2004), the reference case of EDMF: θ = 300 K up to 1350 m,
+2 K/km above, surface fluxes <w'θ'> = 0.06 K m/s and <w'q'> = 2.5e-5 m/s, u* = 0.28 m/s, no wind, 8 h.
+"""
+function soares(; edmf::Bool = true, kw...)
+    θl(z) = z <= 1350 ? 300.0 : 300.0 + 2e-3 * (z - 1350)
+    qt(z) = z <= 1350 ? 5e-3 - 3.7e-7 * z : 5e-3 - 3.7e-7 * 1350 - 9.4e-7 * (z - 1350)
+    return MoistCase(; p_s = 1.0e5, f = 0.0, ug = z -> 0.01, vg = z -> 0.0, sfc = :prescribed,
+                     wth0 = 0.06, wq0 = 2.5e-5, ustar = 0.28, theta_l = θl, q_t = qt, u0 = z -> 0.01,
+                     tke0 = z -> z <= 1600 ? 0.1 * 1.46^2 * (1 - z / 1600) : 0.0, edmf, kw...)
+end
+"""Parameters of the Soares case: 3000 m, Δz = 25 m, Δt = 10 s, 8 h."""
+soares_params(; kw...) = Params(; H = 3000.0, nz = 120, dt = 10.0, t_end = 8 * 3600.0, dt_diag = 600.0, kw...)
+
+"""
+Radiation fog in the GABLS1 set-up: GABLS1 with humid air (relative humidity `rh` of the initial
+temperature) and a saturated cooling surface (dew); no EDMF.
+"""
+function gabls1_fog(p::Params = gabls1(); rh = 0.97)
+    mc0 = gabls1_moist(p)
+    κ = p.Rd / p.cp
+    qt(z) = begin
+        θ = theta_init(z)
+        pr = p.p_s * (1 - p.g * z / (p.cp * θ))^(1 / κ)   # dry adiabatic estimate of p(z)
+        T = θ * (pr / p.p00)^κ
+        rh * esat(mc0, T) * p.Rd / (mc0.Rv * pr)
+    end
+    return MoistCase(; p_s = p.p_s, f = p.f, ug = z -> p.Ug, vg = z -> p.Vg, sfc = :most, moist_sfc = true,
+                     theta_s = t -> p.theta_sfc0 + p.cooling * t, theta_l = theta_init, q_t = qt,
+                     u0 = z -> p.Ug, v0 = z -> p.Vg,
+                     tke0 = z -> z <= 250.0 ? 0.4 * (1.0 - z / 250.0)^p.tke0_exp : 0.0)
 end
 
 """Parameters of BOMEX for the column: 3000 m, Δz = 40 m, Δt = 10 s, 6 h."""
@@ -549,9 +632,16 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     # surface fluxes
     Fu = Fv = Ru = Rv = 0.0
     if mc.sfc === :most
-        ustar, _, tau_x, tau_y, wth, zeta = most_fluxes(p, g.zc[1], st.u[1], st.v[1], st.theta[1], mc.theta_s(st.t))
+        θs = mc.theta_s(st.t)
+        ustar, _, tau_x, tau_y, wth, zeta = most_fluxes(p, g.zc[1], st.u[1], st.v[1], st.theta[1], θs)
         Fu, Fv = rho_s * tau_x, rho_s * tau_y
         wq = 0.0
+        if mc.moist_sfc                                # saturated surface, same ψ_h as the heat flux
+            Tsf = θs * Πs
+            qs = esat(mc, Tsf) * p.Rd / (mc.Rv * ps)   # q_v of saturated air at the ground (q_d ≈ 1)
+            ψh = zeta >= 0 ? -p.beta_h * zeta : 2.0 * log(0.5 * (1.0 + sqrt(1.0 - 16.0 * zeta)))
+            wq = -ustar * p.kappa * (st.rv[1] / st.rho[1] - qs) / max(log(g.zc[1] / p.z0) - ψh, 0.5)
+        end
     else
         ustar, wth, wq = mc.ustar, mc.wth0, mc.wq0
         Ru = Rv = rho_s * ustar^2 / max(hypot(st.u[1], st.v[1]), 0.1)
@@ -560,6 +650,10 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     Ts = mc.sfc === :most ? mc.theta_s(st.t) * Πs : cf[1].T
     Es = rho_s * wq                                    # surface water flux [kg/(m² s)]
     Hs = rho_s * cf[1].cpm * Πs * wth                  # sensible heat flux [W/m²]
+    if mc.sfc === :prescribed && !isnan(mc.shf)
+        Hs = mc.shf
+        Es = mc.lhf / (mc.L0 + (mc.cpv - mc.cl) * (Ts - mc.T0))
+    end
     Jh0 = Hs + (mc.L0 + (mc.cpv - p.cp) * (Ts - mc.T0)) * Es
     Jσ0 = (Jh0 - cf[1].Δμv * Es) / cf[1].T
     vd0 = cf[1].υσ * Jσ0 + cf[1].υv * Es
@@ -698,6 +792,12 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
             st.E[i] = ie_moist(p, mc, T, ρd, st.rv[i], st.rc[i])
         end
     end
+    if mc.radiation !== nothing                        # radiative flux divergence
+        Frad = mc.radiation(p, mc, g, st)
+        for i in 1:nz
+            st.E[i] -= dt * (Frad[i+1] - Frad[i]) / g.dz[i]
+        end
+    end
     Fext = sum(g.dz .* st.E) - IE0
     Fw = sum(g.dz .* (st.rv .+ st.rc)) - Wt0
 
@@ -824,7 +924,7 @@ function run_mzscm(p::Params = bomex_params(), mc::MoistCase = bomex(); zf = not
                        qcmax = maximum(st.rc ./ st.rho), h = bl_depth(g, tau), p_s = d.ps,
                        KE = e.KE, KEw = e.KEw, TKE = e.TKE, IE = e.IE, PE = e.PE, E = e.E, Wt = e.Wt,
                        wmax = d.wmax, iters = d.iters, W = W, Q = Q, Fext = Fext, clip = clip, Qnum = Qnum,
-                       res = e.E - e0.E - W - Q - Fext - clip, resw = e.Wt - e0.Wt - Qw - Fw, dM = e.M - e0.M))
+                       Qw = Qw, res = e.E - e0.E - W - Q - Fext - clip, resw = e.Wt - e0.Wt - Qw - Fw, dM = e.M - e0.M))
         end
         if n % nhour == 0
             hr = n ÷ nhour

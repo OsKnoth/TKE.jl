@@ -23,6 +23,9 @@ TKE.summary_table(r)                         # last-hour means of u*, <w'θ'>₀
 run_scm(gabls1(closure = :mixing_length))    # 1.5-order mixing-length closure
 run_zscm(gabls1())                           # compressible column on fixed heights (see below)
 run_mzscm(bomex_params(), bomex())           # moist column (ρ, ρ_v, ρ_c, ρe), BOMEX
+run_mzscm(dycoms_params(), dycoms_rf01())    # stratocumulus with longwave radiation
+run_mzscm(soares_params(), soares())         # convective boundary layer (EDMF)
+run_mzscm(gabls1(sfc_implicit = :explicit), gabls1_fog())   # radiation fog
 ```
 
 A second model, `run_zscm`, is the vertical column of a fully compressible 3D finite-volume model

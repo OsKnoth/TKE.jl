@@ -232,4 +232,30 @@ using LinearAlgebra
         rg = run_mzscm(pg, gabls1_moist(pg); verbose = false)
         @test rg.ts[end].Mmax == 0
     end
+
+    @testset "moist z column: DYCOMS-II RF01, Soares, GABLS1 fog" begin
+        # stratocumulus with the idealized longwave radiation (eddy diffusion)
+        r = run_mzscm(dycoms_params(; nz = 75, dt = 10.0, t_end = 3600.0), dycoms_rf01(); verbose = false)
+        a = r.ts[end]
+        @test abs(a.res) < 1e-10 * abs(a.Q)
+        @test abs(a.resw) < 1e-11 * a.Wt
+        @test a.lwp > 0.02
+        @test 780 < TKE.inversion_height(r.g, r.state) < 880
+        F = TKE.dycoms_radiation(r.p, r.mc, r.g, r.state)
+        @test F[end] > F[1]                                 # net longwave loss of the column
+        # convective boundary layer with EDMF
+        r = run_mzscm(soares_params(; t_end = 3600.0), soares(); verbose = false)
+        a = r.ts[end]
+        @test abs(a.res) < 1e-11 * abs(a.Q)
+        @test abs(a.resw) < 1e-11 * a.Wt
+        @test a.Mmax > 0
+        # radiation fog in the stable boundary layer, dew at the surface
+        pg = gabls1(; sfc_implicit = :explicit, t_end = 3 * 3600.0)
+        r = run_mzscm(pg, gabls1_fog(pg; rh = 0.98); verbose = false)
+        a = r.ts[end]
+        @test abs(a.res) < 1e-11 * abs(a.Q)
+        @test abs(a.resw) < 1e-11 * a.Wt
+        @test a.lwp > 0
+        @test r.ts[end].Qw < r.ts[end-6].Qw                 # dew has set in (the flux turns downward)
+    end
 end
