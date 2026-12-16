@@ -1,0 +1,690 @@
+# ==========================================================================================
+# Moist compressible column on fixed heights
+# ==========================================================================================
+#
+# State (CutKA with thvar = :energy, and the state of the GENERIC formulation): ρ, ρ_v, ρ_c and the
+# internal energy density E = ρe at the centres (ρ_d = ρ - ρ_v - ρ_c), u, v, k, ε per unit mass, W = ρw
+# at the faces. Rankine–Kirchhoff moist air (ideal dry air and vapour, liquid without volume); latent
+# energy is part of E through the reference energies of the phases. No saturation adjustment: ρ_v and
+# ρ_c are separate and condensation is the Fischer–Burmeister relaxation (the non-equilibrium
+# condensation block of the GENERIC note), integrated implicitly at constant E.
+#
+# Reversible part (off-centred midpoint rule, Newton): mass, vapour, condensate and internal energy
+# are transported with the mass flux W_α and the face values of the midpoint state; the internal
+# energy has the pressure work -p* δw and the momentum the force -δp* - g ρ_f, with p* the pressure of
+# the state at the level α. Summation by parts makes the exchange between kinetic, internal and
+# potential energy exact for every α; the damped kinetic energy (α - 1/2) Σ Δz_f ΔW²/ρ_f heats the
+# cells. Since E is linear in the energy, no discrete gradient is needed.
+#
+# Irreversible part at fixed ρ: momentum, k, ε as in the dry columns; turbulent mixing of the moist
+# entropy σ and of q_v, q_c with one diffusivity (GENERIC M_mix with W = (ρK/T) H⁻¹): fluxes J_σ, j_v,
+# j_c; the internal energy receives -δJ_h + v_d δp with J_h = T J_σ + Δμ_v j_v + Δμ_c j_c, the TKE the
+# pressure work of the drift P_b = -v_d δp, v_d = υ_σ J_σ + υ_v j_v + υ_c j_c (exact frozen-composition
+# coefficients); dissipation heats E by ρ ε Δt. Every energy exchange is written as a difference of
+# the same face quantities, so the column energy changes only by the boundary and forcing terms.
+
+"""
+    MoistCase(; kw...)
+
+Rankine–Kirchhoff constants (dry air from [`Params`](@ref)), the condensation time scale `tau_c`,
+the initial profiles and the forcing of a moist column case. Surface `sfc = :prescribed` (kinematic
+fluxes `wth0` [K m/s], `wq0` [m/s] and friction velocity `ustar`) or `sfc = :most` (Monin–Obukhov
+with the density potential temperature of the first level and `theta_s(t)`, no evaporation).
+"""
+Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11}
+    Rv::Float64 = 461.5
+    cpv::Float64 = 1846.0
+    cl::Float64 = 4219.0
+    L0::Float64 = 2.5008e6
+    T0::Float64 = 273.16
+    e0::Float64 = 611.657
+    tau_c::Float64 = 10.0           # condensation relaxation time [s]
+    p_s::Float64 = 1.015e5          # initial surface pressure [Pa]
+    f::Float64 = 0.376e-4           # Coriolis parameter [1/s]
+    ug::F1 = z -> -10.0 + 1.8e-3 * z
+    vg::F2 = z -> 0.0
+    w_ls::F3 = z -> 0.0             # large-scale vertical velocity [m/s] (subsidence of σ, q_v, q_c)
+    dthdt_rad::F4 = z -> 0.0        # radiative tendency of θ [K/s]
+    dqdt_ls::F5 = z -> 0.0          # large-scale moisture tendency [1/s]
+    sfc::Symbol = :prescribed
+    wth0::Float64 = 8e-3
+    wq0::Float64 = 5.2e-5
+    ustar::Float64 = 0.28
+    theta_s::F6 = t -> 300.4        # surface potential temperature (sfc = :most; T_s of the vapour enthalpy)
+    theta_l::F7 = z -> 300.0        # initial liquid-water potential temperature [K]
+    q_t::F8 = z -> 0.0              # initial total water [kg/kg] (initially all vapour)
+    u0::F9 = z -> 0.0
+    v0::F10 = z -> 0.0
+    tke0::F11 = z -> 0.0
+end
+
+"""
+BOMEX (Siebesma et al. 2003): trade-wind shallow cumulus, 6 h, prescribed surface fluxes,
+subsidence, radiative cooling, moisture sink and geostrophic wind.
+"""
+function bomex(; kw...)
+    lin(z, z1, f1, z2, f2) = f1 + (f2 - f1) * (z - z1) / (z2 - z1)
+    θl(z) = z <= 520 ? 298.7 : z <= 1480 ? lin(z, 520, 298.7, 1480, 302.4) :
+            z <= 2000 ? lin(z, 1480, 302.4, 2000, 308.2) : lin(z, 2000, 308.2, 3000, 311.85)
+    qt(z) = 1e-3 * (z <= 520 ? lin(z, 0, 17.0, 520, 16.3) : z <= 1480 ? lin(z, 520, 16.3, 1480, 10.7) :
+                    z <= 2000 ? lin(z, 1480, 10.7, 2000, 4.2) : lin(z, 2000, 4.2, 3000, 3.0))
+    u(z) = z <= 700 ? -8.75 : -8.75 + 1.8e-3 * (z - 700)
+    wls(z) = z <= 1500 ? -0.0065 * z / 1500 : z <= 2100 ? -0.0065 * (1 - (z - 1500) / 600) : 0.0
+    rad(z) = z <= 1500 ? -2.315e-5 : z <= 2500 ? -2.315e-5 * (1 - (z - 1500) / 1000) : 0.0
+    dq(z) = z <= 300 ? -1.2e-8 : z <= 500 ? -1.2e-8 * (1 - (z - 300) / 200) : 0.0
+    return MoistCase(; p_s = 1.015e5, f = 0.376e-4, ug = z -> -10.0 + 1.8e-3 * z, vg = z -> 0.0,
+                     w_ls = wls, dthdt_rad = rad, dqdt_ls = dq, sfc = :prescribed, wth0 = 8e-3,
+                     wq0 = 5.2e-5, ustar = 0.28, theta_s = t -> 300.4, theta_l = θl, q_t = qt, u0 = u,
+                     v0 = z -> 0.0, tke0 = z -> max(1 - z / 3000, 0.0), kw...)
+end
+
+"""Parameters of BOMEX for the column: 3000 m, Δz = 40 m, Δt = 10 s, 6 h."""
+bomex_params(; kw...) = Params(; H = 3000.0, nz = 75, dt = 10.0, t_end = 6 * 3600.0, dt_diag = 600.0, kw...)
+
+"""
+Moist GABLS1 set-up without water (dry limit of the moist column): Monin–Obukhov surface with the
+cooling surface, constant geostrophic wind, explicit surface fluxes.
+"""
+gabls1_moist(p::Params = gabls1()) =
+    MoistCase(; p_s = p.p_s, f = p.f, ug = z -> p.Ug, vg = z -> p.Vg, sfc = :most, wq0 = 0.0,
+              theta_s = t -> p.theta_sfc0 + p.cooling * t, theta_l = theta_init, q_t = z -> 0.0,
+              u0 = z -> p.Ug, v0 = z -> p.Vg,
+              tke0 = z -> z <= 250.0 ? 0.4 * (1.0 - z / 250.0)^p.tke0_exp : 0.0)
+
+"""Prognostic state of the moist z column (θ = θ_ρ, the density potential temperature, for the closure)."""
+mutable struct MZState <: ColumnState
+    rho::Vector{Float64}
+    rv::Vector{Float64}
+    rc::Vector{Float64}
+    E::Vector{Float64}
+    W::Vector{Float64}
+    u::Vector{Float64}
+    v::Vector{Float64}
+    theta::Vector{Float64}
+    k::Vector{Float64}
+    eps::Vector{Float64}
+    t::Float64
+end
+Base.copy(s::MZState) = MZState(copy(s.rho), copy(s.rv), copy(s.rc), copy(s.E), copy(s.W), copy(s.u),
+                                copy(s.v), copy(s.theta), copy(s.k), copy(s.eps), s.t)
+
+# ------------------------------------------------------------------------------------------
+# Rankine–Kirchhoff thermodynamics in (ρ_d, ρ_v, ρ_c, E)
+# ------------------------------------------------------------------------------------------
+@inline cvm_density(p::Params, mc::MoistCase, ρd, ρv, ρc) =
+    (p.cp - p.Rd) * ρd + (mc.cpv - mc.Rv) * ρv + mc.cl * ρc
+
+"""Internal energy density `E = c_vm (T - T0) - R_d T0 ρ_d + (L0 - R_v T0) ρ_v` (u_α = h_α - p_α/ρ_α)."""
+@inline ie_moist(p::Params, mc::MoistCase, T, ρd, ρv, ρc) =
+    cvm_density(p, mc, ρd, ρv, ρc) * (T - mc.T0) - p.Rd * mc.T0 * ρd + (mc.L0 - mc.Rv * mc.T0) * ρv
+
+"""Temperature of the state (E is linear in T)."""
+@inline temperature(p::Params, mc::MoistCase, ρd, ρv, ρc, E) =
+    mc.T0 + (E + p.Rd * mc.T0 * ρd - (mc.L0 - mc.Rv * mc.T0) * ρv) / cvm_density(p, mc, ρd, ρv, ρc)
+
+"""Pressure `p = (R_d ρ_d + R_v ρ_v) T`."""
+@inline pressure_moist(p::Params, mc::MoistCase, ρd, ρv, ρc, E) =
+    (p.Rd * ρd + mc.Rv * ρv) * temperature(p, mc, ρd, ρv, ρc, E)
+
+"""Saturation vapour pressure of the Rankine–Kirchhoff model (exact Clausius–Clapeyron)."""
+@inline function esat(mc::MoistCase, T)
+    dc = mc.cpv - mc.cl
+    return mc.e0 * (T / mc.T0)^(dc / mc.Rv) * exp((mc.L0 - dc * mc.T0) / mc.Rv * (1 / mc.T0 - 1 / T))
+end
+
+"""Specific entropies σ_d, σ_v, σ_l of the components at T and the partial pressures."""
+@inline function component_entropies(p::Params, mc::MoistCase, T, ρd, ρv)
+    lT = log(T / mc.T0)
+    σd = p.cp * lT - p.Rd * log(ρd * p.Rd * T / p.p00)
+    σv = ρv > 0 ? mc.L0 / mc.T0 + mc.cpv * lT - mc.Rv * log(ρv * mc.Rv * T / mc.e0) : 0.0
+    σl = mc.cl * lT
+    return σd, σv, σl
+end
+
+"""Entropy density `s = ρ_d σ_d + ρ_v σ_v + ρ_c σ_l` [J/(K m³)]."""
+@inline function entropy_density(p::Params, mc::MoistCase, T, ρd, ρv, ρc)
+    σd, σv, σl = component_entropies(p, mc, T, ρd, ρv)
+    return ρd * σd + ρv * σv + ρc * σl
+end
+
+"""
+Mixing coefficients of a cell at fixed pressure and frozen composition:
+`(T, p, Δμ_v, Δμ_c, υ_σ, υ_v, υ_c, σ)` with Δμ_α = μ_α - μ_d, υ_σ = υ/c_pm,
+υ_v = (R_v - R_d)T/p - (σ_v - σ_d) υ_σ, υ_c = -R_d T/p - (σ_l - σ_d) υ_σ.
+"""
+function mixing_coefficients(p::Params, mc::MoistCase, ρ, ρv, ρc, E)
+    ρd = ρ - ρv - ρc
+    T = temperature(p, mc, ρd, ρv, ρc, E)
+    pr = (p.Rd * ρd + mc.Rv * ρv) * T
+    σd, σv, σl = component_entropies(p, mc, T, ρd, ρv)
+    hd = p.cp * (T - mc.T0)
+    hv = mc.L0 + mc.cpv * (T - mc.T0)
+    hl = mc.cl * (T - mc.T0)
+    μd, μv, μl = hd - T * σd, hv - T * σv, hl - T * σl
+    cpm = (p.cp * ρd + mc.cpv * ρv + mc.cl * ρc) / ρ
+    υσ = 1 / (ρ * cpm)
+    υv = (mc.Rv - p.Rd) * T / pr - (σv - σd) * υσ
+    υc = -p.Rd * T / pr - (σl - σd) * υσ
+    σ = (ρd * σd + ρv * σv + ρc * σl) / ρ
+    return (; T, p = pr, Δμv = μv - μd, Δμc = μl - μd, υσ, υv, υc, σ, cpm)
+end
+
+"""Density potential temperature `θ_ρ = p/(R_d ρ) (p00/p)^(R_d/c_pd)`."""
+@inline theta_rho(p::Params, ρ, pr) = pr / (p.Rd * ρ) * (p.p00 / pr)^(p.Rd / p.cp)
+
+"""Temperature with the entropy density s at fixed densities (Newton, ds/dT = c_vm/T)."""
+function temperature_of_entropy(p::Params, mc::MoistCase, s, ρd, ρv, ρc, T)
+    C = cvm_density(p, mc, ρd, ρv, ρc)
+    for _ in 1:30
+        dT = (entropy_density(p, mc, T, ρd, ρv, ρc) - s) * T / C
+        T -= dT
+        abs(dT) < 1e-13 * T && break
+    end
+    return T
+end
+
+function set_theta!(p::Params, mc::MoistCase, st::MZState)
+    for i in eachindex(st.rho)
+        ρd = st.rho[i] - st.rv[i] - st.rc[i]
+        st.theta[i] = theta_rho(p, st.rho[i], pressure_moist(p, mc, ρd, st.rv[i], st.rc[i], st.E[i]))
+    end
+    return st
+end
+
+pressures(p::Params, mc::MoistCase, st::MZState) =
+    [pressure_moist(p, mc, st.rho[i] - st.rv[i] - st.rc[i], st.rv[i], st.rc[i], st.E[i]) for i in eachindex(st.rho)]
+
+# ------------------------------------------------------------------------------------------
+# Initial state and energy
+# ------------------------------------------------------------------------------------------
+"""
+Initial state in discrete hydrostatic balance `p_{i+1} - p_i = -g Δz_f ρ_f`, `p_s - p_1 = g ρ_1 z_1`,
+from θ_l, q_t (all vapour), `T = θ_l (p/p00)^(R_d/c_pd)`.
+"""
+function init_mzstate(p::Params, mc::MoistCase, g::ZGrid)
+    nz = g.nz
+    κ = p.Rd / p.cp
+    rho = zeros(nz); rv = zeros(nz); T = zeros(nz); pr = zeros(nz)
+    dens(i, P) = (q = mc.q_t(g.zc[i]); Tl = mc.theta_l(g.zc[i]) * (P / p.p00)^κ;
+                  (P / ((1 - q) * p.Rd + q * mc.Rv) / Tl, Tl))
+    P = mc.p_s
+    for _ in 1:50
+        ρ1, _ = dens(1, P)
+        P = mc.p_s - p.g * ρ1 * g.zc[1]
+    end
+    pr[1] = P
+    rho[1], T[1] = dens(1, P)
+    for i in 2:nz
+        P = pr[i-1]
+        for _ in 1:50
+            ρi, _ = dens(i, P)
+            Pn = pr[i-1] - p.g * (g.dz[i-1] * rho[i-1] + g.dz[i] * ρi) / 2
+            abs(Pn - P) < 1e-12 * P && (P = Pn; break)
+            P = Pn
+        end
+        pr[i] = P
+        rho[i], T[i] = dens(i, P)
+    end
+    for i in 1:nz
+        rv[i] = rho[i] * mc.q_t(g.zc[i])
+    end
+    rc = zeros(nz)
+    E = [ie_moist(p, mc, T[i], rho[i] - rv[i], rv[i], 0.0) for i in 1:nz]
+    k = [max(p.k_min, mc.tke0(z)) for z in g.zc]
+    l = [(p.kappa * z) / (1.0 + p.kappa * z / p.l_inf) for z in g.zc]
+    eps = max.(p.C_mu^0.75 .* k .^ 1.5 ./ l, p.eps_min)
+    st = MZState(rho, rv, rc, E, zeros(nz + 1), mc.u0.(g.zc), mc.v0.(g.zc), zeros(nz), k, eps, 0.0)
+    return set_theta!(p, mc, st)
+end
+
+"""Column energies [J/m²]: KE, KEw, TKE, IE = Σ Δz E, PE and their sum `E`; water `Wt = Σ Δz (ρ_v + ρ_c)`."""
+function energy(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
+    m = st.rho .* g.dz
+    KE = sum(m .* 0.5 .* (st.u .^ 2 .+ st.v .^ 2))
+    KEw = sum(g.dzf[f] * st.W[f]^2 / (2 * zface_density(g, st.rho, f)) for f in 2:g.nz; init = 0.0)
+    TKE = sum(m .* st.k)
+    IE = sum(g.dz .* st.E)
+    PE = sum(m .* p.g .* g.zc)
+    Wt = sum(g.dz .* (st.rv .+ st.rc))
+    return (; KE, KEw, TKE, IE, PE, E = KE + KEw + TKE + IE + PE, Wt, M = sum(m))
+end
+
+# ------------------------------------------------------------------------------------------
+# Reversible vertical dynamics
+# ------------------------------------------------------------------------------------------
+# Unknowns per level i: y[5i-4 … 5i] = ρ, ρ_v, ρ_c, E, W_{i+1/2} (W_{nz+1/2} = 0 is a trivial unknown).
+
+"""Residual of the off-centred midpoint step of the moist vertical dynamics."""
+function mdyn_residual!(r, y, p::Params, mc::MoistCase, g::ZGrid, x0)
+    nz, dt, α = g.nz, p.dt, p.alpha_ac
+    T = eltype(y)
+    ρm = Vector{T}(undef, nz); qv = similar(ρm); qc = similar(ρm); em = similar(ρm); ps = similar(ρm)
+    for i in 1:nz
+        j = 5i - 4
+        ρm[i] = 0.5 * (x0[j] + y[j])
+        qv[i] = 0.5 * (x0[j+1] + y[j+1]) / ρm[i]
+        qc[i] = 0.5 * (x0[j+2] + y[j+2]) / ρm[i]
+        em[i] = 0.5 * (x0[j+3] + y[j+3]) / ρm[i]
+        ρa = α * y[j] + (1 - α) * x0[j]
+        va = α * y[j+1] + (1 - α) * x0[j+1]
+        ca = α * y[j+2] + (1 - α) * x0[j+2]
+        Ea = α * y[j+3] + (1 - α) * x0[j+3]
+        ps[i] = pressure_moist(p, mc, ρa - va - ca, va, ca, Ea)
+    end
+    Wa = zeros(T, nz + 1)
+    wa = zeros(T, nz + 1)
+    for f in 2:nz
+        Wa[f] = α * y[5(f-1)] + (1 - α) * x0[5(f-1)]
+        wa[f] = Wa[f] / zface_density(g, ρm, f)
+    end
+    avg(a, f) = 0.5 * (a[f-1] + a[f])
+    flux(a, f) = (f == 1 || f == nz + 1) ? zero(T) : Wa[f] * avg(a, f)
+    for i in 1:nz
+        j = 5i - 4
+        c = dt / g.dz[i]
+        r[j] = y[j] - x0[j] + c * (Wa[i+1] - Wa[i])
+        r[j+1] = y[j+1] - x0[j+1] + c * (flux(qv, i + 1) - flux(qv, i))
+        r[j+2] = y[j+2] - x0[j+2] + c * (flux(qc, i + 1) - flux(qc, i))
+        r[j+3] = y[j+3] - x0[j+3] + c * (flux(em, i + 1) - flux(em, i) + ps[i] * (wa[i+1] - wa[i]))
+        if i < nz
+            f = i + 1
+            r[j+4] = y[j+4] - x0[j+4] + dt * ((ps[f] - ps[f-1]) / g.dzf[f] + p.g * zface_density(g, ρm, f))
+        else
+            r[j+4] = y[j+4]
+        end
+    end
+    return r
+end
+
+"""Finite-difference Jacobian of [`mdyn_residual!`](@ref) (bandwidth 10, 21 colours)."""
+function mdyn_jacobian(y, p::Params, mc::MoistCase, g::ZGrid, x0)
+    n = length(y)
+    J = zeros(n, n)
+    r0 = mdyn_residual!(zeros(n), y, p, mc, g, x0)
+    r1 = similar(r0)
+    yp = similar(y)
+    h = zeros(n)
+    for c in 1:21
+        cols = c:21:n
+        copyto!(yp, y)
+        for j in cols
+            h[j] = 1e-7 * max(abs(y[j]), j % 5 == 4 ? 1e3 : 1.0)
+            yp[j] += h[j]
+        end
+        mdyn_residual!(r1, yp, p, mc, g, x0)
+        for j in cols, i in max(1, j - 10):min(n, j + 10)
+            J[i, j] = (r1[i] - r0[i]) / h[j]
+        end
+    end
+    return J
+end
+
+"""
+    mdynamics!(p, mc, g, st) -> (; Qnum, iters, wmax)
+
+Moist vertical dynamics (see the file header): simplified Newton iteration to round-off; the damped
+kinetic energy of w heats the cells; u, v (kinetic-energy conserving), k, ε transported with W_α.
+"""
+function mdynamics!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
+    nz, dt, α = g.nz, p.dt, p.alpha_ac
+    n = 5nz
+    x0 = zeros(n)
+    for i in 1:nz
+        j = 5i - 4
+        x0[j], x0[j+1], x0[j+2], x0[j+3] = st.rho[i], st.rv[i], st.rc[i], st.E[i]
+        x0[j+4] = i < nz ? st.W[i+1] : 0.0
+    end
+    y = copy(x0)
+    F = lu!(mdyn_jacobian(y, p, mc, g, x0))
+    r = zeros(n)
+    scale = [j % 5 == 4 ? max(abs(x0[j]), 1e5) : 1.0 for j in 1:n]
+    iters = 0
+    errp = Inf
+    for it in 1:30
+        iters = it
+        mdyn_residual!(r, y, p, mc, g, x0)
+        δ = F \ r
+        y .-= δ
+        err = maximum(abs.(δ) ./ scale)
+        (err < p.newton_tol || (it > 3 && err > 0.5 * errp)) && break
+        errp = err
+    end
+    rho0 = copy(st.rho)
+    W0 = copy(st.W)
+    for i in 1:nz
+        j = 5i - 4
+        st.rho[i], st.rv[i], st.rc[i], st.E[i] = y[j], y[j+1], y[j+2], y[j+3]
+        i < nz && (st.W[i+1] = y[j+4])
+    end
+    ρm = 0.5 .* (rho0 .+ st.rho)
+    Qnum = 0.0
+    for f in 2:nz
+        q = (α - 0.5) * g.dzf[f] * (st.W[f] - W0[f])^2 / zface_density(g, ρm, f)
+        Qnum += q
+        st.E[f-1] += 0.5 * q / g.dz[f-1]
+        st.E[f] += 0.5 * q / g.dz[f]
+    end
+    Wa = α .* st.W .+ (1 - α) .* W0
+    m0 = rho0 .* g.dz
+    m1 = st.rho .* g.dz
+    transport_ke!(st.u, m0, m1, Wa, dt)
+    transport_ke!(st.v, m0, m1, Wa, dt)
+    for φ in (st.k, st.eps)
+        flux = zeros(nz + 1)
+        for f in 2:nz
+            flux[f] = Wa[f] * 0.5 * (φ[f-1] + φ[f])
+        end
+        for i in 1:nz
+            φ[i] = (m0[i] * φ[i] - dt * (flux[i+1] - flux[i])) / m1[i]
+        end
+    end
+    set_theta!(p, mc, st)
+    wmax = maximum(abs(st.W[f]) / zface_density(g, st.rho, f) for f in 2:nz; init = 0.0)
+    return (; Qnum, iters, wmax)
+end
+
+# ------------------------------------------------------------------------------------------
+# Irreversible column physics at fixed ρ
+# ------------------------------------------------------------------------------------------
+"""Fischer–Burmeister function φ(a, b) = (a + b - √(a² + b²))/2."""
+@inline fb(a, b) = 0.5 * (a + b - sqrt(a * a + b * b))
+
+"""
+Implicit Fischer–Burmeister condensation of one cell at constant ρ, E and total water:
+`ρ_c' = ρ_c - (Δt/τ) φ(ρ_vs(T') - ρ_v', ρ_c')` (bracketed secant iteration on [0, ρ_v + ρ_c]).
+"""
+function condense(p::Params, mc::MoistCase, ρ, ρv, ρc, E, dt)
+    Wt = ρv + ρc
+    R(c) = (v = Wt - c; T = temperature(p, mc, ρ - Wt, v, c, E);
+            c - ρc + dt / mc.tau_c * fb(esat(mc, T) / (mc.Rv * T) - v, c))
+    a, b = 0.0, Wt
+    fa, fb_ = R(a), R(b)
+    fa >= 0 && return (ρv = Wt, ρc = 0.0)
+    for _ in 1:100                                    # Illinois regula falsi
+        c = (a * fb_ - b * fa) / (fb_ - fa)
+        fc = R(c)
+        if fc * fb_ < 0
+            a, fa = b, fb_
+        else
+            fa /= 2
+        end
+        b, fb_ = c, fc
+        abs(b - a) <= 1e-15 * Wt && break
+    end
+    return (ρv = Wt - b, ρc = b)
+end
+
+"""
+    mirreversible!(p, mc, g, st) -> diagnostics
+
+Irreversible physics of the moist column at fixed ρ (see the file header), followed by the
+large-scale forcing (subsidence of σ, q_v, q_c, radiative heating, moisture sink; energy recorded as
+`Fext`) and the implicit condensation (at constant E). `Q` is the surface energy input `J_h0 Δt`.
+"""
+function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
+    nz, dt, w = g.nz, p.dt, p.w_impl
+    m = st.rho .* g.dz
+    cf = [mixing_coefficients(p, mc, st.rho[i], st.rv[i], st.rc[i], st.E[i]) for i in 1:nz]
+    pr = [c.p for c in cf]
+    ps = pr[1] + p.g * st.rho[1] * g.zc[1]
+    Πs = (ps / p.p00)^(p.Rd / p.cp)
+    rho_s = ps / (p.Rd * Πs * st.theta[1])            # θ_ρ: p = R_d ρ T_ρ
+    # surface fluxes
+    Fu = Fv = Ru = Rv = 0.0
+    if mc.sfc === :most
+        ustar, _, tau_x, tau_y, wth, zeta = most_fluxes(p, g.zc[1], st.u[1], st.v[1], st.theta[1], mc.theta_s(st.t))
+        Fu, Fv = rho_s * tau_x, rho_s * tau_y
+        wq = 0.0
+    else
+        ustar, wth, wq = mc.ustar, mc.wth0, mc.wq0
+        Ru = Rv = rho_s * ustar^2 / max(hypot(st.u[1], st.v[1]), 0.1)
+        zeta = 0.0
+    end
+    Ts = mc.sfc === :most ? mc.theta_s(st.t) * Πs : cf[1].T
+    Es = rho_s * wq                                    # surface water flux [kg/(m² s)]
+    Hs = rho_s * cf[1].cpm * Πs * wth                  # sensible heat flux [W/m²]
+    Jh0 = Hs + (mc.L0 + (mc.cpv - p.cp) * (Ts - mc.T0)) * Es
+    Jσ0 = (Jh0 - cf[1].Δμv * Es) / cf[1].T
+    vd0 = cf[1].υσ * Jσ0 + cf[1].υv * Es
+    if mc.sfc === :prescribed
+        Ls = -ustar^3 / (p.kappa * p.g * vd0)
+        zeta = clamp(g.zc[1] / Ls, -5.0, 2.0)
+    end
+    c = closure(p, g, st)
+    zero_src = zeros(nz)
+
+    # momentum and shear production (as the dry columns)
+    Dm = conductance(p, g, st, c.Km)
+    u_old, v_old = copy(st.u), copy(st.v)
+    Fu = diffusion_step!(st.u, m, Dm, Fu, zero_src, dt; w, robin = Ru)
+    Fv = diffusion_step!(st.v, m, Dm, Fv, zero_src, dt; w, robin = Rv)
+    um = w .* st.u .+ (1 - w) .* u_old
+    vm = w .* st.v .+ (1 - w) .* v_old
+    Ps = zeros(nz)
+    for f in 2:nz
+        P = Dm[f] * ((um[f] - um[f-1])^2 + (vm[f] - vm[f-1])^2)
+        Ps[f-1] += 0.5 * P
+        Ps[f] += 0.5 * P
+    end
+    Ps[1] += -(um[1] * Fu + vm[1] * Fv)
+    for i in 1:nz
+        Ps[i] += m[i] * (w - 0.5) * ((st.u[i] - u_old[i])^2 + (st.v[i] - v_old[i])^2) / dt
+    end
+    Ps ./= m
+
+    # GENERIC mixing of σ, q_v, q_c with one diffusivity
+    Dh = conductance(p, g, st, c.Kh)
+    σ = [cf[i].σ for i in 1:nz]
+    qv = st.rv ./ st.rho
+    qc = st.rc ./ st.rho
+    σ0, qv0, qc0 = copy(σ), copy(qv), copy(qc)
+    Jσ0 = diffusion_step!(σ, m, Dh, Jσ0, zero_src, dt; w)
+    diffusion_step!(qv, m, Dh, Es, zero_src, dt; w)
+    diffusion_step!(qc, m, Dh, 0.0, zero_src, dt; w)
+    flux(φ, φ0, f) = -Dh[f] * ((w * φ[f] + (1 - w) * φ0[f]) - (w * φ[f-1] + (1 - w) * φ0[f-1]))
+    Jh = zeros(nz + 1)
+    Wk = zeros(nz + 1)                                 # pressure work of the drift v_d δp (= -P_b)
+    Jh[1] = Jh0
+    Wk[1] = vd0 * (pr[1] - ps)
+    Fq = zeros(nz + 1)
+    Fq[1] = Es
+    for f in 2:nz
+        a, b = cf[f-1], cf[f]
+        Js, jv, jc = flux(σ, σ0, f), flux(qv, qv0, f), flux(qc, qc0, f)
+        Jh[f] = 0.5 * (a.T + b.T) * Js + 0.5 * (a.Δμv + b.Δμv) * jv + 0.5 * (a.Δμc + b.Δμc) * jc
+        vd = 0.5 * (a.υσ + b.υσ) * Js + 0.5 * (a.υv + b.υv) * jv + 0.5 * (a.υc + b.υc) * jc
+        Wk[f] = vd * (pr[f] - pr[f-1])
+        Fq[f] = jv + jc
+    end
+    Pb = zeros(nz)
+    for i in 1:nz
+        wk = (i == 1 ? Wk[1] : 0.5 * Wk[i]) + (i < nz ? 0.5 * Wk[i+1] : 0.0)
+        st.E[i] += dt * (Jh[i] - Jh[i+1] + wk) / g.dz[i]
+        Pb[i] = -wk / m[i]
+        st.rv[i] = st.rho[i] * qv[i]
+        st.rc[i] = st.rho[i] * qc[i]
+    end
+    set_theta!(p, mc, st)
+
+    # dissipation rate and TKE (as the dry columns)
+    Dk = conductance(p, g, st, c.Kk)
+    if p.closure == :keps
+        k_old = max.(st.k, p.k_min)
+        e_old = max.(st.eps, p.eps_min)
+        De = conductance(p, g, st, c.Ke)
+        Se = zeros(nz)
+        sink_e = zeros(nz)
+        for i in 1:nz
+            C3 = Pb[i] > 0 ? p.C_eps3u : p.C_eps3s
+            rr = e_old[i] / k_old[i]
+            src = rr * (p.C_eps1 * Ps[i] + C3 * Pb[i])
+            Se[i] = max(src, 0.0)
+            sink_e[i] = p.C_eps2 * rr + max(-src, 0.0) / e_old[i]
+        end
+        diffusion_step!(st.eps, m, De, 0.0, Se, dt; sink = sink_e, w, fix1 = eps_surface(p, g, ustar, zeta))
+        limit_eps!(p, g, st, c.N2)
+        sink = st.eps ./ k_old
+        sink[1] = eps_layer(p, g, ustar, zeta) / k_old[1]
+        diffusion_step!(st.k, m, Dk, 0.0, Ps .+ Pb, dt; sink, w)
+        eps = sink .* st.k
+    else
+        sink = [p.c_eps * sqrt(max(st.k[i], p.k_min)) / c.lm[i] for i in 1:nz]
+        diffusion_step!(st.k, m, Dk, 0.0, Ps .+ Pb, dt; sink, w)
+        eps = sink .* st.k
+        st.eps .= eps
+    end
+    st.E .+= st.rho .* eps .* dt                       # dissipative heating at constant volume
+
+    # large-scale forcing (external energy Fext)
+    IE0 = sum(g.dz .* st.E)
+    Wt0 = sum(g.dz .* (st.rv .+ st.rc))
+    wls = mc.w_ls.(g.zc)
+    if any(!iszero, wls)
+        cf2 = [mixing_coefficients(p, mc, st.rho[i], st.rv[i], st.rc[i], st.E[i]) for i in 1:nz]
+        σs = [x.σ for x in cf2]
+        qvs, qcs = st.rv ./ st.rho, st.rc ./ st.rho
+        for i in 1:nz-1                               # upwind from above (w_ls ≤ 0)
+            wls[i] < 0 || continue
+            fac = -dt * wls[i] / g.dzf[i+1]
+            σn = σs[i] + fac * (σs[i+1] - σs[i])
+            st.rv[i] = st.rho[i] * (qvs[i] + fac * (qvs[i+1] - qvs[i]))
+            st.rc[i] = st.rho[i] * max(qcs[i] + fac * (qcs[i+1] - qcs[i]), 0.0)
+            ρd = st.rho[i] - st.rv[i] - st.rc[i]
+            T = temperature_of_entropy(p, mc, st.rho[i] * σn, ρd, st.rv[i], st.rc[i], cf2[i].T)
+            st.E[i] = ie_moist(p, mc, T, ρd, st.rv[i], st.rc[i])
+        end
+    end
+    for i in 1:nz
+        ρd = st.rho[i] - st.rv[i] - st.rc[i]
+        T = temperature(p, mc, ρd, st.rv[i], st.rc[i], st.E[i])
+        Π = (pressure_moist(p, mc, ρd, st.rv[i], st.rc[i], st.E[i]) / p.p00)^(p.Rd / p.cp)
+        cpm = (p.cp * ρd + mc.cpv * st.rv[i] + mc.cl * st.rc[i]) / st.rho[i]
+        st.E[i] += st.rho[i] * cpm * Π * mc.dthdt_rad(g.zc[i]) * dt
+        dq = mc.dqdt_ls(g.zc[i]) * dt * st.rho[i]       # vapour exchanged against dry air at fixed T
+        if dq != 0
+            dq = max(dq, -st.rv[i])
+            st.rv[i] += dq
+            ρd -= dq
+            st.E[i] = ie_moist(p, mc, T, ρd, st.rv[i], st.rc[i])
+        end
+    end
+    Fext = sum(g.dz .* st.E) - IE0
+    Fw = sum(g.dz .* (st.rv .+ st.rc)) - Wt0
+
+    # condensation (implicit Fischer–Burmeister relaxation at constant E)
+    cond = 0.0
+    for i in 1:nz
+        r = condense(p, mc, st.rho[i], st.rv[i], st.rc[i], st.E[i], dt)
+        cond += (r.ρc - st.rc[i]) * g.dz[i]
+        st.rv[i], st.rc[i] = r.ρv, r.ρc
+    end
+    set_theta!(p, mc, st)
+
+    clip = 0.0
+    for i in 1:nz
+        kn = max(st.k[i], p.k_min)
+        clip += m[i] * (kn - st.k[i])
+        st.k[i] = kn
+    end
+    tau0 = hypot(Fu, Fv) / rho_s
+    return (; ustar, tau0, c, Ps, Pb, eps, clip, Q = Jh0 * dt, Qw = Es * dt, Fext, Fw, cond, Fq, ps)
+end
+
+"""Exact Coriolis rotation of the ageostrophic wind about the geostrophic profile of the case."""
+function mcoriolis!(mc::MoistCase, g::ZGrid, st::MZState, tau)
+    c, s = cos(mc.f * tau), sin(mc.f * tau)
+    for i in eachindex(st.u)
+        ug, vg = mc.ug(g.zc[i]), mc.vg(g.zc[i])
+        ua, va = st.u[i] - ug, st.v[i] - vg
+        st.u[i] = ug + ua * c + va * s
+        st.v[i] = vg - ua * s + va * c
+    end
+    return st
+end
+
+"""
+    mzstep!(p, mc, g, st) -> diagnostics
+
+`R(Δt/2) ∘ I(Δt) ∘ D(Δt) ∘ R(Δt/2)` for the moist column; `W` is the work of the geostrophic
+pressure gradient.
+"""
+function mzstep!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
+    ke() = sum(st.rho .* g.dz .* 0.5 .* (st.u .^ 2 .+ st.v .^ 2))
+    k0 = ke()
+    mcoriolis!(mc, g, st, 0.5 * p.dt)
+    W = ke() - k0
+    dd = mdynamics!(p, mc, g, st)
+    d = mirreversible!(p, mc, g, st)
+    k1 = ke()
+    mcoriolis!(mc, g, st, 0.5 * p.dt)
+    W += ke() - k1
+    st.t += p.dt
+    return (; d..., dd..., W)
+end
+
+"""Liquid-water potential temperature `θ_l = (T - L0 q_c/c_pd)(p00/p)^(R_d/c_pd)` [K]."""
+function theta_l(p::Params, mc::MoistCase, st::MZState, i)
+    ρd = st.rho[i] - st.rv[i] - st.rc[i]
+    T = temperature(p, mc, ρd, st.rv[i], st.rc[i], st.E[i])
+    pr = pressure_moist(p, mc, ρd, st.rv[i], st.rc[i], st.E[i])
+    return (T - mc.L0 * st.rc[i] / st.rho[i] / p.cp) * (p.p00 / pr)^(p.Rd / p.cp)
+end
+
+"""Cloud base and top [m] (faces of the cells with q_c > `qmin`), NaN without cloud."""
+function cloud_extent(g::ZGrid, st::MZState; qmin = 1e-6)
+    idx = findall(i -> st.rc[i] / st.rho[i] > qmin, 1:g.nz)
+    isempty(idx) && return (NaN, NaN)
+    return g.zf[first(idx)], g.zf[last(idx)+1]
+end
+
+"""
+    run_mzscm(p = bomex_params(), mc = bomex(); zf = nothing, verbose = true) -> NamedTuple
+
+Integrates the moist z column. Time series every `p.dt_diag`: surface fluxes, liquid water path,
+cloud base and top, energies and the residuals `res = E(t) - E(0) - ΣW - ΣQ - ΣFext - Σclip` (energy)
+and `resw = W_t(t) - W_t(0) - Σ E_s Δt - Σ (water forcing)` (water).
+"""
+function run_mzscm(p::Params = bomex_params(), mc::MoistCase = bomex(); zf = nothing, verbose::Bool = true)
+    g = zf === nothing ? ZGrid(p) : ZGrid(p; zf)
+    st = init_mzstate(p, mc, g)
+    nsteps = round(Int, p.t_end / p.dt)
+    ndiag = round(Int, p.dt_diag / p.dt)
+    nhour = round(Int, 3600.0 / p.dt)
+    e0 = energy(p, mc, g, st)
+    W = Q = Qw = Fw = Fext = clip = Qnum = 0.0
+    ts = NamedTuple[]
+    hourly = Dict{Int,MZState}(0 => copy(st))
+    d = nothing
+    verbose && @printf("TKE.jl moist z column  %s  H = %g m  dz = %g m  dt = %g s  τ_c = %g s\n", p.closure,
+                       g.zf[end], g.dz[1], p.dt, mc.tau_c)
+    for n in 1:nsteps
+        d = mzstep!(p, mc, g, st)
+        W += d.W
+        Q += d.Q
+        Fext += d.Fext
+        clip += d.clip
+        Qnum += d.Qnum
+        Qw += d.Qw
+        Fw += d.Fw
+        if n % ndiag == 0 || n == 1
+            e = energy(p, mc, g, st)
+            zb, zt = cloud_extent(g, st)
+            tau = stress(p, g, st, d.c.Km, d.tau0)
+            push!(ts, (time_h = st.t / 3600, ustar = d.ustar, lwp = sum(g.dz .* st.rc), zbase = zb, ztop = zt,
+                       qcmax = maximum(st.rc ./ st.rho), h = bl_depth(g, tau), p_s = d.ps,
+                       KE = e.KE, KEw = e.KEw, TKE = e.TKE, IE = e.IE, PE = e.PE, E = e.E, Wt = e.Wt,
+                       wmax = d.wmax, iters = d.iters, W = W, Q = Q, Fext = Fext, clip = clip, Qnum = Qnum,
+                       res = e.E - e0.E - W - Q - Fext - clip, resw = e.Wt - e0.Wt - Qw - Fw, dM = e.M - e0.M))
+        end
+        if n % nhour == 0
+            hr = n ÷ nhour
+            hourly[hr] = copy(st)
+            if verbose
+                r = ts[end]
+                @printf("hour %2d  LWP %6.2f g/m²  cloud %6.0f–%6.0f m  q_c,max %.2e  TKE %.0f J/m²  |w| %.1e  res/|Q| %.1e\n",
+                        hr, 1e3 * r.lwp, r.zbase, r.ztop, r.qcmax, r.TKE, r.wmax, r.res / max(abs(r.Q), 1e-30))
+            end
+        end
+    end
+    return (; p, mc, g, state = st, ts, hourly)
+end

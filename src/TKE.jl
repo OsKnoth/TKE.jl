@@ -17,6 +17,7 @@ using Printf
 
 export Params, gabls1, Grid, State, init_state, run_scm, step!,
        ZGrid, ZState, init_zstate, run_zscm, zstep!,
+       MoistCase, MZState, bomex, bomex_params, gabls1_moist, init_mzstate, run_mzscm, mzstep!,
        write_profiles, write_timeseries, summary_table
 
 include("params.jl")
@@ -26,6 +27,7 @@ include("closure.jl")
 include("solver.jl")
 include("model.jl")
 include("zcolumn.jl")
+include("moist.jl")
 include("output.jl")
 
 end

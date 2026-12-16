@@ -854,6 +854,124 @@ stretched 2.6--9.9\,m & z & 0.3062 & $-0.01443$ & 222.4 & 9.64 & 995.92 \\
 \end{table}
 
 % ==============================================================================
+\section{Moist column on fixed heights}
+\label{sec:moist}
+% ==============================================================================
+
+\texttt{run\_mzscm} extends the z column to moist air. It is the column of CutKA with the internal
+energy as thermodynamic variable (\texttt{thvar = :energy}), which is also the state of the GENERIC
+formulation \cite[Sect.~7]{GenericNote}.
+
+\subsection{State and thermodynamics}
+
+Prognostic are $\rho$, $\rho_v$, $\rho_c$ and the internal energy density $E$ at the centres
+($\rho_d = \rho - \rho_v - \rho_c$), $u$, $v$, $k$, $\varepsilon$ and $W$ as before. Moist air is the
+Rankine--Kirchhoff model of \cite{GenericNote}: ideal dry air and vapour, liquid without volume, constant
+heat capacities, references at the triple point. With $u_\alpha = h_\alpha - p_\alpha/\rho_\alpha$,
+\begin{equation}
+E = c_{vm}(T - T_0) - R_dT_0\,\rho_d + (L_0 - R_vT_0)\,\rho_v, \quad
+c_{vm} = c_{vd}\rho_d + c_{vv}\rho_v + c_l\rho_c, \quad
+p = (R_d\rho_d + R_v\rho_v)\,T ,
+\end{equation}
+so $T$ is explicit, latent energy is part of $E$, and the saturation vapour pressure
+\eqref{eq:es-rk} obeys Clausius--Clapeyron exactly,
+\begin{equation}
+e_s(T) = e_0\Big(\frac{T}{T_0}\Big)^{\Delta c/R_v}\exp\Big[\frac{L_0 - \Delta c\,T_0}{R_v}\Big(\frac1{T_0} - \frac1T\Big)\Big],
+\qquad \Delta c = c_{pv} - c_l .
+\label{eq:es-rk}
+\end{equation}
+There is no saturation adjustment. Vapour and condensate are separate, and condensation is the
+Fischer--Burmeister relaxation of CutKA,
+\begin{equation}
+\partial_t\rho_c = -\partial_t\rho_v = -\frac{1}{\tau_c}\,\varphi_{FB}\big(\rho_{vs}(T) - \rho_v,\ \rho_c\big), \qquad
+\varphi_{FB}(a, b) = \tfrac12\big(a + b - \sqrt{a^2 + b^2}\big),
+\end{equation}
+at constant $E$. Its rate has the sign of $\mu_v - \mu_l = R_vT\ln(e/e_s)$, so it is the
+non-equilibrium condensation block of the GENERIC note with a non-negative rate coefficient and
+produces entropy. It is integrated by backward Euler (a bracketed scalar root per cell), so
+$\tau_c$ is independent of $\Delta t$ (default 10\,s).
+
+\subsection{Reversible dynamics}
+
+The unknowns $\rho$, $\rho_v$, $\rho_c$, $E$, $W$ satisfy
+\begin{align}
+\rho_\alpha' &= \rho_\alpha - \frac{\Delta t}{\Delta z_i}\,\delta\big(\hat q_{\alpha,f}W_\alpha\big), \qquad
+E' = E - \frac{\Delta t}{\Delta z_i}\Big[\delta\big(\hat e_fW_\alpha\big) + p^*_i\,\delta w_\alpha\Big], \\
+W' &= W - \Delta t\Big(\frac{p^*_{i+1} - p^*_i}{\Delta z_{i+1/2}} + g\rho_{i+1/2}\Big),
+\end{align}
+with $W_\alpha = \alpha W' + (1-\alpha)W$, $w_\alpha = W_\alpha/\rho_{i+1/2}$, the face values $\hat q_f$,
+$\hat e_f$ of the midpoint state and $p^*$ the pressure of the state at level $\alpha$. By summation by
+parts, $-\sum_ip^*_i\,\delta w_\alpha$ in the internal energy and $-\sum_f w_\alpha\,\delta p^*\,\Delta t$ in the
+kinetic energy cancel exactly, for any $p^*$. Since $E$ is the energy itself, no discrete gradient
+is needed, and the pressure can be taken at the off-centred level, which gives the amplification
+$-(1-\alpha)/\alpha$ of the stiff acoustic modes directly. Only the damped kinetic energy
+$(\alpha - \frac12)\sum\Delta z_f\Delta W^2/\rho_f$ heats the cells.
+
+\subsection{Turbulent mixing}
+
+The physics step is that of the z column, with the GENERIC mixing operator $M_{\rm mix}$ of
+\cite[Sect.~7.6]{GenericNote} for the weight $\mathbb W = (\rho K_s/T)\,\mathbb H^{-1}$ with equal
+diffusivities. The moist entropy $\sigma$ and $q_v$, $q_c$ are diffused (mass-weighted, implicit, one
+diffusivity $K_s = K_h$), which gives the face fluxes $J_\sigma$, $j_v$, $j_c$ (each water flux balanced
+by an opposite dry-air flux at fixed $\rho$). With the frozen-composition coefficients
+\begin{equation}
+\upsilon_\sigma = \frac{\upsilon}{c_{pm}}, \qquad
+\upsilon_v = \frac{(R_v - R_d)T}{p} - (\sigma_v - \sigma_d)\,\upsilon_\sigma, \qquad
+\upsilon_c = -\frac{R_dT}{p} - (\sigma_l - \sigma_d)\,\upsilon_\sigma
+\end{equation}
+($c_{pm}$ includes the liquid) and $\Delta\mu_\alpha = \mu_\alpha - \mu_d$, the face quantities
+\begin{equation}
+J_h = T J_\sigma + \Delta\mu_v\,j_v + \Delta\mu_c\,j_c, \qquad
+v_d = \upsilon_\sigma J_\sigma + \upsilon_v j_v + \upsilon_c j_c
+\end{equation}
+are formed with the means of the cell coefficients. The internal energy receives $-\delta J_h$ and the
+pressure work $v_d\,\delta p$ of each face (half to each cell), the TKE receives $P_b = -v_d\,\delta p$.
+Both exchanges are differences of the same face quantities, so energy is conserved exactly; the
+entropy produced is what $E$ implies beyond the diffused $\sigma$. At the surface,
+$J_{h,0} = H_s + (h_v - h_d)|_{T_s}E_s$, $J_{\sigma,0} = (J_{h,0} - \Delta\mu_vE_s)/T$ and
+$P_{b,1}$ includes $-v_{d,0}(p_1 - p_s)$; the Obukhov length uses $B_s = g\,v_{d,0}$. Without water the
+scheme reduces to the dry z column: for GABLS1 the two agree to four digits in $u_*$ and $h$.
+Since $\upsilon_\sigma$, $\upsilon_v$, $\upsilon_c$ are the frozen-composition coefficients, the closure uses
+$N^2 = (g/\theta_\rho)\,\partial_z\theta_\rho$ with the density potential temperature, consistent with
+the non-equilibrium condensation.
+
+\subsection{BOMEX}
+
+BOMEX \cite{Siebesma2003} (trade-wind cumulus, 6\,h, $\Delta z = 40$\,m, $\Delta t = 10$\,s) has
+prescribed surface fluxes ($\overline{w'\theta'} = 8\cdot10^{-3}$\,K\,m/s,
+$\overline{w'q'} = 5.2\cdot10^{-5}$\,m/s, $u_* = 0.28$\,m/s), subsidence (applied to $\sigma$, $q_v$,
+$q_c$), radiative cooling, a moisture sink and a height-dependent geostrophic wind; the forcing
+changes $E$ and the water, and both are recorded. The column conserves the energy to
+$2\cdot10^{-13}$ of the surface input, the water to $10^{-13}$ of its content and the mass to
+round-off, for all $\Delta t$ (2--30\,s), $\tau_c$ (1--100\,s) and grids (Table~\ref{tab:bomex}).
+\begin{table}[ht]
+\centering
+\caption{BOMEX, $k$--$\varepsilon$, after 6\,h: liquid water path, cloud layer and the energy and
+water residuals.}
+\label{tab:bomex}
+\begin{tabular}{lccccc}
+\toprule
+run & LWP [g/m$^2$] & cloud [m] & $q_{c,\max}$ [g/kg] & res$/Q$ & water res.\ [kg/m$^2$] \\
+\midrule
+default & 28.2 & 520--920 & 0.098 & $1.8\cdot10^{-13}$ & $6\cdot10^{-14}$ \\
+$\tau_c = 1$\,s & 27.9 & 600--920 & 0.097 & $-1.5\cdot10^{-13}$ & $3\cdot10^{-14}$ \\
+$\tau_c = 100$\,s & 30.8 & 320--960 & 0.102 & $1.9\cdot10^{-13}$ & $6\cdot10^{-14}$ \\
+$\Delta t = 30$\,s & 28.4 & 520--920 & 0.099 & $1.0\cdot10^{-13}$ & $-4\cdot10^{-14}$ \\
+$\Delta z = 20$\,m & 23.1 & 540--920 & 0.085 & $-1.2\cdot10^{-13}$ & $5\cdot10^{-14}$ \\
+mixing length & 0 & -- & 0 & $-2.0\cdot10^{-13}$ & $-6\cdot10^{-13}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The subcloud layer is well reproduced ($\theta_l \approx 299.1$\,K, $q_t \approx 17.4$\,g/kg), but
+the eddy-diffusivity column cannot represent shallow cumulus: instead of a few per cent cloud
+cover reaching 1500--1700\,m with LWP $\approx 5$--$10$\,g/m$^2$ (LES), it builds a growing deck at
+520--920\,m with LWP 28\,g/m$^2$, and TKE vanishes above it. The mixing-length closure stays below
+the condensation level. A mass-flux part (EDMF, as in ClimaAtmos) or a subgrid cloud fraction
+(the partial-cloudiness averaging of the GENERIC note) is needed; the GENERIC structure carries over,
+since the degeneracy of $M_{\rm mix}$ holds for any coefficients.
+
+% ==============================================================================
 \section{Implementation}
 % ==============================================================================
 
@@ -869,6 +987,7 @@ run_scm(gabls1(closure = :mixing_length))   # mixing-length closure
 run_scm(gabls1(nz = 256, c_S = 1e-26))      # dz = 1.5625 m, with gamma
 run_zscm(gabls1())                          # compressible column on fixed heights
 run_zscm(gabls1(); zf = zfaces)             # stretched grid
+run_mzscm(bomex_params(), bomex())          # moist column, BOMEX
 \end{verbatim}
 All parameters are keyword arguments of \texttt{gabls1}; \texttt{closure} selects the closure,
 \texttt{w\_impl} the implicitness and \texttt{sfc\_implicit} the surface fluxes
@@ -1032,6 +1151,12 @@ turbulence closure model for stably stratified flows. Part I: steady-state, homo
 Zilitinkevich, S.~S., T.~Elperin, N.~Kleeorin, I.~Rogachevskii and I.~Esau, 2013: A hierarchy of
 energy- and flux-budget (EFB) turbulence closure models for stably-stratified geophysical flows.
 \textit{Bound.-Layer Meteor.}, 146, 341--373.
+
+\bibitem{Siebesma2003}
+Siebesma, A.~P., C.~S. Bretherton, A.~Brown, A.~Chlond, J.~Cuxart, P.~G. Duynkerke, H.~Jiang,
+M.~Khairoutdinov, D.~Lewellen, C.-H. Moeng, E.~Sanchez, B.~Stevens and D.~E. Stevens, 2003: A large
+eddy simulation intercomparison study of shallow cumulus convection. \textit{J. Atmos. Sci.}, 60,
+1201--1219.
 
 \end{thebibliography}
 \end{document}

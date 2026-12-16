@@ -10,7 +10,7 @@ makedocs(;
     pages = ["Home" => "index.md",
              "Model and energetics" => "theory.md",
              "GABLS1 results" => "gabls1.md",
-             "Compressible z column" => "zcolumn.md",
+             "Compressible and moist z column" => "zcolumn.md",
              "Outlook" => "proposals.md",
              "API" => "api.md"],
     warnonly = [:missing_docs],

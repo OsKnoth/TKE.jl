@@ -349,7 +349,7 @@ end
 # Irreversible column physics at fixed density
 # ------------------------------------------------------------------------------------------
 """Face conductances `ρ_f K_f/Δz_f` [kg/(m² s)] of the z column."""
-function conductance(p::Params, g::ZGrid, st::ZState, K)
+function conductance(p::Params, g::ZGrid, st::ColumnState, K)
     D = zeros(g.nz + 1)
     for f in 2:g.nz
         D[f] = zface_density(g, st.rho, f) * K[f] / g.dzf[f]

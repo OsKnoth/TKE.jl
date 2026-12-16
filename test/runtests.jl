@@ -147,4 +147,60 @@ using LinearAlgebra
         @test rz.ts[end].wth0 ≈ rm.ts[end].wth0 rtol = 0.01
         @test rz.ts[end].h ≈ rm.ts[end].h rtol = 0.02
     end
+
+    @testset "moist z column: thermodynamics" begin
+        p = bomex_params()
+        mc = bomex()
+        T, ρd, ρv, ρc = 290.0, 1.1, 0.015, 0.001
+        E = TKE.ie_moist(p, mc, T, ρd, ρv, ρc)
+        @test TKE.temperature(p, mc, ρd, ρv, ρc, E) ≈ T rtol = 1e-14
+        s = TKE.entropy_density(p, mc, T, ρd, ρv, ρc)
+        @test TKE.temperature_of_entropy(p, mc, s, ρd, ρv, ρc, 280.0) ≈ T rtol = 1e-12
+        # Clausius–Clapeyron: d ln e_s/dT = L/(R_v T²)
+        L = mc.L0 + (mc.cpv - mc.cl) * (T - mc.T0)
+        h = 1e-3
+        @test (log(TKE.esat(mc, T + h)) - log(TKE.esat(mc, T - h))) / 2h ≈ L / (mc.Rv * T^2) rtol = 1e-7
+        # chemical equilibrium at saturation: μ_v = μ_l when e = e_s
+        ρvs = TKE.esat(mc, T) / (mc.Rv * T)
+        c = TKE.mixing_coefficients(p, mc, ρd + ρvs + ρc, ρvs, ρc, TKE.ie_moist(p, mc, T, ρd, ρvs, ρc))
+        @test abs(c.Δμv - c.Δμc) < 1e-8 * abs(c.Δμv)
+        # υ_σ = (∂υ/∂σ) at fixed p and composition
+        @test c.υσ ≈ 1 / ((ρd + ρvs + ρc) * c.cpm)
+        # condensation: relaxes towards saturation, conserves water and E
+        r = TKE.condense(p, mc, ρd + 1.2ρvs, 1.2ρvs, 0.0, TKE.ie_moist(p, mc, T, ρd, 1.2ρvs, 0.0), 1e4)
+        @test r.ρc > 0
+        @test r.ρv + r.ρc ≈ 1.2ρvs
+        Tn = TKE.temperature(p, mc, ρd, r.ρv, r.ρc, TKE.ie_moist(p, mc, T, ρd, 1.2ρvs, 0.0))
+        @test Tn > T                                              # latent heating
+        @test r.ρv ≈ TKE.esat(mc, Tn) / (mc.Rv * Tn) rtol = 1e-3   # near saturation for Δt ≫ τ
+    end
+
+    @testset "moist z column: rest state and dry limit" begin
+        p = bomex_params()
+        mc = bomex()
+        g = ZGrid(p)
+        st = init_mzstate(p, mc, g)
+        e0 = TKE.energy(p, mc, g, st)
+        for _ in 1:5
+            TKE.mdynamics!(p, mc, g, st)
+        end
+        @test maximum(abs, st.W) < 1e-10
+        @test abs(TKE.energy(p, mc, g, st).E - e0.E) < 1e-14 * abs(e0.E)
+        pg = gabls1(; sfc_implicit = :explicit, t_end = 3 * 3600.0)
+        rm = run_mzscm(pg, gabls1_moist(pg); verbose = false)
+        rz = run_zscm(pg; verbose = false)
+        @test rm.ts[end].ustar ≈ rz.ts[end].ustar rtol = 1e-3
+        @test rm.ts[end].h ≈ rz.ts[end].h rtol = 1e-3
+        @test abs(rm.ts[end].res) < 1e-11 * abs(rm.ts[end].Q)
+    end
+
+    @testset "moist z column: BOMEX energy, water and mass budgets" begin
+        r = run_mzscm(bomex_params(; t_end = 2 * 3600.0), bomex(); verbose = false)
+        a = r.ts[end]
+        @test abs(a.res) < 1e-11 * abs(a.Q)
+        @test abs(a.resw) < 1e-11 * a.Wt
+        @test abs(a.dM) < 1e-12 * sum(r.state.rho .* r.g.dz)
+        @test a.lwp > 0
+        @test a.wmax < 1e-3
+    end
 end

@@ -60,3 +60,22 @@ and dissipative heating at constant volume through the exact inverse of ``ρe_{\
 
 The rigid lid keeps the column volume: the cooling lowers the surface pressure by about 4 hPa.
 The details are in Sect. 7 of the GABLS1 note.
+
+## Moist column
+
+`run_mzscm(bomex_params(), bomex())` is the moist version (Sect. 8 of the GABLS1 note): ρ, ρ_v, ρ_c
+and the internal energy density E = ρe (CutKA `thvar = :energy`, the GENERIC state), Rankine–Kirchhoff
+moist air, no saturation adjustment. Condensation is the Fischer–Burmeister relaxation
+``∂_tρ_c = -φ_{FB}(ρ_{vs} - ρ_v, ρ_c)/τ_c`` at constant E (backward Euler), the non-equilibrium
+condensation block of the GENERIC note.
+
+* Dynamics: the pressure work ``-p^*δw`` in E and ``-δp^*`` in W cancel by summation by parts for any
+  ``p^*``; the pressure is taken at the off-centred level, no discrete gradient is needed.
+* Mixing: σ (moist entropy), q_v, q_c with one diffusivity; ``J_h = TJ_σ + Δμ_v j_v + Δμ_c j_c`` into E,
+  ``P_b = -v_d δp``, ``v_d = υ_σJ_σ + υ_v j_v + υ_c j_c`` (exact frozen-composition coefficients) into TKE.
+* Without water it reproduces the dry z column (GABLS1: u* and h to four digits).
+
+BOMEX (6 h, Δz = 40 m, Δt = 10 s): energy conserved to 2e-13 of the surface input, water to 1e-13 of
+the content, mass to round-off. The eddy-diffusivity column forms a cloud deck at 520–920 m with LWP
+28 g/m² instead of the LES shallow cumulus (cover of a few per cent up to 1500–1700 m, LWP 5–10 g/m²):
+a mass-flux part or a subgrid cloud fraction is needed.
