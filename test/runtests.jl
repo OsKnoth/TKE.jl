@@ -200,7 +200,36 @@ using LinearAlgebra
         @test abs(a.res) < 1e-11 * abs(a.Q)
         @test abs(a.resw) < 1e-11 * a.Wt
         @test abs(a.dM) < 1e-12 * sum(r.state.rho .* r.g.dz)
-        @test a.lwp > 0
+        @test a.lwp + a.lwp_u > 0
         @test a.wmax < 1e-3
+        r = run_mzscm(bomex_params(; t_end = 2 * 3600.0), bomex(; edmf = false); verbose = false)
+        @test abs(r.ts[end].res) < 1e-11 * abs(r.ts[end].Q)
+        @test r.ts[end].lwp > 0
+    end
+
+    @testset "moist z column: EDMF updraft" begin
+        p = bomex_params()
+        mc = bomex()
+        # entropy at fixed pressure and its inverse; parcel condensation conserves enthalpy and water
+        T, qv, qc, pr = 291.0, 0.016, 0.0005, 9.0e4
+        σ = TKE.sigma_p(p, mc, T, 1 - qv - qc, qv, qc, pr)
+        @test TKE.T_of_sigma(p, mc, σ, 1 - qv - qc, qv, qc, pr) ≈ T rtol = 1e-13
+        qt = 0.02
+        r = TKE.plume_condense(p, mc, T, qt, 0.0, pr, 1e4)
+        h(T, qv, qc) = (1 - qt) * p.cp * (T - mc.T0) + qv * (mc.L0 + mc.cpv * (T - mc.T0)) + qc * mc.cl * (T - mc.T0)
+        @test h(r.T, r.qv, r.qc) ≈ h(T, qt, 0.0) rtol = 1e-12
+        @test r.qc > 0 && r.qv + r.qc ≈ qt
+        # BOMEX: a cumulus layer with small cover above the subcloud layer, budgets to round-off
+        res = run_mzscm(bomex_params(; t_end = 3 * 3600.0), mc; verbose = false)
+        a = res.ts[end]
+        @test abs(a.res) < 1e-11 * abs(a.Q)
+        @test abs(a.resw) < 1e-11 * a.Wt
+        @test 0 < a.cover < 0.3
+        @test 1000 < a.ctop < 2200
+        @test a.lwp_u > 0
+        # stable stratification: no updraft, the dry limit is unchanged
+        pg = gabls1(; sfc_implicit = :explicit, t_end = 1800.0)
+        rg = run_mzscm(pg, gabls1_moist(pg); verbose = false)
+        @test rg.ts[end].Mmax == 0
     end
 end

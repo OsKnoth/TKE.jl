@@ -32,7 +32,9 @@ GENERIC physics at constant volume, and the same round-off energy budget; the da
 heats the air. It agrees with the mass-coordinate model to 0.2 % in u* and ⟨w'θ'⟩₀. Its moist version, `run_mzscm`,
 carries ρ, ρ_v, ρ_c and the internal energy ρe (Rankine–Kirchhoff air, Fischer–Burmeister condensation
 without saturation adjustment, GENERIC mixing of moist entropy and water with P_b = -v_d·∇p) and
-conserves energy, water and mass to round-off in BOMEX.
+conserves energy, water and mass to round-off in BOMEX. An optional EDMF updraft (default in `bomex()`) carries σ and
+q_t; its fluxes enter the same GENERIC energy and buoyancy exchanges and give BOMEX shallow cumulus
+with LWP ≈ 6 g/m² and cloud cover ≈ 0.09.
 
 ```
 julia --project=. -e 'using Pkg; Pkg.test()'                # tests

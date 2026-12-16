@@ -73,6 +73,13 @@ TKE.temperature_of_entropy
 TKE.mcoriolis!
 TKE.theta_l
 TKE.cloud_extent
+TKE.cloud_fraction
+TKE.updraft_lwp
+TKE.updraft
+TKE.plume_condense
+TKE.fbsolve
+TKE.sigma_p
+TKE.T_of_sigma
 TKE.summary_table
 write_profiles
 write_timeseries

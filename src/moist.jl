@@ -56,13 +56,22 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11}
     u0::F9 = z -> 0.0
     v0::F10 = z -> 0.0
     tke0::F11 = z -> 0.0
+    # EDMF: one diagnostic steady updraft (Siebesma et al. 2007) of σ and q_t
+    edmf::Bool = false
+    a_u::Float64 = 0.1              # updraft area fraction
+    beta_u::Float64 = 0.3           # surface excess φ_u - φ̄ = β <w'φ'>_0/σ_w
+    c_ent::Float64 = 0.4            # entrainment ε = c_ent/z + ent0 [1/m]
+    ent0::Float64 = 1e-3
+    a_b::Float64 = 1.0              # updraft velocity: d(w_u²/2)/dz = a_b B - b_w ε w_u²
+    b_w::Float64 = 2.0
+    det_c::Float64 = 2e-3           # net detrainment of the cloudy updraft, ∂z ln M = -det_c [1/m]
 end
 
 """
 BOMEX (Siebesma et al. 2003): trade-wind shallow cumulus, 6 h, prescribed surface fluxes,
 subsidence, radiative cooling, moisture sink and geostrophic wind.
 """
-function bomex(; kw...)
+function bomex(; edmf::Bool = true, kw...)
     lin(z, z1, f1, z2, f2) = f1 + (f2 - f1) * (z - z1) / (z2 - z1)
     θl(z) = z <= 520 ? 298.7 : z <= 1480 ? lin(z, 520, 298.7, 1480, 302.4) :
             z <= 2000 ? lin(z, 1480, 302.4, 2000, 308.2) : lin(z, 2000, 308.2, 3000, 311.85)
@@ -75,7 +84,7 @@ function bomex(; kw...)
     return MoistCase(; p_s = 1.015e5, f = 0.376e-4, ug = z -> -10.0 + 1.8e-3 * z, vg = z -> 0.0,
                      w_ls = wls, dthdt_rad = rad, dqdt_ls = dq, sfc = :prescribed, wth0 = 8e-3,
                      wq0 = 5.2e-5, ustar = 0.28, theta_s = t -> 300.4, theta_l = θl, q_t = qt, u0 = u,
-                     v0 = z -> 0.0, tke0 = z -> max(1 - z / 3000, 0.0), kw...)
+                     v0 = z -> 0.0, tke0 = z -> max(1 - z / 3000, 0.0), edmf, kw...)
 end
 
 """Parameters of BOMEX for the column: 3000 m, Δz = 40 m, Δt = 10 s, 6 h."""
@@ -397,9 +406,15 @@ function condense(p::Params, mc::MoistCase, ρ, ρv, ρc, E, dt)
     Wt = ρv + ρc
     R(c) = (v = Wt - c; T = temperature(p, mc, ρ - Wt, v, c, E);
             c - ρc + dt / mc.tau_c * fb(esat(mc, T) / (mc.Rv * T) - v, c))
+    b = fbsolve(R, Wt)
+    return (ρv = Wt - b, ρc = b)
+end
+
+"""Root of the monotone relaxation residual `R(c)` on [0, Wt] (R(0) ≤ 0 ≤ R(Wt)); 0 if R(0) ≥ 0."""
+function fbsolve(R, Wt)
     a, b = 0.0, Wt
     fa, fb_ = R(a), R(b)
-    fa >= 0 && return (ρv = Wt, ρc = 0.0)
+    fa >= 0 && return 0.0
     for _ in 1:100                                    # Illinois regula falsi
         c = (a * fb_ - b * fa) / (fb_ - fa)
         fc = R(c)
@@ -411,7 +426,109 @@ function condense(p::Params, mc::MoistCase, ρ, ρv, ρc, E, dt)
         b, fb_ = c, fc
         abs(b - a) <= 1e-15 * Wt && break
     end
-    return (ρv = Wt - b, ρc = b)
+    return b
+end
+
+# ------------------------------------------------------------------------------------------
+# EDMF updraft
+# ------------------------------------------------------------------------------------------
+"""Specific entropy at pressure p and mass fractions (q_d, q_v, q_c) (σ = s/ρ of the cells)."""
+function sigma_p(p::Params, mc::MoistCase, T, qd, qv, qc, pr)
+    Rm = qd * p.Rd + qv * mc.Rv
+    lT = log(T / mc.T0)
+    σ = qd * (p.cp * lT - p.Rd * log(qd * p.Rd * pr / (Rm * p.p00))) + qc * mc.cl * lT
+    qv > 0 && (σ += qv * (mc.L0 / mc.T0 + mc.cpv * lT - mc.Rv * log(qv * mc.Rv * pr / (Rm * mc.e0))))
+    return σ
+end
+
+"""Temperature of the specific entropy σ at pressure p (closed form: dσ/d ln T = c_pm at fixed p, q)."""
+function T_of_sigma(p::Params, mc::MoistCase, σ, qd, qv, qc, pr)
+    cpm = qd * p.cp + qv * mc.cpv + qc * mc.cl
+    return mc.T0 * exp((σ - sigma_p(p, mc, mc.T0, qd, qv, qc, pr)) / cpm)
+end
+
+"""
+Fischer–Burmeister condensation of an updraft parcel over the rise time `dtp` at constant pressure
+and enthalpy (backward Euler, as [`condense`](@ref)). Returns `(qv, qc, T)`.
+"""
+function plume_condense(p::Params, mc::MoistCase, T, qt, qc, pr, dtp)
+    qd = 1 - qt
+    hT(T, qv, qc) = qd * p.cp * (T - mc.T0) + qv * (mc.L0 + mc.cpv * (T - mc.T0)) + qc * mc.cl * (T - mc.T0)
+    h = hT(T, qt - qc, qc)
+    Tof(qv, qc) = mc.T0 + (h - qv * mc.L0) / (qd * p.cp + qv * mc.cpv + qc * mc.cl)
+    function R(c)
+        qv = qt - c
+        Tc = Tof(qv, c)
+        qvs = esat(mc, Tc) * (qd * p.Rd + qv * mc.Rv) / (mc.Rv * pr)
+        return c - qc + dtp / mc.tau_c * fb(qvs - qv, c)
+    end
+    c = fbsolve(R, qt)
+    return (qv = qt - c, qc = c, T = Tof(qt - c, c))
+end
+
+"""
+    updraft(p, mc, g, st, cf, pr, ustar, Bs, wσ0, wq0) -> (; M, σu, qtu, qcu, wu, zi)
+
+Diagnostic steady entraining plume of EDMF (Siebesma et al. 2007) on the faces 2 … nz, started at the
+first level with the excess `β <w'φ'>_0/σ_w` of σ and q_t, `σ_w = 1.3 (u*³ + 0.6 w*³ z₁/z_i)^(1/3)
+(1 - z₁/z_i)^(1/2)`, `w_u(z₁) = σ_w`. Entrainment of the grid mean, `ε = c_ent/z + ent0`;
+Fischer–Burmeister condensation over the rise time `Δz/w_u`; `d(w_u²/2)/dz = a_b B - b_w ε w_u²` with
+the buoyancy of the density potential temperature against the grid mean; constant area and mass flux
+`M = ρ_f a_u w_u` while the updraft is dry, net detrainment `∂z ln M = -det_c` once it is cloudy
+(area `M/(ρ_f w_u)`, at most `a_u`). No updraft for `B_s ≤ 0`. `z_i` is the first face where θ_ρ exceeds θ_ρ of the
+first level.
+"""
+function updraft(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr, ustar, Bs, wσ0, wq0)
+    nz = g.nz
+    M = zeros(nz + 1); σu = zeros(nz + 1); qtu = zeros(nz + 1); qcu = zeros(nz + 1); wu = zeros(nz + 1)
+    au = zeros(nz + 1)
+    zi = g.zf[end]
+    for f in 2:nz
+        if 0.5 * (st.theta[f-1] + st.theta[f]) > st.theta[1]
+            zi = g.zf[f]
+            break
+        end
+    end
+    zi = max(zi, 100.0)
+    (!mc.edmf || Bs <= 0) && return (; M, σu, qtu, qcu, wu, zi, au)
+    κ = p.Rd / p.cp
+    z1 = g.zc[1]
+    wstar = cbrt(Bs * zi)
+    σw = 1.3 * cbrt(ustar^3 + 0.6 * wstar^3 * z1 / zi) * sqrt(max(1 - z1 / zi, 0.05))
+    σ̄ = [c.σ for c in cf]
+    qt̄ = (st.rv .+ st.rc) ./ st.rho
+    qc̄ = st.rc ./ st.rho
+    su = σ̄[1] + mc.beta_u * wσ0 / σw
+    qt = qt̄[1] + mc.beta_u * wq0 / σw
+    qc = qc̄[1]
+    w2 = σw^2
+    zprev = z1
+    for f in 2:nz
+        i = f - 1
+        dz = g.zf[f] - zprev
+        ε = mc.c_ent / g.zf[f] + mc.ent0
+        su = (su + ε * dz * σ̄[i]) / (1 + ε * dz)
+        qt = (qt + ε * dz * qt̄[i]) / (1 + ε * dz)
+        qc = (qc + ε * dz * qc̄[i]) / (1 + ε * dz)
+        pf = 0.5 * (pr[f-1] + pr[f])
+        T = T_of_sigma(p, mc, su, 1 - qt, qt - qc, qc, pf)
+        r = plume_condense(p, mc, T, qt, qc, pf, dz / sqrt(w2))
+        qc, T = r.qc, r.T
+        su = sigma_p(p, mc, T, 1 - qt, r.qv, qc, pf)
+        θρu = T * ((1 - qt) * p.Rd + r.qv * mc.Rv) / p.Rd * (p.p00 / pf)^κ
+        θρf = 0.5 * (st.theta[f-1] + st.theta[f])
+        B = p.g * (θρu - θρf) / θρf
+        w2 = (w2 + 2 * dz * mc.a_b * B) / (1 + 2 * mc.b_w * ε * dz)
+        w2 <= 0 && break
+        wu[f] = sqrt(w2)
+        ρf = zface_density(g, st.rho, f)
+        Mdry = ρf * mc.a_u * wu[f]
+        M[f] = (qc > 1e-6 && M[f-1] > 0) ? min(M[f-1] * exp(-mc.det_c * dz), Mdry) : Mdry
+        au[f] = M[f] / (ρf * wu[f])
+        σu[f], qtu[f], qcu[f] = su, qt, qc
+        zprev = g.zf[f]
+    end
+    return (; M, σu, qtu, qcu, wu, zi, au)
 end
 
 """
@@ -478,8 +595,21 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     qv = st.rv ./ st.rho
     qc = st.rc ./ st.rho
     σ0, qv0, qc0 = copy(σ), copy(qv), copy(qc)
-    Jσ0 = diffusion_step!(σ, m, Dh, Jσ0, zero_src, dt; w)
-    diffusion_step!(qv, m, Dh, Es, zero_src, dt; w)
+    # mass-flux part: explicit fluxes M(σ_u - σ̄) and M(q_t,u - q̄_t), σ̄, q̄_t of the cell above the
+    # face (upwind for the compensating subsidence); the water as vapour (the
+    # updraft condensate forms again in the receiving cells by the relaxation)
+    up = updraft(p, mc, g, st, cf, pr, ustar, p.g * vd0, Jσ0 / rho_s, Es / rho_s)
+    Fσm = zeros(nz + 1)
+    Fqm = zeros(nz + 1)
+    for f in 2:nz
+        up.M[f] > 0 || continue
+        Fσm[f] = up.M[f] * (up.σu[f] - σ[f])           # upwind for the compensating subsidence
+        Fqm[f] = up.M[f] * (up.qtu[f] - qv[f] - qc[f])
+    end
+    Sσ = [(Fσm[i] - Fσm[i+1]) / m[i] for i in 1:nz]
+    Sq = [(Fqm[i] - Fqm[i+1]) / m[i] for i in 1:nz]
+    Jσ0 = diffusion_step!(σ, m, Dh, Jσ0, Sσ, dt; w)
+    diffusion_step!(qv, m, Dh, Es, Sq, dt; w)
     diffusion_step!(qc, m, Dh, 0.0, zero_src, dt; w)
     flux(φ, φ0, f) = -Dh[f] * ((w * φ[f] + (1 - w) * φ0[f]) - (w * φ[f-1] + (1 - w) * φ0[f-1]))
     Jh = zeros(nz + 1)
@@ -490,7 +620,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     Fq[1] = Es
     for f in 2:nz
         a, b = cf[f-1], cf[f]
-        Js, jv, jc = flux(σ, σ0, f), flux(qv, qv0, f), flux(qc, qc0, f)
+        Js, jv, jc = flux(σ, σ0, f) + Fσm[f], flux(qv, qv0, f) + Fqm[f], flux(qc, qc0, f)
         Jh[f] = 0.5 * (a.T + b.T) * Js + 0.5 * (a.Δμv + b.Δμv) * jv + 0.5 * (a.Δμc + b.Δμc) * jc
         vd = 0.5 * (a.υσ + b.υσ) * Js + 0.5 * (a.υv + b.υv) * jv + 0.5 * (a.υc + b.υc) * jc
         Wk[f] = vd * (pr[f] - pr[f-1])
@@ -587,7 +717,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         st.k[i] = kn
     end
     tau0 = hypot(Fu, Fv) / rho_s
-    return (; ustar, tau0, c, Ps, Pb, eps, clip, Q = Jh0 * dt, Qw = Es * dt, Fext, Fw, cond, Fq, ps)
+    return (; ustar, tau0, c, Ps, Pb, eps, clip, Q = Jh0 * dt, Qw = Es * dt, Fext, Fw, cond, Fq, ps, up)
 end
 
 """Exact Coriolis rotation of the ageostrophic wind about the geostrophic profile of the case."""
@@ -630,6 +760,20 @@ function theta_l(p::Params, mc::MoistCase, st::MZState, i)
     return (T - mc.L0 * st.rc[i] / st.rho[i] / p.cp) * (p.p00 / pr)^(p.Rd / p.cp)
 end
 
+"""
+Cloud fraction of the cells: 1 where the grid-mean q_c > `qmin`, else the updraft area where the
+updraft at a bounding face is cloudy (q_c,u > `qmin`), else 0.
+"""
+function cloud_fraction(mc::MoistCase, g::ZGrid, st::MZState, up; qmin = 1e-6)
+    return [st.rc[i] / st.rho[i] > qmin ? 1.0 :
+            max(up.qcu[i] > qmin ? up.au[i] : 0.0, up.qcu[i+1] > qmin ? up.au[i+1] : 0.0)
+            for i in 1:g.nz]
+end
+
+"""Updraft liquid water path `Σ a_u ρ_f q_c,u Δz_f` [kg/m²]."""
+updraft_lwp(mc::MoistCase, g::ZGrid, st::MZState, up) =
+    sum(up.au[f] * zface_density(g, st.rho, f) * up.qcu[f] * g.dzf[f] for f in 2:g.nz if up.M[f] > 0; init = 0.0)
+
 """Cloud base and top [m] (faces of the cells with q_c > `qmin`), NaN without cloud."""
 function cloud_extent(g::ZGrid, st::MZState; qmin = 1e-6)
     idx = findall(i -> st.rc[i] / st.rho[i] > qmin, 1:g.nz)
@@ -670,7 +814,13 @@ function run_mzscm(p::Params = bomex_params(), mc::MoistCase = bomex(); zf = not
             e = energy(p, mc, g, st)
             zb, zt = cloud_extent(g, st)
             tau = stress(p, g, st, d.c.Km, d.tau0)
+            cfr = cloud_fraction(mc, g, st, d.up)
+            cl = findall(>(0), cfr)
+            ztop_u = (f = findlast(>(0), d.up.M); f === nothing ? NaN : g.zf[f])
             push!(ts, (time_h = st.t / 3600, ustar = d.ustar, lwp = sum(g.dz .* st.rc), zbase = zb, ztop = zt,
+                       lwp_u = updraft_lwp(mc, g, st, d.up), cover = maximum(cfr),
+                       cbase = isempty(cl) ? NaN : g.zf[first(cl)], ctop = isempty(cl) ? NaN : g.zf[last(cl)+1],
+                       ztop_u = ztop_u, Mmax = maximum(d.up.M), zi = d.up.zi,
                        qcmax = maximum(st.rc ./ st.rho), h = bl_depth(g, tau), p_s = d.ps,
                        KE = e.KE, KEw = e.KEw, TKE = e.TKE, IE = e.IE, PE = e.PE, E = e.E, Wt = e.Wt,
                        wmax = d.wmax, iters = d.iters, W = W, Q = Q, Fext = Fext, clip = clip, Qnum = Qnum,
@@ -681,8 +831,9 @@ function run_mzscm(p::Params = bomex_params(), mc::MoistCase = bomex(); zf = not
             hourly[hr] = copy(st)
             if verbose
                 r = ts[end]
-                @printf("hour %2d  LWP %6.2f g/m²  cloud %6.0f–%6.0f m  q_c,max %.2e  TKE %.0f J/m²  |w| %.1e  res/|Q| %.1e\n",
-                        hr, 1e3 * r.lwp, r.zbase, r.ztop, r.qcmax, r.TKE, r.wmax, r.res / max(abs(r.Q), 1e-30))
+                @printf("hour %2d  LWP %6.2f + %5.2f g/m²  cloud %5.0f–%5.0f m  cover %.2f  M_max %.3f  updraft top %5.0f  res/|Q| %.1e\n",
+                        hr, 1e3 * r.lwp, 1e3 * r.lwp_u, r.cbase, r.ctop, r.cover, r.Mmax, r.ztop_u,
+                        r.res / max(abs(r.Q), 1e-30))
             end
         end
     end

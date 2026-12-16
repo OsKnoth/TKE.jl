@@ -935,41 +935,79 @@ Since $\upsilon_\sigma$, $\upsilon_v$, $\upsilon_c$ are the frozen-composition c
 $N^2 = (g/\theta_\rho)\,\partial_z\theta_\rho$ with the density potential temperature, consistent with
 the non-equilibrium condensation.
 
+\subsection{Mass-flux part (EDMF)}
+
+Eddy diffusion alone cannot represent shallow cumulus. The moist column therefore has an optional
+mass-flux part \cite{Siebesma2007}: one diagnostic steady updraft that carries the GENERIC mixing
+variables $\sigma$ and $q_t$.
+\begin{itemize}
+\item \emph{Start} at the first level with the excess $\phi_u - \bar\phi = \beta\,\overline{w'\phi'}_0/\sigma_w$,
+$\sigma_w = 1.3\,(u_*^3 + 0.6\,w_*^3z_1/z_i)^{1/3}(1 - z_1/z_i)^{1/2}$, $w_u(z_1) = \sigma_w$, $\beta = 0.3$;
+$w_* = (B_sz_i)^{1/3}$ with $B_s = g\,v_{d,0}$ and $z_i$ the first height where $\theta_\rho$ exceeds
+$\theta_\rho(z_1)$. There is no updraft for $B_s \le 0$, so the stable cases are unchanged.
+\item \emph{Entrainment} of the grid mean, $\partial_z\phi_u = -\varepsilon(\phi_u - \bar\phi)$,
+$\varepsilon = 0.4/z + 10^{-3}\,\mathrm{m}^{-1}$ (implicit over each layer).
+\item \emph{Condensation} in the updraft is the same Fischer--Burmeister relaxation, over the rise
+time $\Delta z/w_u$ at constant pressure and enthalpy; there is no saturation adjustment here either.
+\item \emph{Vertical velocity} $\partial_z(w_u^2/2) = B - 2\varepsilon w_u^2$, with
+$B = g(\theta_{\rho,u} - \bar\theta_\rho)/\bar\theta_\rho$ against the grid mean; the updraft ends where
+$w_u^2 \le 0$.
+\item \emph{Mass flux} $M = \rho a_u w_u$ with $a_u = 0.1$ while the updraft is dry; once it is cloudy,
+net detrainment $\partial_z\ln M = -\delta_c$, $\delta_c = 2\cdot10^{-3}\,\mathrm{m}^{-1}$ \cite{deRooy2008},
+and the area $M/(\rho w_u)$ is diagnosed.
+\end{itemize}
+The mass-flux fluxes $M(\sigma_u - \bar\sigma)$ and $M(q_{t,u} - \bar q_t)$ (environment values of the
+cell above the face, upwind for the compensating subsidence; water as vapour, the condensate re-forms
+in the receiving cell by the relaxation) are added explicitly to the implicit eddy diffusion. The
+realized face fluxes $J_\sigma$, $j_v$ are the sums of both parts, so $J_h$, $v_d$ and
+$P_b = -v_d\,\delta p$ contain the mass-flux part, and the energy remains exact: the buoyancy work of
+the updraft goes to the TKE, which has no separate updraft kinetic energy, and is dissipated there.
+The cloud fraction is 1 where the grid mean is saturated, otherwise the updraft area where the
+updraft is cloudy; the updraft liquid water path is $\sum a_u\rho\,q_{c,u}\Delta z$.
+
 \subsection{BOMEX}
 
 BOMEX \cite{Siebesma2003} (trade-wind cumulus, 6\,h, $\Delta z = 40$\,m, $\Delta t = 10$\,s) has
 prescribed surface fluxes ($\overline{w'\theta'} = 8\cdot10^{-3}$\,K\,m/s,
 $\overline{w'q'} = 5.2\cdot10^{-5}$\,m/s, $u_* = 0.28$\,m/s), subsidence (applied to $\sigma$, $q_v$,
-$q_c$), radiative cooling, a moisture sink and a height-dependent geostrophic wind; the forcing
-changes $E$ and the water, and both are recorded. The column conserves the energy to
-$2\cdot10^{-13}$ of the surface input, the water to $10^{-13}$ of its content and the mass to
-round-off, for all $\Delta t$ (2--30\,s), $\tau_c$ (1--100\,s) and grids (Table~\ref{tab:bomex}).
+$q_c$), radiative cooling, a moisture sink and a height-dependent geostrophic wind; the energy and
+water added by the forcing are recorded. In all runs of Table~\ref{tab:bomex} the column conserves
+the energy to $10^{-13}$ of the surface input, the water to $10^{-13}$ of its content and the mass to
+round-off.
 \begin{table}[ht]
 \centering
-\caption{BOMEX, $k$--$\varepsilon$, after 6\,h: liquid water path, cloud layer and the energy and
-water residuals.}
+\caption{BOMEX, $k$--$\varepsilon$, means over hours 3--6: liquid water path of the updraft and of
+the grid mean, maximum cloud fraction, cloud base and top, maximum mass flux, and $\theta_l$, $q_t$ at
+260\,m (initially 298.7\,K, 16.6\,g/kg). LES \cite{Siebesma2003}: LWP $\approx 5$--$10$\,g/m$^2$, cover
+$\approx 0.07$--$0.1$, base $\approx 500$\,m, top 1500--1700\,m.}
 \label{tab:bomex}
-\begin{tabular}{lccccc}
+\small
+\begin{tabular}{lcccccccc}
 \toprule
-run & LWP [g/m$^2$] & cloud [m] & $q_{c,\max}$ [g/kg] & res$/Q$ & water res.\ [kg/m$^2$] \\
+run & LWP$_u$ & LWP$_{\rm mean}$ & cover & base & top & $M_{\max}$ & $\theta_l$ & $q_t$ \\
+ & [g/m$^2$] & [g/m$^2$] & & [m] & [m] & [kg/(m$^2$s)] & [K] & [g/kg] \\
 \midrule
-default & 28.2 & 520--920 & 0.098 & $1.8\cdot10^{-13}$ & $6\cdot10^{-14}$ \\
-$\tau_c = 1$\,s & 27.9 & 600--920 & 0.097 & $-1.5\cdot10^{-13}$ & $3\cdot10^{-14}$ \\
-$\tau_c = 100$\,s & 30.8 & 320--960 & 0.102 & $1.9\cdot10^{-13}$ & $6\cdot10^{-14}$ \\
-$\Delta t = 30$\,s & 28.4 & 520--920 & 0.099 & $1.0\cdot10^{-13}$ & $-4\cdot10^{-14}$ \\
-$\Delta z = 20$\,m & 23.1 & 540--920 & 0.085 & $-1.2\cdot10^{-13}$ & $5\cdot10^{-14}$ \\
-mixing length & 0 & -- & 0 & $-2.0\cdot10^{-13}$ & $-6\cdot10^{-13}$ \\
+EDMF (default) & 6.3 & 0 & 0.087 & 696 & 1698 & 0.062 & 299.50 & 16.16 \\
+$a_u = 0.05$ & 3.7 & 0.7 & 0.95 & 651 & 1649 & 0.034 & 299.36 & 16.49 \\
+$\delta_c = 10^{-3}$\,m$^{-1}$ & 9.9 & 0 & 0.100 & 693 & 1751 & 0.061 & 299.52 & 16.20 \\
+$\delta_c = 3\cdot10^{-3}$\,m$^{-1}$ & 4.1 & 0.07 & 0.28 & 678 & 1642 & 0.064 & 299.43 & 16.26 \\
+$\tau_c = 1$\,s & 6.2 & 0 & 0.085 & 696 & 1702 & 0.062 & 299.50 & 16.16 \\
+$\Delta t = 30$\,s & 6.3 & 0 & 0.088 & 696 & 1698 & 0.062 & 299.50 & 16.16 \\
+$\Delta z = 20$\,m & 6.6 & 0 & 0.100 & 689 & 1693 & 0.074 & 299.47 & 16.41 \\
+eddy diffusion only & -- & 21.3 & 1 & 520 & 876 & 0 & 299.10 & 17.26 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The subcloud layer is well reproduced ($\theta_l \approx 299.1$\,K, $q_t \approx 17.4$\,g/kg), but
-the eddy-diffusivity column cannot represent shallow cumulus: instead of a few per cent cloud
-cover reaching 1500--1700\,m with LWP $\approx 5$--$10$\,g/m$^2$ (LES), it builds a growing deck at
-520--920\,m with LWP 28\,g/m$^2$, and TKE vanishes above it. The mixing-length closure stays below
-the condensation level. A mass-flux part (EDMF, as in ClimaAtmos) or a subgrid cloud fraction
-(the partial-cloudiness averaging of the GENERIC note) is needed; the GENERIC structure carries over,
-since the degeneracy of $M_{\rm mix}$ holds for any coefficients.
+Without the mass flux the column builds a cloud deck at 520--880\,m (cover 1, growing LWP) and the
+TKE vanishes above it. With EDMF the environment stays unsaturated, the cloud is the updraft with a
+cover of 0.06--0.10 between about 700 and 1700\,m, the updraft reaches $w_u \approx 2$\,m/s and
+$q_{c,u} \approx 0.75$\,g/kg near the top, and the LWP is 6\,g/m$^2$, all within the LES range. The
+result does not depend on $\Delta t$, $\Delta z$ or $\tau_c$, but on the updraft parameters: with
+$a_u = 0.05$ the transport is too weak and the environment saturates, and $\delta_c$ controls the LWP.
+The remaining bias is in the subcloud layer, which becomes 0.5--0.8\,K too warm and 0.5--0.8\,g/kg too
+dry, so the cloud base rises from 600 to 760\,m; the cloud-base mass flux (0.06\,kg/(m$^2$s)) is about
+twice the LES value. The calibration of $a_u$ and $\beta$ in the subcloud layer is open.
 
 % ==============================================================================
 \section{Implementation}
@@ -1151,6 +1189,14 @@ turbulence closure model for stably stratified flows. Part I: steady-state, homo
 Zilitinkevich, S.~S., T.~Elperin, N.~Kleeorin, I.~Rogachevskii and I.~Esau, 2013: A hierarchy of
 energy- and flux-budget (EFB) turbulence closure models for stably-stratified geophysical flows.
 \textit{Bound.-Layer Meteor.}, 146, 341--373.
+
+\bibitem{Siebesma2007}
+Siebesma, A.~P., P.~M.~M. Soares and J.~Teixeira, 2007: A combined eddy-diffusivity mass-flux
+approach for the convective boundary layer. \textit{J. Atmos. Sci.}, 64, 1230--1248.
+
+\bibitem{deRooy2008}
+de Rooy, W.~C. and A.~P. Siebesma, 2008: A simple parameterization for detrainment in shallow cumulus.
+\textit{Mon. Wea. Rev.}, 136, 560--576.
 
 \bibitem{Siebesma2003}
 Siebesma, A.~P., C.~S. Bretherton, A.~Brown, A.~Chlond, J.~Cuxart, P.~G. Duynkerke, H.~Jiang,

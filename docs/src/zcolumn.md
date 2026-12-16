@@ -75,7 +75,21 @@ condensation block of the GENERIC note.
   ``P_b = -v_d δp``, ``v_d = υ_σJ_σ + υ_v j_v + υ_c j_c`` (exact frozen-composition coefficients) into TKE.
 * Without water it reproduces the dry z column (GABLS1: u* and h to four digits).
 
-BOMEX (6 h, Δz = 40 m, Δt = 10 s): energy conserved to 2e-13 of the surface input, water to 1e-13 of
-the content, mass to round-off. The eddy-diffusivity column forms a cloud deck at 520–920 m with LWP
-28 g/m² instead of the LES shallow cumulus (cover of a few per cent up to 1500–1700 m, LWP 5–10 g/m²):
-a mass-flux part or a subgrid cloud fraction is needed.
+**EDMF** (`MoistCase(edmf = true)`, default of `bomex()`): one diagnostic steady updraft
+(Siebesma et al. 2007) of σ and q_t, started with the surface excess β⟨w'φ'⟩₀/σ_w, entrainment
+ε = 0.4/z + 10⁻³ m⁻¹, Fischer–Burmeister condensation over the rise time, ∂z(w_u²/2) = B − 2εw_u²,
+M = ρ a_u w_u (a_u = 0.1) while dry and net detrainment ∂z ln M = −δ_c (δ_c = 2·10⁻³ m⁻¹) when cloudy.
+Its fluxes M(σ_u − σ̄), M(q_t,u − q̄_t) join the eddy-diffusion fluxes in J_h, v_d and P_b, so the
+energy stays exact; the updraft buoyancy work goes to the TKE.
+
+BOMEX, hours 3–6 (energy, water and mass conserved to round-off):
+
+| run | LWP updraft | LWP mean | cover | cloud [m] | M_max [kg/(m²s)] |
+|---|---|---|---|---|---|
+| EDMF | 6.3 g/m² | 0 | 0.087 | 696–1698 | 0.062 |
+| eddy diffusion only | – | 21.3 g/m² | 1 | 520–876 | 0 |
+| LES (Siebesma et al. 2003) | 5–10 g/m² | | 0.07–0.1 | 500–1500/1700 | ≈ 0.03 |
+
+With EDMF the environment stays unsaturated and the cloud is the updraft; the result is independent
+of Δt, Δz and τ_c. The subcloud layer becomes 0.5–0.8 K too warm and too dry (cloud-base mass flux
+about twice the LES value); the calibration of a_u and β is open.
