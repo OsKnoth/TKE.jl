@@ -706,6 +706,154 @@ domain top (Table~\ref{tab:cg}). The condition $\Theta \gg T$ of the GENERIC for
 also a practical requirement.
 
 % ==============================================================================
+\section{Compressible column on fixed heights}
+\label{sec:zcolumn}
+% ==============================================================================
+
+The mass-coordinate column is hydrostatic by construction. A second column model, \texttt{run\_zscm},
+is the vertical part of a fully compressible 3D finite-volume model: the column of the cut-cell model
+CutKA of the package MultiRate (variables $\rho$, $X = \rho\theta$, the momenta, Exner pressure,
+staggered grid). The same reduction is used by ClimaAtmos \cite{ClimaAtmos}, which runs its 3D
+equations on a column space where all horizontal operators vanish. All horizontal derivatives are
+zero; the large-scale pressure gradient enters through the geostrophic wind of the Coriolis rotation.
+
+\subsection{State and grid}
+
+The faces $z_{i+1/2}$ are fixed (uniform or stretched); the cells have thicknesses $\Delta z_i$, the
+centre distances at the faces are $\Delta z_{i+1/2}$. Prognostic are $\rho_i$, $X_i$, $u_i$, $v_i$, $k_i$,
+$\varepsilon_i$ at the centres and $W_{i+1/2} = (\rho w)_{i+1/2}$ at the faces, with $W = 0$ at the
+ground and at the rigid lid $z = H$. The cell masses $m_i = \rho_i\Delta z_i$ now change in time. The
+equation of state in $X$ is
+\begin{equation}
+p = p_{00}\Big(\frac{R X}{p_{00}}\Big)^{c_p/c_v}, \qquad
+\rho e_{\rm int} = \frac{c_v}{R}\,p, \qquad
+\frac{\partial(\rho e_{\rm int})}{\partial X} = c_p\Pi .
+\end{equation}
+The column energy is
+\begin{equation}
+E = \sum_i m_i\big(\tfrac12|\ub_i|^2 + k_i + g z_i\big) + \sum_i \Delta z_i\,(\rho e_{\rm int})_i
+ + \sum_{\rm faces}\Delta z_{i+1/2}\,\frac{W_{i+1/2}^2}{2\rho_{i+1/2}} ,
+\end{equation}
+with the dual-cell density $\rho_{i+1/2} = (\rho_i\Delta z_i + \rho_{i+1}\Delta z_{i+1})/(2\Delta z_{i+1/2})$.
+There is no work against a top pressure; the surface pressure is no longer constant but follows from
+the column mass and the heat budget (it falls by 4\,hPa in GABLS1).
+
+\subsection{Splitting}
+
+One time step is
+\begin{equation}
+x^{n+1} = \mathcal{R}_{\Delta t/2} \circ \mathcal{I}_{\Delta t} \circ \mathcal{D}_{\Delta t}\circ \mathcal{R}_{\Delta t/2}\; x^n
+\end{equation}
+with the Coriolis rotation $\mathcal R$, the reversible vertical dynamics $\mathcal D$ and the
+irreversible column physics $\mathcal I$ at fixed density.
+
+\subsection{Reversible vertical dynamics}
+
+$\mathcal D$ is an off-centred implicit midpoint rule,
+\begin{align}
+\rho_i' &= \rho_i - \frac{\Delta t}{\Delta z_i}\big(W_{\alpha,i+1/2} - W_{\alpha,i-1/2}\big), \\
+X_i' &= X_i - \frac{\Delta t}{\Delta z_i}\big(\theta_{i+1/2}W_{\alpha,i+1/2} - \theta_{i-1/2}W_{\alpha,i-1/2}\big), \\
+W_{i+1/2}' &= W_{i+1/2} - \Delta t\,\rho_{i+1/2}\Big(c_p\theta_{i+1/2}\,\frac{\Pi_{\alpha,i+1} - \Pi_{\alpha,i}}{\Delta z_{i+1/2}} + g\Big),
+\end{align}
+with $W_\alpha = \alpha W' + (1-\alpha)W$, $\rho_{i+1/2}$ and $\theta_{i+1/2} = \frac12(\hat\theta_i + \hat\theta_{i+1})$,
+$\hat\theta = \bar X/\bar\rho$, at the midpoint, and
+\begin{equation}
+\Pi_\alpha = \bar\Pi + (\alpha - \tfrac12)\,\Pi_X\,(X' - X), \qquad
+\bar\Pi = \frac{(\rho e_{\rm int})(X') - (\rho e_{\rm int})(X)}{c_p\,(X' - X)} ,
+\end{equation}
+$\Pi_X = \dd\Pi/\dd X$ at the midpoint. The secant Exner function $\bar\Pi$ (a discrete gradient) is
+evaluated as $\Pi(X)\,\mathrm{expm1}(\gamma\,\mathrm{log1p}\,t)/(\gamma t)$, $t = (X'-X)/X$, which is free
+of cancellation. The system is solved by a simplified Newton iteration with a banded finite-difference
+Jacobian; it converges to round-off in 2--5 iterations. The pressure gradient is the plain Exner form
+of the 3D model: there is no reference state, and the discrete hydrostatic initial state
+$c_p\theta_{i+1/2}(\Pi_{i+1} - \Pi_i) = -g\Delta z_{i+1/2}$ is kept to round-off.
+
+\paragraph{Energy.} Since the same $\theta_{i+1/2}W_\alpha$ appears in the flux of $X$ and in the
+pressure work, $\sum_i c_p\bar\Pi_i\,\Delta z_i\Delta X_i$ cancels the work of $\bar\Pi$ in the kinetic
+energy of $w$ after summation by parts; the gravity term cancels the potential energy change for any
+choice of $\rho_{i+1/2}$, because the mass flux is the same $W_\alpha$. For $\alpha = \frac12$ the exchange
+between kinetic, internal and potential energy is exact. For $\alpha > \frac12$ two non-negative
+amounts are removed,
+\begin{equation}
+Q_{\rm num} = (\alpha - \tfrac12)\sum_{\rm faces}\Delta z_{i+1/2}\frac{(W'-W)^2}{\rho_{i+1/2}}
+ + (\alpha - \tfrac12)\sum_i \Delta z_i\,c_p\Pi_{X,i}\,(X_i' - X_i)^2 ,
+\end{equation}
+and are added to the internal energy of the cells, with $X$ from the exact inverse of
+$\rho e_{\rm int}(X)$. The numerical damping of the acoustic modes therefore heats the air, as the
+numerical damping of the wind in the physics step feeds the TKE.
+
+\paragraph{Why both are off-centred.} With $W_\alpha$ alone the pressure is still evaluated at the
+midpoint by $\bar\Pi$. In the stiff limit $c\,\Delta t/\Delta z \gg 1$ this is the scheme
+$x' = x - \Delta t\,v'$, $v' = v - \Delta t\,(x+x')/2$, whose amplification tends to $-1$ even for
+$\alpha = 1$. The physics step cools the lowest cell at constant volume in every step and keeps such a
+$2\Delta t$ mode alive: with $\Delta z = 3.125$\,m the pressure of the lowest cell alternated by
+$\pm 180$\,Pa. With $\Pi_\alpha$ the amplification is $-(1-\alpha)/\alpha$, and already
+$\alpha = 0.55$ (default) returns the column to hydrostatic balance within the step: $|w| \approx
+2\cdot 10^{-5}$\,m/s, the subsidence of the cooling column, on all grids.
+
+\paragraph{Transport.} $k$ and $\varepsilon$ are transported conservatively with the centred flux
+$W_\alpha\varphi_{i+1/2}$. For $u$ and $v$ the face value is the mean of
+\begin{equation}
+\psi_i = \frac{\sqrt{m_i}\,u_i + \sqrt{m_i'}\,u_i'}{\sqrt{m_i} + \sqrt{m_i'}} ,
+\end{equation}
+which satisfies $m'u'^2/2 - mu^2/2 = \psi\,(m'u' - mu) - \psi^2(m' - m)/2$ exactly; the centred flux then
+conserves momentum and kinetic energy exactly (a linear tridiagonal system for $u'$).
+
+\subsection{Irreversible physics at constant volume}
+
+$\mathcal I$ is the physics step of Sect.~\ref{sec:discrete} with the masses $m_i = \rho_i\Delta z_i$,
+the conductances $\rho_{i+1/2}K/\Delta z_{i+1/2}$ and two changes for mixing and heating at constant
+volume instead of constant pressure.
+\begin{enumerate}
+\item \emph{Buoyancy production.} After the $\theta$ diffusion, $\Delta X_i = \rho_i\Delta\theta_i$ and
+\begin{equation}
+\tilde\Pi_i = \frac{\Delta(\rho e_{\rm int})_i}{c_p\,\Delta X_i}, \qquad
+P_{b,i+1/2} = c_p\big(\tilde\Pi_i - \tilde\Pi_{i+1}\big)F_{i+1/2}, \qquad
+P_{b,1} \mathrel{+}= c_p\big(\Pi_s - \tilde\Pi_1\big)F_{1/2},
+\end{equation}
+with $\Pi_s = \Pi_1 + g z_1/(c_p\theta_1)$. Summation by parts gives
+$\sum_i\Delta z_i\Delta(\rho e_{\rm int})_i = c_p\Pi_s F_{1/2}\Delta t - \sum P_b\,\Delta t$ exactly; this
+is the pressure work of the turbulent drift, now with the realized secant Exner function.
+\item \emph{Dissipative heating} at constant volume:
+$X_i \leftarrow X\big((\rho e_{\rm int})(X_i) + \rho_i\varepsilon_i\Delta t\big)$, with the exact inverse.
+\end{enumerate}
+Shear production, the $\varepsilon$ and $k$ steps, the surface layer and both closures are unchanged.
+Hence, as in \eqref{eq:discrete-budget},
+\begin{equation}
+E^{n+1} - E^n = W + c_p\Pi_s F_{\theta,0}\,\Delta t + C
+\end{equation}
+up to round-off. The heating at constant volume raises the pressure of a cell; $\mathcal D$ of the
+next step converts this into the hydrostatic adjustment.
+
+\subsection{Results}
+
+The z column reproduces the mass-coordinate model (Table~\ref{tab:zcol}): the last-hour means differ by
+less than 0.2\,\% in $u_*$ and $\langle w'\theta'\rangle_0$ and by less than 0.5\,m in $h$ on every grid,
+for both closures and all surface-flux variants. The energy residual is $6\cdot10^{-11}$ of the
+surface heat input after 9\,h, i.e.\ $3\cdot10^{-13}$ of $E$; this is a slow accumulation of a fraction
+of an ulp of $E\approx 10^8$\,J/m$^2$ per step, about ten times the residual of the mass-coordinate
+model, in which internal and potential energy form a single enthalpy sum. The run takes about 3\,s.
+\begin{table}[ht]
+\centering
+\caption{GABLS1, $k$--$\varepsilon$, last-hour means: z column (\texttt{run\_zscm}, $\alpha = 0.55$)
+and mass coordinates (\texttt{run\_scm}). $p_s$ is the surface pressure after 9\,h.}
+\label{tab:zcol}
+\begin{tabular}{lcccccc}
+\toprule
+grid & model & $u_*$ [m/s] & $\langle w'\theta'\rangle_0$ [K\,m/s] & $h$ [m] & jet [m/s] & $p_s$ [hPa] \\
+\midrule
+$\Delta z = 12.5$\,m & z & 0.2989 & $-0.01381$ & 219.2 & 9.66 & 996.12 \\
+                     & mass & 0.2989 & $-0.01382$ & 218.9 & 9.65 & 1000 \\
+$\Delta z = 6.25$\,m & z & 0.3032 & $-0.01418$ & 220.7 & 9.64 & 996.01 \\
+                     & mass & 0.3031 & $-0.01418$ & 220.3 & 9.63 & 1000 \\
+$\Delta z = 3.125$\,m & z & 0.3056 & $-0.01438$ & 221.8 & 9.64 & 995.94 \\
+                     & mass & 0.3055 & $-0.01438$ & 221.4 & 9.63 & 1000 \\
+stretched 2.6--9.9\,m & z & 0.3062 & $-0.01443$ & 222.4 & 9.64 & 995.92 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==============================================================================
 \section{Implementation}
 % ==============================================================================
 
@@ -719,6 +867,8 @@ write_profiles("profiles.csv", r)
 write_timeseries("timeseries.csv", r)
 run_scm(gabls1(closure = :mixing_length))   # mixing-length closure
 run_scm(gabls1(nz = 256, c_S = 1e-26))      # dz = 1.5625 m, with gamma
+run_zscm(gabls1())                          # compressible column on fixed heights
+run_zscm(gabls1(); zf = zfaces)             # stretched grid
 \end{verbatim}
 All parameters are keyword arguments of \texttt{gabls1}; \texttt{closure} selects the closure,
 \texttt{w\_impl} the implicitness and \texttt{sfc\_implicit} the surface fluxes
@@ -776,6 +926,10 @@ boundary-layer models. Part B: Results and process understanding. \textit{Bound.
 \bibitem{Boville2003}
 Boville, B.~A. and C.~S. Bretherton, 2003: Heating and kinetic energy dissipation in the NCAR Community
 Atmosphere Model. \textit{J. Climate}, 16, 3877--3887.
+
+\bibitem{ClimaAtmos}
+CliMA, 2026: ClimaAtmos.jl, the atmosphere model of the Climate Modeling Alliance; single-column
+configuration \texttt{config: column}. \url{https://github.com/CliMA/ClimaAtmos.jl}.
 
 \bibitem{Couvreux2020}
 Couvreux, F. et al., 2020: Intercomparison of large-eddy simulations of the Antarctic boundary layer

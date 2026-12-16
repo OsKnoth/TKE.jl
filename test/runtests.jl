@@ -73,4 +73,78 @@ using LinearAlgebra
         r = run_scm(gabls1(; c_S = 1e-6, t_end = 3600.0); verbose = false)   # counter-gradient flux
         @test abs(r.ts[end].res) < 1e-9 * abs(r.ts[end].Q)
     end
+
+    @testset "z column: equation of state and secant Exner function" begin
+        p = gabls1()
+        X = 320.0
+        @test TKE.X_of_exner(p, TKE.exner_X(p, X)) ≈ X rtol = 1e-14
+        @test TKE.X_of_ie(p, TKE.ie_X(p, X)) ≈ X rtol = 1e-14
+        @test TKE.exner_secant(p, X, X) ≈ TKE.exner_X(p, X) rtol = 1e-15
+        γ = p.cp / (p.cp - p.Rd)
+        for d in (1e-10, 1e-6, 1e-2, 3.0)
+            Xb = X + d
+            # reference in extended precision (the difference of ρe_int cancels in Float64)
+            ieb(x) = (big(p.cp) - p.Rd) / p.Rd * p.p00 * (p.Rd * big(x) / p.p00)^(big(p.cp) / (big(p.cp) - p.Rd))
+            ref = Float64((ieb(Xb) - ieb(X)) / (p.cp * (big(Xb) - big(X))))
+            @test TKE.exner_secant(p, X, Xb) ≈ ref rtol = 1e-14
+        end
+    end
+
+    @testset "z column: hydrostatic rest state" begin
+        p = gabls1()
+        g = ZGrid(p)
+        st = init_zstate(p, g)
+        e0 = TKE.energy(p, g, st)
+        for _ in 1:20
+            TKE.dynamics!(p, g, st)
+        end
+        @test maximum(abs, st.W) < 1e-10
+        @test abs(TKE.energy(p, g, st).E - e0.E) < 1e-14 * e0.E
+        @test p.p00 * TKE.surface_exner(p, g, init_zstate(p, g))^(p.cp / p.Rd) ≈ p.p_s rtol = 1e-14
+    end
+
+    @testset "z column: kinetic-energy conserving transport" begin
+        n = 30
+        u = randn(n)
+        m0 = 5 .+ rand(n)
+        F = [0.0; 0.3 .* randn(n - 1); 0.0]
+        dt = 2.0
+        m1 = [m0[i] - dt * (F[i+1] - F[i]) for i in 1:n]
+        mom0, ke0 = sum(m0 .* u), sum(m0 .* u .^ 2) / 2
+        TKE.transport_ke!(u, m0, m1, F, dt)
+        @test sum(m1 .* u) ≈ mom0 rtol = 1e-13
+        @test sum(m1 .* u .^ 2) / 2 ≈ ke0 rtol = 1e-13
+    end
+
+    @testset "z column: acoustic adjustment without a 2Δt mode" begin
+        p = gabls1(; nz = 128, t_end = 3600.0)
+        g = ZGrid(p)
+        st = init_zstate(p, g)
+        st.theta[1:8] .-= 0.5                       # cooling at constant volume
+        st.X .= st.rho .* st.theta
+        ps = Float64[]
+        for _ in 1:200
+            TKE.dynamics!(p, g, st)
+            push!(ps, TKE.pressure_X(p, st.X[1]))
+        end
+        # no persistent alternation: the step-to-step changes decay to round-off
+        @test abs(ps[end] - ps[end-1]) < 1e-6
+        @test abs(ps[end] - ps[end-1]) < 1e-6 * abs(ps[11] - ps[10])
+        @test maximum(abs, st.W) < 1e-8
+    end
+
+    @testset "z column: energy budget and agreement with the mass coordinates" begin
+        for closure in (:keps, :mixing_length),
+            kw in ((w_impl = 1.0, sfc_implicit = :jacobian), (w_impl = 0.5, sfc_implicit = :explicit))
+            r = run_zscm(gabls1(; closure, t_end = 2 * 3600.0, kw...); verbose = false)
+            @test abs(r.ts[end].res) < 1e-9 * abs(r.ts[end].Q)
+            @test r.ts[end].wmax < 1e-3
+        end
+        p = gabls1(; t_end = 3 * 3600.0)
+        rz = run_zscm(p; verbose = false)
+        rm = run_scm(p; verbose = false)
+        @test rz.ts[end].ustar ≈ rm.ts[end].ustar rtol = 0.01
+        @test rz.ts[end].wth0 ≈ rm.ts[end].wth0 rtol = 0.01
+        @test rz.ts[end].h ≈ rm.ts[end].h rtol = 0.02
+    end
 end

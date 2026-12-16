@@ -44,7 +44,7 @@ function most_fluxes(p::Params, z1, u1, v1, th1, theta_s)
 end
 
 """Monin–Obukhov fluxes for the first layer of the state, see [`most_fluxes`](@ref)."""
-surface_fluxes(p::Params, g::Grid, st::State, theta_s::Float64) =
+surface_fluxes(p::Params, g::ColumnGrid, st::ColumnState, theta_s::Float64) =
     most_fluxes(p, g.zc[1], st.u[1], st.v[1], st.theta[1], theta_s)
 
 """
@@ -54,7 +54,7 @@ Kinematic surface fluxes and their derivatives with respect to the first-layer v
 `Jxx = ∂<w'u'>_0/∂u₁`, `Jyy = ∂<w'v'>_0/∂v₁`, `Jth = ∂<w'θ'>_0/∂θ₁`, including the dependence of
 u*, θ* and the stability ζ on the state (central differences of the converged MOST iteration).
 """
-function surface_jacobian(p::Params, g::Grid, u1, v1, th1, theta_s)
+function surface_jacobian(p::Params, g::ColumnGrid, u1, v1, th1, theta_s)
     z1 = g.zc[1]
     F = most_fluxes(p, z1, u1, v1, th1, theta_s)
     hu = 1e-5 * max(abs(u1), 1.0)
@@ -67,7 +67,7 @@ function surface_jacobian(p::Params, g::Grid, u1, v1, th1, theta_s)
 end
 
 """Exchange coefficients `C_m = u*²/|u₁|`, `C_h = -<w'θ'>_0/(θ₁ - θ_s)` [m/s] of the bulk formulas and `ζ`."""
-function exchange_coefficients(p::Params, g::Grid, st::State, theta_s::Float64)
+function exchange_coefficients(p::Params, g::ColumnGrid, st::ColumnState, theta_s::Float64)
     ustar, thstar, _, _, wth0, zeta = surface_fluxes(p, g, st, theta_s)
     wspd = max(hypot(st.u[1], st.v[1]), 0.1)
     dth = st.theta[1] - theta_s
@@ -77,7 +77,7 @@ function exchange_coefficients(p::Params, g::Grid, st::State, theta_s::Float64)
 end
 
 """Local-equilibrium dissipation at the first level, `ε(z₁) = u*³ φ_ε(ζ)/(κ z₁)`, `φ_ε = φ_m - ζ`."""
-function eps_surface(p::Params, g::Grid, ustar, zeta)
+function eps_surface(p::Params, g::ColumnGrid, ustar, zeta)
     phi_m = zeta >= 0 ? 1.0 + p.beta_m * zeta : (1.0 - 16.0 * zeta)^(-0.25)
     return ustar^3 * max(phi_m - zeta, 0.0) / (p.kappa * g.zc[1])
 end
@@ -88,7 +88,7 @@ Layer mean of the Monin–Obukhov dissipation over the first layer,
 production of the layer, `u*²|u₁|/Δz₁` from the surface work plus the interior part, and is the
 TKE sink of the first layer in the k–ε closure.
 """
-function eps_layer(p::Params, g::Grid, ustar, zeta)
+function eps_layer(p::Params, g::ColumnGrid, ustar, zeta)
     z1, dz1 = g.zc[1], g.dz[1]
     Linv = zeta / z1
     a, b = log(p.z0), log(dz1)

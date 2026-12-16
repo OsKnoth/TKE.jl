@@ -21,7 +21,14 @@ using TKE
 r = run_scm(gabls1())                        # GABLS1, k–ε: 400 m, Δz = 6.25 m, Δt = 10 s, 9 h
 TKE.summary_table(r)                         # last-hour means of u*, <w'θ'>₀, h, low-level jet
 run_scm(gabls1(closure = :mixing_length))    # 1.5-order mixing-length closure
+run_zscm(gabls1())                           # compressible column on fixed heights (see below)
 ```
+
+A second model, `run_zscm`, is the vertical column of a fully compressible 3D finite-volume model
+(ρ, X = ρθ, momenta, W = ρw on the faces, Exner pressure, rigid lid; as the cut-cell model CutKA):
+implicit vertical acoustics by an off-centred midpoint rule with the secant Exner function, the same
+GENERIC physics at constant volume, and the same round-off energy budget; the damped acoustic energy
+heats the air. It agrees with the mass-coordinate model to 0.2 % in u* and ⟨w'θ'⟩₀.
 
 ```
 julia --project=. -e 'using Pkg; Pkg.test()'                # tests

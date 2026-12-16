@@ -1,3 +1,8 @@
+"""Column grids: [`Grid`](@ref) (hydrostatic layers of fixed mass) and [`ZGrid`](@ref) (fixed heights)."""
+abstract type ColumnGrid end
+"""Column states: [`State`](@ref) and [`ZState`](@ref)."""
+abstract type ColumnState end
+
 """
 Hydrostatic column of layers with fixed mass `m[i] = (pf[i] - pf[i+1])/g` [kg/m²].
 
@@ -7,7 +12,7 @@ constant in time; the heights `zf`, `zc` and thicknesses `dz` follow from hydros
 The column expands and contracts with heating and cooling: this is the mean vertical velocity
 of the compressible column, which the mass coordinate makes implicit.
 """
-mutable struct Grid
+mutable struct Grid <: ColumnGrid
     nz::Int
     m::Vector{Float64}
     pf::Vector{Float64}
@@ -53,7 +58,7 @@ function Grid(p::Params)
 end
 
 """Prognostic state (u, v, θ, k, ε) in the layers and the model time."""
-mutable struct State
+mutable struct State <: ColumnState
     u::Vector{Float64}
     v::Vector{Float64}
     theta::Vector{Float64}

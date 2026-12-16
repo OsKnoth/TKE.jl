@@ -208,7 +208,7 @@ end
 # Diagnostics
 # ------------------------------------------------------------------------------------------
 """Kinematic momentum-flux magnitude at the faces (face 1 = surface value u*²)."""
-function stress(p::Params, g::Grid, st::State, Km, tau0)
+function stress(p::Params, g::ColumnGrid, st::ColumnState, Km, tau0)
     tau = zeros(g.nz + 1)
     tau[1] = tau0
     for f in 2:g.nz
@@ -218,7 +218,7 @@ function stress(p::Params, g::Grid, st::State, Km, tau0)
 end
 
 """Boundary-layer depth h = z(τ = 0.05 τ0)/0.95 (Beare et al. 2006), linearly interpolated between faces."""
-function bl_depth(g::Grid, tau)
+function bl_depth(g::ColumnGrid, tau)
     t5 = 0.05 * tau[1]
     for f in 2:g.nz
         if tau[f] <= t5

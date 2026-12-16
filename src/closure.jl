@@ -5,7 +5,7 @@ Counter-gradient correction `γ = Γ_d θ/Θ = (g/c_p) θ c_S/k` of the heat flu
 gamma_cg(p::Params, theta, k) = p.c_S == 0 ? 0.0 : (p.g / p.cp) * theta * p.c_S / max(k, p.k_min)
 
 """Squared buoyancy frequency `N² = (g/θ)(∂zθ - γ)` with the local θ at the faces 2..nz (face 1, nz+1: 0)."""
-function buoyancy_frequency(p::Params, g::Grid, st::State)
+function buoyancy_frequency(p::Params, g::ColumnGrid, st::ColumnState)
     N2 = zeros(g.nz + 1)
     for f in 2:g.nz
         thf = 0.5 * (st.theta[f-1] + st.theta[f])
@@ -26,7 +26,7 @@ Kinematic diffusivities at the faces and the length scale at the layer centres.
 * `:mixing_length`: `l = min(l_Blackadar, c_b √k/N)`, `K_m = c_k l √k f_stab(Ri)`, `K_h = c_h K_m`,
   `K_k = c_e K_m`; dissipation `ε = c_ε k^{3/2}/lm`.
 """
-function closure(p::Params, g::Grid, st::State)
+function closure(p::Params, g::ColumnGrid, st::ColumnState)
     nz = g.nz
     Km = zeros(nz + 1)
     Kh = zeros(nz + 1)
@@ -89,7 +89,7 @@ end
 Upper bound of the k–ε length scale `C_μ^{3/4} k^{3/2}/ε ≤ min(l_max, c_b √k/N)` (stable layers),
 imposed as a lower bound on ε. ε carries no energy, so the bound does not enter the energy budget.
 """
-function limit_eps!(p::Params, g::Grid, st::State, N2)
+function limit_eps!(p::Params, g::ColumnGrid, st::ColumnState, N2)
     nz = g.nz
     for i in 1:nz
         kc = max(st.k[i], p.k_min)

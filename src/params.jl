@@ -61,6 +61,10 @@ Base.@kwdef struct Params
     # numerics
     w_impl::Float64 = 1.0           # implicitness of the vertical diffusion (1/2 Crank–Nicolson, 1 backward Euler)
     sfc_implicit::Symbol = :jacobian  # surface fluxes: :jacobian (linearized MOST, full derivative), :frozen (bulk coefficients of level n), :explicit
+    # z-coordinate compressible column (ZGrid, run_zscm)
+    alpha_ac::Float64 = 0.55        # off-centring of the implicit vertical acoustics (1/2: no damping); the damped
+                                    # kinetic energy of w heats the air
+    newton_tol::Float64 = 1e-14     # relative update of the Newton iteration of the vertical dynamics
 end
 
 """GABLS1 specification (keyword arguments override)."""

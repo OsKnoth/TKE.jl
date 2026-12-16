@@ -65,7 +65,7 @@ function diffusion_step!(phi::Vector{Float64}, m::Vector{Float64}, D::Vector{Flo
 end
 
 """Exact Coriolis rotation of the ageostrophic wind over `tau` (energy-neutral for u - Ug)."""
-function coriolis!(p::Params, st::State, tau::Float64)
+function coriolis!(p::Params, st::ColumnState, tau::Float64)
     cf, sf = cos(p.f * tau), sin(p.f * tau)
     @inbounds for i in eachindex(st.u)
         ua = st.u[i] - p.Ug

@@ -16,6 +16,7 @@ using LinearAlgebra
 using Printf
 
 export Params, gabls1, Grid, State, init_state, run_scm, step!,
+       ZGrid, ZState, init_zstate, run_zscm, zstep!,
        write_profiles, write_timeseries, summary_table
 
 include("params.jl")
@@ -24,6 +25,7 @@ include("surface.jl")
 include("closure.jl")
 include("solver.jl")
 include("model.jl")
+include("zcolumn.jl")
 include("output.jl")
 
 end
