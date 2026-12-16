@@ -104,4 +104,14 @@ about twice the LES value); the calibration of a_u and β is open.
 
 Energy and water close to round-off in all cases. In DYCOMS the surface-driven EDMF updraft
 evaporates the deck: it accelerates through the radiatively cooled cloud layer and carries about
-70 W/m² into the top cell. Stratocumulus needs cloud-top downdrafts, so EDMF is off by default there.
+70 W/m² into the top cell. Stratocumulus needs cloud-top downdrafts.
+
+**Cloud-top downdraft** (`MoistCase(downdraft = true)`, default of `dycoms_rf01()`): it starts in the
+highest grid-mean cloudy cell, driven by the radiative cooling ΔF of the cloud top
+(w*_d = (gΔF z_ct/(ρc_pT))^(1/3), deficit −β_d ΔF/(ρTσ_w,d)), entrains the grid mean, evaporates its
+condensate by the Fischer–Burmeister relaxation and is accelerated by its negative buoyancy;
+M_d = −ρ a_d w_d. Its fluxes join the same GENERIC exchanges (energy exact, TKE from the sinking cooled
+air). DYCOMS: downdraft alone keeps the deck (LWP 55–75 g/m², entrainment 4.1 mm/s, column TKE 443 →
+556 J/m²). With the BOMEX updraft the deck still evaporates; it survives with a weaker updraft in the
+cloud layer (ε₀ = 3e-3, a_u = 0.05 or δ_c = 6e-3 m⁻¹), so one updraft parameter set for cumulus and
+stratocumulus is still missing.

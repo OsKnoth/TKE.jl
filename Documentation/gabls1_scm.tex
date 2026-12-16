@@ -1033,7 +1033,30 @@ condenses and accelerates through the cloud layer, whose top is cooled by the ra
 top it is about 1.5\,K warmer than the grid mean and carries about 70\,W/m$^2$ of heat into the top
 cell, which cancels the cloud-top cooling that drives the deck. Stratocumulus turbulence is driven
 from cloud top; an updraft-only mass flux overestimates the transport, and cloud-top downdrafts
-would be needed. EDMF is therefore off by default in \texttt{dycoms\_rf01}.
+would be needed; they are added below.
+
+\paragraph{Cloud-top downdraft.} The downdraft mirrors the updraft. It starts in the highest cell of
+the grid-mean cloud and is driven by the radiative cooling of the cloud top,
+$\Delta F = F(z_{ct}) - \min F$ over the cloud, with the velocity scale
+$w_{*d} = (g\,\Delta F\,z_{ct}/(\rho c_pT))^{1/3}$, $w_d = \sigma_{w,d} = 0.5\,w_{*d}$ and the initial deficit
+$\sigma_d - \bar\sigma = -\beta_d\,\Delta F/(\rho T\sigma_{w,d})$, $\beta_d = 0.3$, and the $q_t$, $q_c$ of the
+cell. On the way down it entrains the grid mean ($\varepsilon = 0.4/(z_{ct} - z) + 10^{-3}$\,m$^{-1}$),
+evaporates its condensate by the Fischer--Burmeister relaxation at constant pressure and enthalpy
+($\sigma$ is conserved by the compression), and is accelerated by its negative buoyancy,
+$-\partial_z(w_d^2/2) = -B - 2\varepsilon w_d^2$; the mass flux is $M_d = -\rho a_dw_d$ ($a_d = 0.1$), and the
+environment value at a face is that of the cell below (compensating ascent). Its fluxes
+$M_d(\sigma_d - \bar\sigma)$, $M_d(q_{t,d} - \bar q_t)$ join the same face fluxes, so the energy remains
+exact and the buoyancy flux of the sinking cooled air produces TKE through $P_b = -v_d\,\delta p$.
+
+With the downdraft alone (the default of \texttt{dycoms\_rf01}) the deck persists with LWP
+55--75\,g/m$^2$ and $w_e = 4.1$\,mm/s; the downdraft reaches the ground with
+$M_d \approx -0.16$\,kg/(m$^2$s), and the column TKE rises from 443 to 556\,J/m$^2$ (Table~\ref{tab:cases}).
+With $a_d = 0.05$ the LWP is steadier (55--61\,g/m$^2$, $w_e = 3.1$\,mm/s). Together with the surface
+updraft of BOMEX ($\varepsilon_0 = 10^{-3}$\,m$^{-1}$, $\delta_c = 2\cdot10^{-3}$\,m$^{-1}$, $a_u = 0.1$) the deck
+still evaporates. It survives when the updraft is weaker in the cloud layer: $\varepsilon_0 = 3\cdot10^{-3}$\,m$^{-1}$
+(LWP 47--67\,g/m$^2$, $w_e = 2.2$\,mm/s), $a_u = 0.05$ (45--69\,g/m$^2$, 5.9\,mm/s) or
+$\delta_c = 6\cdot10^{-3}$\,m$^{-1}$ (52--70\,g/m$^2$, 5.0\,mm/s). One updraft parameter set for both shallow
+cumulus and stratocumulus is therefore still missing.
 
 \paragraph{Convective boundary layer} of \cite{Soares2004}, the reference case of EDMF (8\,h, 3000\,m,
 $\Delta z = 25$\,m): $\theta = 300$\,K up to 1350\,m and 2\,K/km above, $q_t = 5$\,g/kg decreasing with height,
@@ -1064,10 +1087,13 @@ case; the boundary-layer depth drops from 221 to about 200\,m.
 \toprule
 case & run & LWP [g/m$^2$] & further \\
 \midrule
-DYCOMS RF01 & $\Delta z = 10$\,m & 47.5 / 54.1 / 60.8 & cloud 490--850\,m, $w_e = 4.0$\,mm/s \\
+DYCOMS RF01 & eddy diffusion & 47.5 / 54.1 / 60.8 & cloud 490--850\,m, $w_e = 4.0$\,mm/s \\
  & $\Delta z = 20$\,m & 49.0 / 55.4 / 62.5 & cloud 480--840\,m, $w_e = 3.1$\,mm/s \\
  & mixing length & 32.0 / 48.8 / 49.2 & cloud 590--830\,m, $w_e \approx 0$ \\
- & EDMF & 0 / 0 / 0 & deck evaporated, $w_e = 6.8$\,mm/s \\
+ & EDMF updraft & 0 / 0 / 0 & deck evaporated, $w_e = 6.8$\,mm/s \\
+ & downdraft (default) & 58.0 / 54.4 / 74.6 & cloud 490--850\,m, $w_e = 4.1$\,mm/s \\
+ & up + down & 7.2 / 7.9 / 0 & deck evaporated, $w_e = 5.1$\,mm/s \\
+ & up + down, $\delta_c = 6\cdot10^{-3}$ & 62.2 / 61.3 / 70.0 & $w_e = 5.0$\,mm/s \\
 Soares & EDMF & -- & $z_i = 2450$\,m, $\partial_z\theta_\rho = -1.3\cdot10^{-4}$\,K/m \\
  & eddy diffusion & -- & $z_i = 2425$\,m, $\partial_z\theta_\rho = -1.9\cdot10^{-4}$\,K/m \\
 GABLS1 fog & RH 95\,\% & 32.5 & fog 0--231\,m, $u_* = 0.287$, $h = 203$\,m \\

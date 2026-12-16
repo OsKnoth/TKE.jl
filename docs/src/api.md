@@ -87,6 +87,7 @@ soares_params
 gabls1_fog
 TKE.dycoms_radiation
 TKE.inversion_height
+TKE.downdraft
 TKE.summary_table
 write_profiles
 write_timeseries

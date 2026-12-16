@@ -243,6 +243,17 @@ using LinearAlgebra
         @test 780 < TKE.inversion_height(r.g, r.state) < 880
         F = TKE.dycoms_radiation(r.p, r.mc, r.g, r.state)
         @test F[end] > F[1]                                 # net longwave loss of the column
+        @test a.Mdmin < 0                                   # cloud-top downdraft (default for DYCOMS)
+        dn = TKE.downdraft(r.p, r.mc, r.g, r.state,
+                           [TKE.mixing_coefficients(r.p, r.mc, r.state.rho[i], r.state.rv[i], r.state.rc[i], r.state.E[i]) for i in 1:r.g.nz],
+                           TKE.pressures(r.p, r.mc, r.state))
+        @test dn.ΔF > 0
+        @test all(dn.σd[f] < 0.5 * (TKE.mixing_coefficients(r.p, r.mc, r.state.rho[f-1], r.state.rv[f-1], r.state.rc[f-1], r.state.E[f-1]).σ +
+                                    TKE.mixing_coefficients(r.p, r.mc, r.state.rho[f], r.state.rv[f], r.state.rc[f], r.state.E[f]).σ)
+                  for f in 2:r.g.nz if dn.M[f] < 0)          # the downdraft carries low entropy down
+        r0 = run_mzscm(dycoms_params(; nz = 75, dt = 10.0, t_end = 3600.0), dycoms_rf01(; downdraft = false); verbose = false)
+        @test r0.ts[end].Mdmin == 0
+        @test abs(r0.ts[end].res) < 1e-10 * abs(r0.ts[end].Q)
         # convective boundary layer with EDMF
         r = run_mzscm(soares_params(; t_end = 3600.0), soares(); verbose = false)
         a = r.ts[end]

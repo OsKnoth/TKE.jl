@@ -70,6 +70,11 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     lhf::Float64 = NaN
     moist_sfc::Bool = false         # sfc = :most: evaporation/dew to a saturated surface at θ_s
     radiation::F12 = nothing        # (p, mc, g, st) -> net upward radiative flux at the faces [W/m²]
+    # cloud-top downdraft driven by the radiative cooling of the cloud top (needs `radiation`)
+    downdraft::Bool = false
+    a_d::Float64 = 0.1              # downdraft area fraction
+    beta_d::Float64 = 0.3           # initial deficit σ_d - σ̄ = -β_d ΔF/(ρ T σ_w,d)
+    c_wd::Float64 = 0.5             # σ_w,d = c_wd w*_d, w*_d = (g ΔF z_ct/(ρ c_p T))^(1/3)
 end
 
 """
@@ -125,14 +130,14 @@ end
 DYCOMS-II RF01 (Stevens et al. 2005): nocturnal marine stratocumulus, 4 h, prescribed surface
 fluxes 15 and 115 W/m², u* = 0.25 m/s, subsidence D z, idealized longwave radiation, f = 7.62e-5.
 """
-function dycoms_rf01(; edmf::Bool = false, kw...)
+function dycoms_rf01(; edmf::Bool = false, downdraft::Bool = true, kw...)
     D = 3.75e-6
     θl(z) = z <= 840 ? 289.0 : 297.5 + cbrt(z - 840)
     qt(z) = z <= 840 ? 9e-3 : 1.5e-3
     return MoistCase(; p_s = 1.0178e5, f = 7.62e-5, ug = z -> 7.0, vg = z -> -5.5, w_ls = z -> -D * z,
                      sfc = :prescribed, shf = 15.0, lhf = 115.0, ustar = 0.25, theta_l = θl, q_t = qt,
                      u0 = z -> 7.0, v0 = z -> -5.5, tke0 = z -> z <= 800 ? 1 - z / 1000 : 0.0,
-                     radiation = dycoms_radiation, edmf, kw...)
+                     radiation = dycoms_radiation, edmf, downdraft, kw...)
 end
 """Parameters of DYCOMS-II RF01 for the column: 1500 m, Δz = 10 m, Δt = 5 s, 4 h."""
 dycoms_params(; kw...) = Params(; H = 1500.0, nz = 150, dt = 5.0, t_end = 4 * 3600.0, dt_diag = 300.0, kw...)
@@ -513,6 +518,73 @@ function fbsolve(R, Wt)
 end
 
 # ------------------------------------------------------------------------------------------
+# EDMF cloud-top downdraft
+# ------------------------------------------------------------------------------------------
+"""
+    downdraft(p, mc, g, st, cf, pr) -> (; M, σd, qtd, qcd, wd, ΔF)
+
+Diagnostic steady downdraft from the top of the grid-mean cloud, driven by its radiative cooling
+`ΔF = F(z_ct) - min F` over the cloud (net upward flux of `mc.radiation`). Velocity scale
+`w*_d = (g ΔF z_ct/(ρ c_p T))^(1/3)`, start in the cloud-top cell with `w_d = σ_w,d = c_wd w*_d`, the
+deficit `σ_d - σ̄ = -β_d ΔF/(ρ T σ_w,d)` and the q_t, q_c of the cell. Descent: entrainment of the grid
+mean, `ε = c_ent/(z_ct - z) + ent0`; evaporation by the Fischer–Burmeister relaxation over `Δz/w_d` at
+constant pressure and enthalpy (σ conserved by the compression); `-∂z(w_d²/2) = -a_b B - b_w ε w_d²`
+with the buoyancy of θ_ρ against the grid mean; constant area, `M = -ρ_f a_d w_d` at the faces it
+crosses. None without `mc.downdraft`, radiation or a cooled cloud top.
+"""
+function downdraft(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr)
+    nz = g.nz
+    M = zeros(nz + 1); σd = zeros(nz + 1); qtd = zeros(nz + 1); qcd = zeros(nz + 1); wd = zeros(nz + 1)
+    none = (; M, σd, qtd, qcd, wd, ΔF = 0.0)
+    (mc.downdraft && mc.radiation !== nothing) || return none
+    cloudy(i) = st.rc[i] / st.rho[i] > 1e-6
+    kct = findlast(cloudy, 1:nz)
+    kct === nothing && return none
+    kcb = kct
+    while kcb > 1 && cloudy(kcb - 1)
+        kcb -= 1
+    end
+    F = mc.radiation(p, mc, g, st)
+    ΔF = F[kct+1] - minimum(F[kcb:kct+1])
+    ΔF > 0 || return none
+    κ = p.Rd / p.cp
+    c = cf[kct]
+    zct = g.zf[kct+1]
+    wstar = cbrt(p.g * ΔF * zct / (st.rho[kct] * c.cpm * c.T))
+    σw = mc.c_wd * wstar
+    sd = c.σ - mc.beta_d * ΔF / (st.rho[kct] * c.T) / σw
+    qt = (st.rv[kct] + st.rc[kct]) / st.rho[kct]
+    qc = st.rc[kct] / st.rho[kct]
+    σ̄ = [x.σ for x in cf]
+    qt̄ = (st.rv .+ st.rc) ./ st.rho
+    qc̄ = st.rc ./ st.rho
+    w2 = σw^2
+    zprev = g.zc[kct]
+    for f in kct:-1:2                                 # face f: bottom of cell f
+        dz = zprev - g.zf[f]
+        ε = mc.c_ent / (zct - g.zf[f]) + mc.ent0
+        sd = (sd + ε * dz * σ̄[f]) / (1 + ε * dz)
+        qt = (qt + ε * dz * qt̄[f]) / (1 + ε * dz)
+        qc = (qc + ε * dz * qc̄[f]) / (1 + ε * dz)
+        pf = 0.5 * (pr[f-1] + pr[f])
+        T = T_of_sigma(p, mc, sd, 1 - qt, qt - qc, qc, pf)
+        r = plume_condense(p, mc, T, qt, qc, pf, dz / sqrt(w2))
+        qc, T = r.qc, r.T
+        sd = sigma_p(p, mc, T, 1 - qt, r.qv, qc, pf)
+        θρd = T * ((1 - qt) * p.Rd + r.qv * mc.Rv) / p.Rd * (p.p00 / pf)^κ
+        θρf = 0.5 * (st.theta[f-1] + st.theta[f])
+        B = p.g * (θρd - θρf) / θρf
+        w2 = (w2 - 2 * dz * mc.a_b * B) / (1 + 2 * mc.b_w * ε * dz)
+        w2 <= 0 && break
+        wd[f] = sqrt(w2)
+        M[f] = -zface_density(g, st.rho, f) * mc.a_d * wd[f]
+        σd[f], qtd[f], qcd[f] = sd, qt, qc
+        zprev = g.zf[f]
+    end
+    return (; M, σd, qtd, qcd, wd, ΔF)
+end
+
+# ------------------------------------------------------------------------------------------
 # EDMF updraft
 # ------------------------------------------------------------------------------------------
 """Specific entropy at pressure p and mass fractions (q_d, q_v, q_c) (σ = s/ρ of the cells)."""
@@ -700,6 +772,13 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         Fσm[f] = up.M[f] * (up.σu[f] - σ[f])           # upwind for the compensating subsidence
         Fqm[f] = up.M[f] * (up.qtu[f] - qv[f] - qc[f])
     end
+    # cloud-top downdraft (M < 0): environment of the cell below the face (compensating ascent)
+    dn = downdraft(p, mc, g, st, cf, pr)
+    for f in 2:nz
+        dn.M[f] < 0 || continue
+        Fσm[f] += dn.M[f] * (dn.σd[f] - σ[f-1])
+        Fqm[f] += dn.M[f] * (dn.qtd[f] - qv[f-1] - qc[f-1])
+    end
     Sσ = [(Fσm[i] - Fσm[i+1]) / m[i] for i in 1:nz]
     Sq = [(Fqm[i] - Fqm[i+1]) / m[i] for i in 1:nz]
     Jσ0 = diffusion_step!(σ, m, Dh, Jσ0, Sσ, dt; w)
@@ -817,7 +896,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         st.k[i] = kn
     end
     tau0 = hypot(Fu, Fv) / rho_s
-    return (; ustar, tau0, c, Ps, Pb, eps, clip, Q = Jh0 * dt, Qw = Es * dt, Fext, Fw, cond, Fq, ps, up)
+    return (; ustar, tau0, c, Ps, Pb, eps, clip, Q = Jh0 * dt, Qw = Es * dt, Fext, Fw, cond, Fq, ps, up, dn)
 end
 
 """Exact Coriolis rotation of the ageostrophic wind about the geostrophic profile of the case."""
@@ -920,7 +999,8 @@ function run_mzscm(p::Params = bomex_params(), mc::MoistCase = bomex(); zf = not
             push!(ts, (time_h = st.t / 3600, ustar = d.ustar, lwp = sum(g.dz .* st.rc), zbase = zb, ztop = zt,
                        lwp_u = updraft_lwp(mc, g, st, d.up), cover = maximum(cfr),
                        cbase = isempty(cl) ? NaN : g.zf[first(cl)], ctop = isempty(cl) ? NaN : g.zf[last(cl)+1],
-                       ztop_u = ztop_u, Mmax = maximum(d.up.M), zi = d.up.zi,
+                       ztop_u = ztop_u, Mmax = maximum(d.up.M), Mdmin = minimum(d.dn.M),
+                       zbot_d = (f = findfirst(<(0), d.dn.M); f === nothing ? NaN : g.zf[f]), zi = d.up.zi,
                        qcmax = maximum(st.rc ./ st.rho), h = bl_depth(g, tau), p_s = d.ps,
                        KE = e.KE, KEw = e.KEw, TKE = e.TKE, IE = e.IE, PE = e.PE, E = e.E, Wt = e.Wt,
                        wmax = d.wmax, iters = d.iters, W = W, Q = Q, Fext = Fext, clip = clip, Qnum = Qnum,
