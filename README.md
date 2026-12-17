@@ -42,7 +42,7 @@ buoyancy work goes partly (c_pk = 0.15) to the TKE and is otherwise dissipated i
 process has its place in the GENERIC structure, and the column entropy budget (surface, forcing,
 dynamics, productions of eddy diffusion, mass flux, dissipation and condensation) is recorded; all
 productions are non-negative in every step. One parameter set (a_u = 0.065, c_pk = 0.15) gives BOMEX
-shallow cumulus (updraft LWP 4.4 g/m², cover 0.05) and keeps the DYCOMS-II stratocumulus deck
+shallow cumulus (updraft LWP 4.1 g/m², cover 0.05) and keeps the DYCOMS-II stratocumulus deck
 (LWP 43–52 g/m², entrainment 4.1 mm/s).
 
 ```

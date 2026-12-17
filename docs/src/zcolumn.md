@@ -112,16 +112,24 @@ BOMEX, hours 3–6 (energy, water and mass conserved to round-off):
 
 | run | LWP updraft | LWP mean | cloud top [m] | M_max [kg/(m²s)] | subcloud Δθ_l, Δq_t (6 h) |
 |---|---|---|---|---|---|
-| exchange, a_u = 0.065, c_pk = 0.15 (default) | 4.4 g/m² | 0.6 g/m² | 1664 | 0.043 | +0.73 K, −0.34 g/kg |
-| exchange, a_u = 0.065, c_pk = 1 | 4.0 g/m² | 0.6 g/m² | 1667 | 0.042 | +0.77 K, −0.41 g/kg |
-| exchange, a_u = 0.04, c_pk = 1 | 2.6 g/m² | 0.5 g/m² | 1636 | 0.027 | +0.70 K, −0.29 g/kg |
-| face flux, a_u = 0.07 (earlier default) | 4.7 g/m² | 0 | 1669 | 0.045 | +0.7 K, −0.3 g/kg |
-| eddy diffusion only | – | 21.3 g/m² | 876 | 0 | |
+| exchange, a_u = 0.065, c_pk = 0.15 (default) | 4.1 g/m² | 0.6 g/m² | 1640 | 0.039 | +0.33 K, +0.04 g/kg |
+| exchange, c_pk = 1 | 3.8 g/m² | 0.5 g/m² | 1642 | 0.037 | +0.37 K, −0.02 g/kg |
+| exchange, δ_c = 10⁻³ m⁻¹ | 8.4 g/m² | 0.6 g/m² | 1713 | 0.038 | +0.37 K, +0.02 g/kg |
+| face flux | 4.3 g/m² | 0 | 1644 | 0.039 | +0.32 K, +0.09 g/kg |
+| mixing length | 4.9 g/m² | 0.6 g/m² | 1667 | 0.072 | +0.25 K, +0.22 g/kg |
+| eddy diffusion only | – | 22.9 g/m² | 796 | 0 | +0.02 K, +0.96 g/kg |
 | LES (Siebesma et al. 2003) | 5–10 g/m² | | 1500–1700 | ≈ 0.03 | ≈ 0 |
 
-The detrained condensate evaporates in the unsaturated environment (small grid-mean LWP; single
-cells near the detrainment level saturate at times, no deck). The surface excess β_u does not control the subcloud bias (β_u = 0.1–0.6 changes
-Δθ_l by 0.01 K; c_pk neither).
+The detrained condensate evaporates in the unsaturated environment (small grid-mean LWP).
+
+**Subcloud bias.** A budget of θ_l and q_t by process (hours 3–6, z < 500 m) found a bug: the moisture
+sink of the BOMEX forcing recomputed the internal energy with the temperature from before the radiative
+cooling and so discarded the −2 K/day cooling below 500 m. Corrected (and tested), the bias drops from
++0.73 K, −0.34 g/kg to +0.33 K, +0.04 g/kg in 6 h. The rest is a steady warming of about 0.05 K/h by
+over-entrainment at the top of the subcloud layer (heat flux about −9·10⁻³ instead of the −3.6·10⁻³ K m/s
+of a steady layer; the mixed layer deepens from 560 to 800 m in 12 h), as in the Soares case. It does not
+depend on β_u, c_pk, a_u, δ_c, the stable C_ε3, the buoyancy length, a length limit or the closure
+(k–ε or mixing length).
 
 ## Further moist cases
 

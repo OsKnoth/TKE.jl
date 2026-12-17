@@ -205,6 +205,17 @@ using LinearAlgebra
         r = run_mzscm(bomex_params(; t_end = 2 * 3600.0), bomex(; edmf = false); verbose = false)
         @test abs(r.ts[end].res) < 1e-11 * abs(r.ts[end].Q)
         @test r.ts[end].lwp > 0
+        # large-scale forcing: radiative cooling and moisture sink add (the sink must not discard the cooling)
+        pf = bomex_params(; t_end = 600.0)
+        gf = ZGrid(pf)
+        Fx(mc) = TKE.mirreversible!(pf, mc, gf, init_mzstate(pf, mc, gf)).Fext
+        rad = z -> -2.315e-5
+        dq = z -> z <= 300 ? -1.2e-8 : 0.0
+        Fr = Fx(bomex(; edmf = false, w_ls = z -> 0.0, dqdt_ls = z -> 0.0, dthdt_rad = rad))
+        Fq = Fx(bomex(; edmf = false, w_ls = z -> 0.0, dqdt_ls = dq, dthdt_rad = z -> 0.0))
+        Fb = Fx(bomex(; edmf = false, w_ls = z -> 0.0, dqdt_ls = dq, dthdt_rad = rad))
+        @test Fr < 0
+        @test abs(Fb - Fr - Fq) < 1e-3 * abs(Fr)
     end
 
     @testset "moist z column: EDMF updraft" begin

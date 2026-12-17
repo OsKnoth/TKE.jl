@@ -1069,9 +1069,7 @@ condensation of the detrained water into $\Pi_{\rm cond}$ of the cells.
 \toprule
 run & $\Delta S$ & $S_{\rm sfc}$ & $S_{\rm ext}$ & $\Delta S_{\rm dyn}$ & $\Pi_{\rm ed}$ & $\Pi_{\rm mf}$ & $\Pi_{\rm diss}$ & $\Pi_{\rm cond}$ \\
 \midrule
-BOMEX & 1167 & 11874 & $-10991$ & 0.003 & 50.9 & 126.7 & 64.2 & 41.5 \\
-BOMEX, $c_{pk} = 1$ & 1166 & 11875 & $-10998$ & 0.003 & 70.4 & 112.9 & 66.2 & 39.2 \\
-BOMEX, face flux ($a_u = 0.04$) & 997 & 11871 & $-11118$ & 0.002 & 43.0 & 134.9 & 65.5 & 0.6 \\
+BOMEX & 148 & 11874 & $-11967$ & 0.000 & 41.4 & 103.4 & 61.4 & 35.1 \\
 DYCOMS & 2186 & 6662 & $-4636$ & 0.27 & 20.4 & 85.8 & 38.3 & 15.7 \\
 DYCOMS, face flux ($a_u = 0.04$) & 2153 & 6663 & $-4678$ & 0.28 & 29.0 & 84.4 & 50.1 & 4.4 \\
 Soares & 14490 & 14251 & 0 & 0.002 & 43.1 & 74.6 & 121.3 & 0 \\
@@ -1085,83 +1083,69 @@ BOMEX \cite{Siebesma2003} (trade-wind cumulus, 6\,h, $\Delta z = 40$\,m, $\Delta
 prescribed surface fluxes ($\overline{w'\theta'} = 8\cdot10^{-3}$\,K\,m/s,
 $\overline{w'q'} = 5.2\cdot10^{-5}$\,m/s, $u_* = 0.28$\,m/s), subsidence (applied to $\sigma$, $q_v$,
 $q_c$), radiative cooling, a moisture sink and a height-dependent geostrophic wind; the energy and
-water added by the forcing are recorded. In all runs of Table~\ref{tab:bomex} the column conserves
-the energy to $10^{-13}$ of the surface input, the water to $10^{-13}$ of its content and the mass to
-round-off.
+water added by the forcing are recorded. In all runs of Table~\ref{tab:bomex-x} the column conserves
+the energy to $10^{-13}$ of the surface input, the water to $10^{-14}$ of its content and the mass to
+round-off, and all entropy productions are non-negative in every step.
 \begin{table}[ht]
 \centering
-\caption{BOMEX with the earlier face-flux form of the mass flux (Sect.~\ref{sec:generic-moist}),
-$k$--$\varepsilon$, means over hours 3--6: liquid water path of the updraft and of
-the grid mean, maximum cloud fraction, cloud base and top, maximum mass flux, and $\theta_l$, $q_t$ at
-260\,m (initially 298.7\,K, 16.6\,g/kg). LES \cite{Siebesma2003}: LWP $\approx 5$--$10$\,g/m$^2$, cover
+\caption{BOMEX, mass flux as GENERIC exchange, means over hours 3--6: updraft and grid-mean liquid
+water path, maximum cloud fraction, cloud base and top, maximum mass flux, and the change of $\theta_l$
+and $q_t$ in the subcloud layer ($z < 500$\,m) after 6\,h. Default $a_u = 0.065$, $c_{pk} = 0.15$,
+$\delta_c = 2\cdot10^{-3}$\,m$^{-1}$, $\beta_u = 0.3$. LES \cite{Siebesma2003}: LWP $\approx 5$--$10$\,g/m$^2$, cover
 $\approx 0.07$--$0.1$, base $\approx 500$\,m, top 1500--1700\,m.}
-\label{tab:bomex}
+\label{tab:bomex-x}
 \small
 \begin{tabular}{lcccccccc}
 \toprule
-run & LWP$_u$ & LWP$_{\rm mean}$ & cover & base & top & $M_{\max}$ & $\theta_l$ & $q_t$ \\
+run & LWP$_u$ & LWP$_{\rm mean}$ & cover & base & top & $M_{\max}$ & $\Delta\theta_l$ & $\Delta q_t$ \\
  & [g/m$^2$] & [g/m$^2$] & & [m] & [m] & [kg/(m$^2$s)] & [K] & [g/kg] \\
 \midrule
-EDMF, $a_u = 0.07$ & 4.7 & 0 & 0.056 & 673 & 1669 & 0.045 & 299.43 & 16.30 \\
-$a_u = 0.05$ & 3.7 & 0.7 & 0.95 & 651 & 1649 & 0.034 & 299.36 & 16.49 \\
-$a_u = 0.06$ & 4.1 & 0 & 0.049 & 662 & 1660 & 0.040 & 299.40 & 16.37 \\
-$a_u = 0.1$ & 6.3 & 0 & 0.087 & 696 & 1698 & 0.062 & 299.50 & 16.16 \\
-$\delta_c = 10^{-3}$\,m$^{-1}$ & 9.0 & 0 & 0.070 & 684 & 1742 & 0.044 & 299.49 & 16.26 \\
-$\delta_c = 3\cdot10^{-3}$\,m$^{-1}$ & 3.2 & 1.5 & 1 & 649 & 1622 & 0.048 & 299.34 & 16.50 \\
-$\tau_c = 1$\,s & 4.9 & 0 & 0.057 & 673 & 1678 & 0.045 & 299.44 & 16.30 \\
-$\Delta t = 30$\,s & 4.7 & 0 & 0.056 & 673 & 1669 & 0.046 & 299.44 & 16.30 \\
-$\Delta z = 20$\,m & 5.6 & 0 & 0.069 & 678 & 1686 & 0.055 & 299.45 & 16.49 \\
-eddy diffusion only & -- & 21.3 & 1 & 520 & 876 & 0 & 299.10 & 17.26 \\
+default & 4.1 & 0.6 & 0.046 & 598 & 1640 & 0.039 & $+0.33$ & $+0.04$ \\
+$c_{pk} = 1$ & 3.8 & 0.5 & 0.049 & 600 & 1642 & 0.037 & $+0.37$ & $-0.02$ \\
+$c_{pk} = 0$, $a_u = 0.07$ & 4.6 & 0.6 & 0.051 & 600 & 1647 & 0.042 & $+0.34$ & $+0.03$ \\
+$a_u = 0.05$ & 3.5 & 0.8 & 1 & 560 & 1627 & 0.031 & $+0.29$ & $+0.14$ \\
+$a_u = 0.08$ & 5.1 & 0.6 & 0.063 & 600 & 1656 & 0.047 & $+0.36$ & $-0.02$ \\
+$\delta_c = 10^{-3}$\,m$^{-1}$ & 8.4 & 0.6 & 0.057 & 600 & 1713 & 0.038 & $+0.37$ & $+0.02$ \\
+$\delta_c = 3\cdot10^{-3}$\,m$^{-1}$ & 2.5 & 1.4 & 1 & 560 & 1600 & 0.040 & $+0.27$ & $+0.15$ \\
+$\beta_u = 0.1$ & 4.1 & 0.5 & 0.046 & 596 & 1638 & 0.037 & $+0.33$ & $+0.06$ \\
+$\beta_u = 0.6$ & 4.4 & 0.6 & 0.049 & 600 & 1647 & 0.040 & $+0.34$ & $+0.02$ \\
+$\tau_c = 1$\,s & 4.2 & 0.1 & 0.048 & 598 & 1647 & 0.039 & $+0.34$ & $+0.04$ \\
+$\Delta t = 30$\,s & 4.1 & 0.5 & 0.046 & 598 & 1640 & 0.039 & $+0.33$ & $+0.04$ \\
+$\Delta z = 20$\,m & 4.8 & 0.6 & 0.065 & 568 & 1649 & 0.050 & $+0.28$ & $+0.24$ \\
+mixing length & 4.9 & 0.6 & 0.063 & 531 & 1667 & 0.072 & $+0.25$ & $+0.22$ \\
+face-flux form & 4.3 & 0 & 0.052 & 587 & 1644 & 0.039 & $+0.32$ & $+0.09$ \\
+eddy diffusion only & -- & 22.9 & 1 & 498 & 796 & 0 & $+0.02$ & $+0.96$ \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Without the mass flux the column builds a cloud deck at 520--880\,m (cover 1, growing LWP) and the
-TKE vanishes above it. With the earlier face-flux form of the mass flux (Table~\ref{tab:bomex}) the
-environment stays unsaturated, the cloud is the updraft with a cover of 0.05--0.07 between about 670
-and 1670\,m and an LWP of 5\,g/m$^2$, at the lower end of the LES range. The result does not depend on
-$\Delta t$, $\Delta z$ or $\tau_c$, but on the updraft parameters: with $a_u \le 0.05$ or
-$\delta_c \ge 3\cdot10^{-3}$\,m$^{-1}$ the transport out of the cloud layer is too weak and the environment
-saturates (cover 1), and $\delta_c$ controls the LWP.
+Without the mass flux the column builds a cloud deck at 500--800\,m (cover 1, growing LWP) and the
+TKE vanishes above it. With EDMF the environment stays unsaturated and the cloud is the updraft, with
+a cover of 0.05 between about 600 and 1640\,m and an updraft LWP of 4.1\,g/m$^2$, at the lower end of the
+LES range. The plumes detrain their condensate, which evaporates in the unsaturated environment and
+gives a small grid-mean LWP (0.1\,g/m$^2$ with $\tau_c = 1$\,s, 0.6\,g/m$^2$ with 10\,s). The result does not
+depend on $\Delta t$ or $\tau_c$ and little on $\Delta z$, but on the updraft parameters: with $a_u \le 0.05$ or
+$\delta_c \ge 3\cdot10^{-3}$\,m$^{-1}$ the transport out of the cloud layer is too weak and single cells of the
+environment saturate (cover 1), and $\delta_c$ controls the LWP.
 
-\begin{table}[ht]
-\centering
-\caption{BOMEX with the mass flux as GENERIC exchange (default), means over hours 3--6: updraft and
-grid-mean liquid water path, cloud top, maximum mass flux, and the change of $\theta_l$ and $q_t$ in
-the subcloud layer ($z < 500$\,m) after 6\,h. LES: LWP $\approx 5$--$10$\,g/m$^2$, subcloud layer nearly
-steady.}
-\label{tab:bomex-x}
-\small
-\begin{tabular}{lcccccc}
-\toprule
-run & LWP$_u$ & LWP$_{\rm mean}$ & top & $M_{\max}$ & $\Delta\theta_l$ & $\Delta q_t$ \\
- & [g/m$^2$] & [g/m$^2$] & [m] & [kg/(m$^2$s)] & [K] & [g/kg] \\
-\midrule
-$a_u = 0.065$, $c_{pk} = 0.15$ (default) & 4.4 & 0.6 & 1664 & 0.043 & $+0.73$ & $-0.34$ \\
-$a_u = 0.065$, $c_{pk} = 1$ & 4.0 & 0.6 & 1667 & 0.042 & $+0.77$ & $-0.41$ \\
-$a_u = 0.07$, $c_{pk} = 0$ & 4.8 & 0.6 & 1669 & 0.047 & & \\
-$a_u = 0.06$, $c_{pk} = 0.1$ & 4.1 & 0.6 & 1660 & 0.040 & & \\
-$a_u = 0.04$, $c_{pk} = 1$ & 2.6 & 0.5 & 1636 & 0.027 & $+0.70$ & $-0.29$ \\
-$a_u = 0.03$, $c_{pk} = 1$ & 2.1 & 1.8 & 1618 & 0.021 & & \\
-$a_u = 0.05$, $c_{pk} = 1$ & 3.2 & 0.5 & 1651 & 0.033 & & \\
-$a_u = 0.04$, $c_{pk} = 1$, $\delta_c = 10^{-3}$\,m$^{-1}$ & 5.1 & 0.5 & 1698 & 0.026 & & \\
-$a_u = 0.04$, $c_{pk} = 1$, $\beta_u = 0.1$ & 2.5 & 0.6 & 1633 & 0.026 & $+0.70$ & $-0.27$ \\
-$a_u = 0.04$, $c_{pk} = 1$, $\beta_u = 0.6$ & 2.6 & 0.4 & 1638 & 0.027 & $+0.71$ & $-0.31$ \\
-face-flux form, $a_u = 0.04$ & 2.9 & 2.2 & 1633 & 0.028 & $+0.60$ & $-0.01$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-With the mass flux as GENERIC exchange (Table~\ref{tab:bomex-x}) the plumes detrain their
-condensate, which evaporates in the unsaturated environment and gives a small grid-mean LWP
-(0.4--0.6\,g/m$^2$) without a deck (with $a_u = 0.04$, $c_{pk} = 1$ single cells near the detrainment level
-saturate at times); the face-flux form with $a_u = 0.04$ saturates the environment (cover 1). The updraft LWP grows with $a_u$ and with smaller $\delta_c$; with all plume work in the TKE
-($c_{pk} = 1$) the $a_u \le 0.045$ that keeps the DYCOMS deck (below) gives only 2.6\,g/m$^2$, half the LES value.
-With the default $c_{pk} = 0.15$, $a_u = 0.065$ the updraft LWP is 4.4\,g/m$^2$ with a cover of 0.05 between
-670 and 1660\,m. The subcloud layer warms by
-0.7\,K and dries by 0.3\,g/kg in 6\,h, independently of the surface excess: $\beta_u$ between 0.1 and 0.6
-changes $\Delta\theta_l$ by 0.01\,K. The bias is not a matter of $\beta_u$ (nor of $c_{pk}$); it comes from the entrainment at the
-top of the subcloud layer (eddy diffusion and the compensating subsidence of the plumes).
+\paragraph{Subcloud bias.} The subcloud layer warms by 0.33\,K in 6\,h and keeps its moisture. A budget
+of $\theta_l$ and $q_t$ by process (hours 3--6, layer $z < 500$\,m) gives, in K/h and g/kg/h: eddy diffusion
+$+0.120$, $+0.107$ (with the surface fluxes); mass flux $+0.004$, $-0.070$ (ventilation); radiation and
+moisture sink $-0.081$, $-0.036$; dissipation $+0.005$; subsidence and condensation negligible; net
+$+0.048$, $-0.003$. Earlier versions warmed by 0.73\,K and dried by 0.34\,g/kg: the moisture sink of the
+forcing recomputed the internal energy with the temperature from before the radiative cooling and so
+discarded the cooling below 500\,m; this is corrected, and a test checks that radiation and
+moisture sink add. The remaining warming of about 0.05\,K/h is steady over 12\,h; the mixed layer
+deepens from 560 to 800\,m. A steady subcloud layer needs an entrainment flux of
+$\overline{w'\theta_l'} \approx F_0 + R\,h = 8\cdot10^{-3} - 11.6\cdot10^{-3} = -3.6\cdot10^{-3}$\,K\,m/s at its top
+(entrainment ratio 0.45); the column has about $-9\cdot10^{-3}$\,K\,m/s, mostly by eddy diffusion, which reaches
+$K_h \approx 30$\,m$^2$/s at 540\,m and 20\,m$^2$/s at 620\,m. This is the over-entrainment of the dry convective layer
+seen in the Soares case. It does not depend on the parameters tried: $\beta_u$ (0.1--0.6), $c_{pk}$ (0--1),
+$a_u$, $\delta_c$, the stable $C_{\varepsilon3}$ (0, $-0.4$, $-1$: 0.048, 0.047, 0.046\,K/h), the buoyancy length
+($c_b = 0.3$: 0.043\,K/h), a length limit ($l_{\max} = 100$ or 50\,m: 0.052, 0.049\,K/h) and the mixing-length
+closure (0.050\,K/h) all leave it. The entrainment at the top of the subcloud layer is set by the
+energetics of the local closure in the transition layer, not by a single constant; a non-local
+entrainment closure (or an environment TKE that excludes the plume circulation) would be the next step.
 
 \subsection{Stratocumulus, convective boundary layer and fog}
 
@@ -1214,7 +1198,9 @@ $P_b^{\rm mf}$ in the cloud layer, with the frozen-composition coefficients of a
 cloud layer has about 30\,\% more TKE, the inversion is entrained faster, and the deck survives only for
 $a_u \le 0.045$ ($\delta_c = 2\cdot10^{-3}$\,m$^{-1}$; with $\delta_c = 10^{-3}$ already at $a_u = 0.04$ it evaporates).
 With all plume work in the TKE ($c_{pk} = 1$) the compromise $a_u = 0.04$ gives LWP 31--39\,g/m$^2$ and
-$w_e = 5.0$\,mm/s, but only half the LES updraft LWP in BOMEX. If most of the plume work is dissipated
+$w_e = 5.0$\,mm/s, but only about half the LES updraft LWP in BOMEX. (The BOMEX numbers of the
+scans were obtained before the correction of the forcing, Sect.~BOMEX; the corrected default gives
+4.1\,g/m$^2$ and stays in the window.) If most of the plume work is dissipated
 inside the plumes, both cases fit again: a scan over $c_{pk} \in \{0, 0.1, 0.15, 0.25, 0.5\}$ and
 $a_u = 0.05$--$0.1$ gives the window $c_{pk} = 0.1$--$0.15$, $a_u = 0.06$--$0.07$ (BOMEX updraft LWP 4.1--4.7\,g/m$^2$,
 cover 0.05--0.06; DYCOMS LWP 40--53\,g/m$^2$ in hours 2--4, $w_e = 3.2$--$4.1$\,mm/s). With $c_{pk} = 0$ the

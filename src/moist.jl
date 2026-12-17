@@ -1046,6 +1046,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         st.E[i] += st.rho[i] * cpm * Π * mc.dthdt_rad(g.zc[i]) * dt
         dq = mc.dqdt_ls(g.zc[i]) * dt * st.rho[i]       # vapour exchanged against dry air at fixed T
         if dq != 0
+            T = temperature(p, mc, ρd, st.rv[i], st.rc[i], st.E[i])   # after the radiative heating
             dq = max(dq, -st.rv[i])
             st.rv[i] += dq
             ρd -= dq
