@@ -80,6 +80,9 @@ TKE.mf_exchange
 TKE.mf_flux_form
 TKE.plume_layer
 TKE.column_entropy
+TKE.sgs_variance
+TKE.gauss_cloud
+TKE.sat_deficit
 TKE.plume_condense
 TKE.fbsolve
 TKE.sigma_p

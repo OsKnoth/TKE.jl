@@ -1163,8 +1163,34 @@ $c_{db} = 0.3$, 0.6, 1, which confirms the mechanism. But the detrained condensa
 cloud-base cell, since the environment has no subgrid cloud fraction: a thin stratiform layer forms
 (grid-mean LWP 1.6, 4.6, 10.5\,g/m$^2$, updraft LWP 2.5, 1.8, 1.1\,g/m$^2$), instead of a few small clouds;
 the total LWP stays about 4\,g/m$^2$ for $c_{db} = 0.3$, and DYCOMS keeps its deck (LWP 42--60\,g/m$^2$). The
-default keeps $c_{db} = 0$. Removing the bias needs both the cloud-base detrainment and a subgrid
-condensation (cloud fraction) of the environment.
+default keeps $c_{db} = 0$.
+
+\paragraph{Subgrid cloud fraction of the environment.} With the option \texttt{sgs\_cloud} the
+environment of a cell is not homogeneous: its saturation deficit $s = q_c + a(q_v - q_{vs})$,
+$a = (1 + L\beta/c_{pm})^{-1}$, $\beta = \partial q_{vs}/\partial T$ (invariant under condensation, $s = q_c$ when
+saturated), is Gaussian with the mean $\bar s$ of the cell and the variance of a production--dissipation
+balance over $\tau = k/\varepsilon$,
+\begin{equation}
+\sigma_s^2 = c_{\rm sgs}\,\tau\Big[K_h\,\big(a(\partial_zq_t - \beta\Pi\,\partial_z\theta_l)\big)^2 + \sum_{\rm plumes}\frac{D}{m}\,(s_{\rm det} - \bar s)^2\Big],
+\end{equation}
+from the eddy diffusion of the mean gradient and from the detrainment of plume air. Condensation
+relaxes (backward Euler, $\tau_c$, constant $E$ and $q_t$) to the condensate of the distribution,
+$q_c^* = \sigma_s(Q\,\Phi(Q) + \varphi(Q))$, $Q = \bar s/\sigma_s$, with the cloud fraction $C = \Phi(Q)$; for $\sigma_s \to 0$
+this is the equilibrium of the Fischer--Burmeister relaxation. Each subgrid parcel relaxes to its own
+saturation, so the second law holds for the heterogeneous cell; the recorded $\Pi_{\rm cond}$ uses the
+homogeneous cell entropy and stays positive in all runs. The cover is $C$ plus the cloudy updraft area.
+Energy and water remain exact.
+
+In BOMEX with $c_{db} = 0.3$, $c_{\rm sgs} = 1$ the environment cloud appears only near cloud base (540--780\,m,
+$\sigma_s \approx 0.1$--$0.14$\,g/kg, $C \le 0.34$) instead of a saturated layer; the subcloud warming is 0.030\,K/h, the
+total LWP 7\,g/m$^2$ (updraft 2.6, environment 4.4), but the maximum cover is 0.39 (LES $\approx 0.1$) and the
+subcloud layer moistens by 0.3\,g/kg in 6\,h; DYCOMS keeps its deck (LWP 44--60\,g/m$^2$, $w_e = 4.9$\,mm/s).
+A narrower distribution ($c_{\rm sgs} = 0.1$, 0.3) raises the cover (0.54, 0.45), a wider one ($c_{\rm sgs} = 3$,
+10) the environment LWP (11, 32\,g/m$^2$) and the moistening; with $c_{db} = 0.6$ the warming is 0.015\,K/h.
+Without the cloud-base detrainment the subgrid cloud does not remove the warming (0.045\,K/h) and the
+DYCOMS deck thins after 3\,h. So the scheme replaces the saturated cloud-base layer by partial cloud,
+as intended, but no setting gives the LES cover, moisture and temperature of the subcloud layer
+together; the default keeps \texttt{sgs\_cloud} off.
 
 \subsection{Stratocumulus, convective boundary layer and fog}
 

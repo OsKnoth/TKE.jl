@@ -140,6 +140,14 @@ layer as the dying small clouds do in LES: the warming drops to 0.031, 0.019, 0.
 0.6, 1. But without a subgrid cloud fraction of the environment the detrained condensate saturates the
 cloud-base cell (thin stratiform layer, grid-mean LWP 1.6–10.5 g/m²), so the default keeps det_cb = 0.
 
+**Subgrid cloud fraction of the environment** (`sgs_cloud = true`, `c_sgs`): the saturation deficit
+s = q_c + a(q_v − q_vs) of a cell is Gaussian with the variance of a production–dissipation balance over
+k/ε (eddy diffusion of the mean gradient, detrainment of plume air); condensation relaxes to the
+condensate of the distribution, q_c* = σ(QΦ(Q) + φ(Q)), cloud fraction Φ(Q), Q = s̄/σ (σ → 0: the
+Fischer–Burmeister equilibrium). BOMEX with det_cb = 0.3: partial cloud near cloud base (C ≤ 0.34)
+instead of a saturated layer, subcloud warming 0.030 K/h, total LWP 7 g/m², but maximum cover 0.39
+(LES ≈ 0.1) and moistening of the subcloud layer by 0.3 g/kg; DYCOMS keeps its deck. Default off.
+
 ## Further moist cases
 
 | case | call | result (k–ε) |

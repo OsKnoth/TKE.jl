@@ -92,6 +92,10 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     # extra detrainment of the cloudy updraft near its cloud base z_cb: δ = det_c + det_cb/(z - z_cb + l_cb)
     det_cb::Float64 = 0.0
     l_cb::Float64 = 100.0
+    # subgrid cloud fraction of the environment: Gaussian saturation deficit s with the variance of a
+    # production–dissipation balance over k/ε (eddy diffusion and detrainment of plume air)
+    sgs_cloud::Bool = false
+    c_sgs::Float64 = 1.0
 end
 
 """
@@ -514,6 +518,76 @@ function condense(p::Params, mc::MoistCase, ρ, ρv, ρc, E, dt)
             c - ρc + dt / mc.tau_c * fb(esat(mc, T) / (mc.Rv * T) - v, c))
     b = fbsolve(R, Wt)
     return (ρv = Wt - b, ρc = b)
+end
+
+# ------------------------------------------------------------------------------------------
+# Subgrid cloud fraction of the environment
+# ------------------------------------------------------------------------------------------
+"""Complementary error function (rational approximation, |error| < 1.2e-7)."""
+function erfc_approx(x)
+    z = abs(x)
+    t = 1 / (1 + 0.5z)
+    r = t * exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 +
+        t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))
+    return x >= 0 ? r : 2 - r
+end
+
+"""Gaussian cloud fraction `C = Φ(Q)` and condensate `q_c = σ (Q Φ(Q) + φ(Q))` of the saturation deficit `s̄ ~ N(s̄, σ²)`."""
+function gauss_cloud(sbar, σ)
+    σ <= 0 && return (C = sbar > 0 ? 1.0 : 0.0, qc = max(sbar, 0.0))
+    Q = sbar / σ
+    Φ = 0.5 * erfc_approx(-Q / sqrt(2))
+    φ = exp(-0.5Q^2) / sqrt(2π)
+    return (C = Φ, qc = σ * (Q * Φ + φ))
+end
+
+"""
+Saturation quantities of a parcel (T, q_v, q_c, p): `q_vs`, `β = dq_vs/dT` (at fixed p) and
+`a = 1/(1 + L β/c_pm)`; the saturation deficit is `s = q_c + a (q_v - q_vs)` (invariant under condensation
+to first order, `s = q_c` when saturated).
+"""
+function sat_deficit(p::Params, mc::MoistCase, T, qv, qc, pr)
+    qd = 1 - qv - qc
+    qvs = esat(mc, T) * (qd * p.Rd + qv * mc.Rv) / (mc.Rv * pr)
+    L = mc.L0 + (mc.cpv - mc.cl) * (T - mc.T0)
+    β = qvs * L / (mc.Rv * T^2)
+    cpm = qd * p.cp + qv * mc.cpv + qc * mc.cl
+    a = 1 / (1 + L * β / cpm)
+    return (s = qc + a * (qv - qvs), a, β)
+end
+
+"""
+    sgs_variance(p, mc, g, st, Kh, up, dn, pr) -> (; σ, sbar)
+
+Standard deviation σ of the environment saturation deficit from the production–dissipation balance
+of its variance over `τ = k/ε`: `σ² = c_sgs τ [K_h (∂s/∂z)² + Σ D (s_det - s̄)²/m]` (eddy diffusion of the
+mean gradient, with `∂s = a (∂q_t - β Π ∂θ_l)`, and detrainment of the plumes' air into the cell).
+"""
+function sgs_variance(p::Params, mc::MoistCase, g::ZGrid, st::MZState, Kh, up, dn, pr)
+    nz = g.nz
+    m = st.rho .* g.dz
+    T = [temperature(p, mc, st.rho[i] - st.rv[i] - st.rc[i], st.rv[i], st.rc[i], st.E[i]) for i in 1:nz]
+    qv = st.rv ./ st.rho; qc = st.rc ./ st.rho
+    sd = [sat_deficit(p, mc, T[i], qv[i], qc[i], pr[i]) for i in 1:nz]
+    θl = [theta_l(p, mc, st, i) for i in 1:nz]
+    Π = [(pr[i] / p.p00)^(p.Rd / p.cp) for i in 1:nz]
+    prod = zeros(nz)
+    for f in 2:nz
+        a = 0.5 * (sd[f-1].a + sd[f].a); β = 0.5 * (sd[f-1].β + sd[f].β); Πf = 0.5 * (Π[f-1] + Π[f])
+        gs = a * ((qv[f] + qc[f] - qv[f-1] - qc[f-1]) - β * Πf * (θl[f] - θl[f-1])) / g.dzf[f]
+        P = Kh[f] * gs^2
+        prod[f-1] += 0.5P
+        prod[f] += 0.5P
+    end
+    for P in (up, dn), i in 1:nz
+        P.det[i] > 0 || continue
+        Tx = T_of_sigma(p, mc, P.σx[i], 1 - P.qvx[i] - P.qcx[i], P.qvx[i], P.qcx[i], pr[i])
+        sx = sat_deficit(p, mc, Tx, P.qvx[i], P.qcx[i], pr[i]).s
+        prod[i] += P.det[i] * (sx - sd[i].s)^2 / m[i]
+    end
+    τ = [min(max(st.k[i], p.k_min) / max(st.eps[i], p.eps_min), 3600.0) for i in 1:nz]
+    σ = [sqrt(mc.c_sgs * τ[i] * prod[i]) for i in 1:nz]
+    return (; σ, sbar = [x.s for x in sd])
 end
 
 """Root of the monotone relaxation residual `R(c)` on [0, Wt] (R(0) ≤ 0 ≤ R(Wt)); 0 if R(0) ≥ 0."""
@@ -1075,12 +1149,27 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     Fw = sum(g.dz .* (st.rv .+ st.rc)) - Wt0
     S_ext = column_entropy(p, mc, g, st)
 
-    # condensation (implicit Fischer–Burmeister relaxation at constant E)
+    # condensation (implicit Fischer–Burmeister relaxation at constant E), or with the subgrid cloud
+    # fraction: implicit relaxation to the condensate of the Gaussian deficit (at constant E and q_t)
     cond = 0.0
-    for i in 1:nz
-        r = condense(p, mc, st.rho[i], st.rv[i], st.rc[i], st.E[i], dt)
-        cond += (r.ρc - st.rc[i]) * g.dz[i]
-        st.rv[i], st.rc[i] = r.ρv, r.ρc
+    Cenv = zeros(nz)
+    if mc.sgs_cloud
+        sv = sgs_variance(p, mc, g, st, Kh, up, dn, pressures(p, mc, st))
+        for i in 1:nz
+            gc = gauss_cloud(sv.sbar[i], sv.σ[i])
+            Wt = st.rv[i] + st.rc[i]
+            ρcs = min(st.rho[i] * gc.qc, Wt)
+            ρc = (st.rc[i] + dt / mc.tau_c * ρcs) / (1 + dt / mc.tau_c)
+            cond += (ρc - st.rc[i]) * g.dz[i]
+            st.rv[i], st.rc[i] = Wt - ρc, ρc
+            Cenv[i] = gc.C
+        end
+    else
+        for i in 1:nz
+            r = condense(p, mc, st.rho[i], st.rv[i], st.rc[i], st.E[i], dt)
+            cond += (r.ρc - st.rc[i]) * g.dz[i]
+            st.rv[i], st.rc[i] = r.ρv, r.ρc
+        end
     end
     set_theta!(p, mc, st)
     S_c = column_entropy(p, mc, g, st)
@@ -1096,7 +1185,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     # flux, the dissipation and the condensation, and the change by the external forcing
     ent = (Ssfc = Ssfc, Pi_ed = S_ed - S0 - Ssfc, Pi_mf = S_mf - S_ed, Pi_diss = S_diss - S_mf,
            Sext = S_ext - S_diss, Pi_cond = S_c - S_ext)
-    return (; ustar, tau0, c, Ps, Pb, eps, clip, Q = Jh0 * dt, Qw = Es * dt, Fext, Fw, cond, Fq, ps, up, dn, mf, ent)
+    return (; ustar, tau0, c, Ps, Pb, eps, clip, Q = Jh0 * dt, Qw = Es * dt, Fext, Fw, cond, Fq, ps, up, dn, mf, ent, Cenv)
 end
 
 """Exact Coriolis rotation of the ageostrophic wind about the geostrophic profile of the case."""
@@ -1142,11 +1231,16 @@ function theta_l(p::Params, mc::MoistCase, st::MZState, i)
 end
 
 """
-Cloud fraction of the cells: 1 where the grid mean is cloudy (q_c > `qmin` and saturated, q_v ≥ 0.99 q_vs;
+Cloud fraction of the cells. With `mc.sgs_cloud`: the Gaussian environment fraction `Cenv` plus the
+cloudy updraft area. Otherwise: 1 where the grid mean is cloudy (q_c > `qmin` and saturated, q_v ≥ 0.99 q_vs;
 condensate detrained into unsaturated air evaporates and is not counted), else the updraft area where
 the updraft at a bounding face is cloudy (q_c,u > `qmin`), else 0.
 """
-function cloud_fraction(p::Params, mc::MoistCase, g::ZGrid, st::MZState, up; qmin = 1e-6)
+function cloud_fraction(p::Params, mc::MoistCase, g::ZGrid, st::MZState, up; qmin = 1e-6, Cenv = nothing)
+    if mc.sgs_cloud && Cenv !== nothing                # environment fraction of the Gaussian scheme + updraft
+        return [min(1.0, Cenv[i] + max(up.qcu[i] > qmin ? up.au[i] : 0.0, up.qcu[i+1] > qmin ? up.au[i+1] : 0.0))
+                for i in 1:g.nz]
+    end
     function sat(i)
         ρd = st.rho[i] - st.rv[i] - st.rc[i]
         T = temperature(p, mc, ρd, st.rv[i], st.rc[i], st.E[i])
@@ -1210,8 +1304,8 @@ function run_mzscm(p::Params = bomex_params(), mc::MoistCase = bomex(); zf = not
             e = energy(p, mc, g, st)
             zb, zt = cloud_extent(g, st)
             tau = stress(p, g, st, d.c.Km, d.tau0)
-            cfr = cloud_fraction(p, mc, g, st, d.up)
-            cl = findall(>(0), cfr)
+            cfr = cloud_fraction(p, mc, g, st, d.up; Cenv = d.Cenv)
+            cl = findall(>(1e-3), cfr)
             ztop_u = (f = findlast(>(0), d.up.M); f === nothing ? NaN : g.zf[f])
             push!(ts, (time_h = st.t / 3600, ustar = d.ustar, lwp = sum(g.dz .* st.rc), zbase = zb, ztop = zt,
                        lwp_u = updraft_lwp(mc, g, st, d.up), cover = maximum(cfr),

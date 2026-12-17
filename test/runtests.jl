@@ -273,6 +273,20 @@ using LinearAlgebra
         @test f1.ts[end].Pi_cond >= 0
     end
 
+    @testset "moist z column: subgrid cloud fraction" begin
+        @test TKE.erfc_approx(0.5) ≈ 0.4795001222 atol = 2e-7
+        @test TKE.gauss_cloud(1e-3, 1e-12).qc ≈ 1e-3 && TKE.gauss_cloud(-1e-3, 1e-12).qc == 0
+        g0 = TKE.gauss_cloud(0.0, 1e-4)
+        @test g0.C ≈ 0.5 atol = 1e-6
+        @test g0.qc ≈ 1e-4 / sqrt(2π) rtol = 1e-6
+        r = run_mzscm(bomex_params(; t_end = 3600.0), bomex(sgs_cloud = true, det_cb = 0.3); verbose = false)
+        a = r.ts[end]
+        @test abs(a.res) < 1e-11 * abs(a.Q)
+        @test abs(a.resw) < 1e-11 * a.Wt
+        @test a.Pimf_min >= 0 && a.Pi_cond > 0
+        @test 0 < a.cover < 1                               # partial cloud instead of a saturated layer
+    end
+
     @testset "moist z column: DYCOMS-II RF01, Soares, GABLS1 fog" begin
         # stratocumulus with the idealized longwave radiation (EDMF up- and downdraft)
         r = run_mzscm(dycoms_params(; nz = 75, dt = 10.0, t_end = 3600.0), dycoms_rf01(); verbose = false)
