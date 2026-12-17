@@ -35,11 +35,13 @@ GENERIC physics at constant volume, and the same round-off energy budget; the da
 heats the air. It agrees with the mass-coordinate model to 0.2 % in u* and ⟨w'θ'⟩₀. Its moist version, `run_mzscm`,
 carries ρ, ρ_v, ρ_c and the internal energy ρe (Rankine–Kirchhoff air, Fischer–Burmeister condensation
 without saturation adjustment, GENERIC mixing of moist entropy and water with P_b = -v_d·∇p) and
-conserves energy, water and mass to round-off in BOMEX. An optional EDMF updraft (default in `bomex()`) carries σ and
-q_t; its fluxes enter the same GENERIC energy and buoyancy exchanges and give BOMEX shallow cumulus
-with LWP ≈ 5 g/m² and cloud cover ≈ 0.06. A cloud-top downdraft, driven by the radiative cooling of the
-cloud top, together with the same updraft (one parameter set, a_u = 0.07) keeps the DYCOMS-II
-stratocumulus deck.
+conserves energy, water and mass to round-off in BOMEX. An optional EDMF updraft (default in `bomex()`) and a
+cloud-top downdraft driven by the radiative cooling (default in `dycoms_rf01()`) are GENERIC exchanges:
+the cells mix isobarically with exchanged parcels at exact enthalpies, which produces entropy, and the
+buoyancy work goes to the TKE. Every process has its place in the GENERIC structure, and the column
+entropy budget (surface, forcing, dynamics, productions of eddy diffusion, mass flux, dissipation and
+condensation) is recorded; all productions are non-negative in every step. One updraft parameter set
+(a_u = 0.04) gives BOMEX shallow cumulus and keeps the DYCOMS-II stratocumulus deck.
 
 ```
 julia --project=. -e 'using Pkg; Pkg.test()'                # tests

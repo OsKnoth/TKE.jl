@@ -224,13 +224,42 @@ using LinearAlgebra
         a = res.ts[end]
         @test abs(a.res) < 1e-11 * abs(a.Q)
         @test abs(a.resw) < 1e-11 * a.Wt
-        @test 0 < a.cover < 0.3
+        @test a.lwp < 2e-3                                  # no deck: the cloud is the updraft
         @test 1000 < a.ctop < 2200
         @test a.lwp_u > 0
-        # stable stratification: no updraft, the dry limit is unchanged
+        # stable stratification: no plumes even when switched on, the dry limit is unchanged
         pg = gabls1(; sfc_implicit = :explicit, t_end = 1800.0)
-        rg = run_mzscm(pg, gabls1_moist(pg); verbose = false)
-        @test rg.ts[end].Mmax == 0
+        rg0 = run_mzscm(pg, gabls1_moist(pg); verbose = false)
+        rg = run_mzscm(pg, gabls1_moist(pg; edmf = true, downdraft = true); verbose = false)
+        @test rg.ts[end].Mmax == 0 && rg.ts[end].Mdmin == 0
+        @test rg.ts[end].ustar == rg0.ts[end].ustar && rg.ts[end].h == rg0.ts[end].h
+    end
+
+    @testset "moist z column: GENERIC exchanges and entropy budget" begin
+        p = bomex_params(; t_end = 3600.0)
+        r = run_mzscm(p, bomex(); verbose = false)
+        a = r.ts[end]
+        # column entropy: surface input + external change + dynamics + productions, each production ≥ 0 in every step
+        @test abs(a.dS - (a.Ssfc + a.Sext + a.Sdyn + a.Pi_ed + a.Pi_mf + a.Pi_diss + a.Pi_cond)) < 1e-6 * abs(a.Ssfc)
+        @test a.Pimf_min >= 0 && a.Pied_min >= 0
+        @test a.Pi_mf > 0 && a.Pi_diss > 0 && a.Pi_cond >= 0
+        @test a.nu_mf < 0.2                                 # cells stay convex mixtures
+        # the exchange is energy-exact: enthalpy of the cells + buoyancy work to the TKE = 0
+        st = copy(r.state)
+        d = TKE.mzstep!(p, r.mc, r.g, st)
+        m = st.rho .* r.g.dz
+        @test abs(sum(d.mf.dH) + sum(d.mf.Pb .* m)) < 1e-10 * sum(abs, d.mf.dH)
+        @test sum(d.mf.Pb .* m) > 0                         # net buoyancy work of the updraft
+        @test sum(d.up.ent) + d.up.src.M0 ≈ sum(d.up.det)   # plume mass: entrained = detrained
+        # the earlier face-flux form (comparison) is energy-exact as well
+        rf = run_mzscm(p, bomex(mf_form = :flux); verbose = false)
+        @test abs(rf.ts[end].res) < 1e-11 * abs(rf.ts[end].Q)
+        # stable cases: the plumes stay off, fog unchanged
+        pg = gabls1(; sfc_implicit = :explicit, t_end = 3600.0)
+        f0 = run_mzscm(pg, gabls1_fog(pg; rh = 0.98); verbose = false)
+        f1 = run_mzscm(pg, gabls1_fog(pg; rh = 0.98, edmf = true, downdraft = true); verbose = false)
+        @test f1.ts[end].Mmax == 0 && f1.ts[end].lwp == f0.ts[end].lwp
+        @test f1.ts[end].Pi_cond >= 0
     end
 
     @testset "moist z column: DYCOMS-II RF01, Soares, GABLS1 fog" begin

@@ -22,6 +22,15 @@
 # pressure work of the drift P_b = -v_d δp, v_d = υ_σ J_σ + υ_v j_v + υ_c j_c (exact frozen-composition
 # coefficients); dissipation heats E by ρ ε Δt. Every energy exchange is written as a difference of
 # the same face quantities, so the column energy changes only by the boundary and forcing terms.
+#
+# EDMF plumes (updraft, cloud-top downdraft) are non-local GENERIC exchanges (see the section of the
+# plumes): each cell mixes isobarically with parcels (detrained plume air, compensating environment
+# air) of the same mass it gives away; parcels move adiabatically, the enthalpy is mixed exactly,
+# so the convexity of h(σ, q; p) gives a non-negative entropy production, and the enthalpy change of
+# the adiabatic displacements (the buoyancy work) goes to the TKE. Surface fluxes are a boundary
+# port, radiation and large-scale forcing external terms. The step records the entropy budget
+# (surface input, external change, productions of eddy diffusion, mass flux, dissipation and
+# condensation).
 
 """
     MoistCase(; kw...)
@@ -58,7 +67,7 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     tke0::F11 = z -> 0.0
     # EDMF: one diagnostic steady updraft (Siebesma et al. 2007) of σ and q_t
     edmf::Bool = false
-    a_u::Float64 = 0.07             # updraft area fraction (one set for BOMEX and DYCOMS, window 0.06-0.07)
+    a_u::Float64 = 0.04             # updraft area fraction (exchange form: DYCOMS deck kept for a_u ≤ 0.045)
     beta_u::Float64 = 0.3           # surface excess φ_u - φ̄ = β <w'φ'>_0/σ_w
     c_ent::Float64 = 0.4            # entrainment ε = c_ent/z + ent0 [1/m]
     ent0::Float64 = 1e-3
@@ -75,6 +84,8 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     a_d::Float64 = 0.1              # downdraft area fraction
     beta_d::Float64 = 0.3           # initial deficit σ_d - σ̄ = -β_d ΔF/(ρ T σ_w,d)
     c_wd::Float64 = 0.5             # σ_w,d = c_wd w*_d, w*_d = (g ΔF z_ct/(ρ c_p T))^(1/3)
+    # mass flux as GENERIC exchanges (:exchange) or the earlier face-flux form (:flux, for comparison)
+    mf_form::Symbol = :exchange
 end
 
 """
@@ -161,7 +172,7 @@ soares_params(; kw...) = Params(; H = 3000.0, nz = 120, dt = 10.0, t_end = 8 * 3
 Radiation fog in the GABLS1 set-up: GABLS1 with humid air (relative humidity `rh` of the initial
 temperature) and a saturated cooling surface (dew); no EDMF.
 """
-function gabls1_fog(p::Params = gabls1(); rh = 0.97)
+function gabls1_fog(p::Params = gabls1(); rh = 0.97, kw...)
     mc0 = gabls1_moist(p)
     κ = p.Rd / p.cp
     qt(z) = begin
@@ -173,7 +184,7 @@ function gabls1_fog(p::Params = gabls1(); rh = 0.97)
     return MoistCase(; p_s = p.p_s, f = p.f, ug = z -> p.Ug, vg = z -> p.Vg, sfc = :most, moist_sfc = true,
                      theta_s = t -> p.theta_sfc0 + p.cooling * t, theta_l = theta_init, q_t = qt,
                      u0 = z -> p.Ug, v0 = z -> p.Vg,
-                     tke0 = z -> z <= 250.0 ? 0.4 * (1.0 - z / 250.0)^p.tke0_exp : 0.0)
+                     tke0 = z -> z <= 250.0 ? 0.4 * (1.0 - z / 250.0)^p.tke0_exp : 0.0, kw...)
 end
 
 """Parameters of BOMEX for the column: 3000 m, Δz = 40 m, Δt = 10 s, 6 h."""
@@ -183,11 +194,11 @@ bomex_params(; kw...) = Params(; H = 3000.0, nz = 75, dt = 10.0, t_end = 6 * 360
 Moist GABLS1 set-up without water (dry limit of the moist column): Monin–Obukhov surface with the
 cooling surface, constant geostrophic wind, explicit surface fluxes.
 """
-gabls1_moist(p::Params = gabls1()) =
+gabls1_moist(p::Params = gabls1(); kw...) =
     MoistCase(; p_s = p.p_s, f = p.f, ug = z -> p.Ug, vg = z -> p.Vg, sfc = :most, wq0 = 0.0,
               theta_s = t -> p.theta_sfc0 + p.cooling * t, theta_l = theta_init, q_t = z -> 0.0,
               u0 = z -> p.Ug, v0 = z -> p.Vg,
-              tke0 = z -> z <= 250.0 ? 0.4 * (1.0 - z / 250.0)^p.tke0_exp : 0.0)
+              tke0 = z -> z <= 250.0 ? 0.4 * (1.0 - z / 250.0)^p.tke0_exp : 0.0, kw...)
 
 """Prognostic state of the moist z column (θ = θ_ρ, the density potential temperature, for the closure)."""
 mutable struct MZState <: ColumnState
@@ -519,75 +530,18 @@ function fbsolve(R, Wt)
 end
 
 # ------------------------------------------------------------------------------------------
-# EDMF cloud-top downdraft
+# EDMF plumes as GENERIC exchanges
 # ------------------------------------------------------------------------------------------
-"""
-    downdraft(p, mc, g, st, cf, pr) -> (; M, σd, qtd, qcd, wd, ΔF)
+# A diagnostic steady plume is a chain of layer exchanges with the cells: in the layer of cell i
+# it entrains the mass E_i of cell i, mixes isobarically at the face pressure (enthalpy and water
+# linear, entropy from the mixture: σ ≥ the linear mix), condenses by the Fischer–Burmeister
+# relaxation at constant h and p (σ grows), and detrains D_i = M_in + E_i - M_out ≥ 0 into cell i.
+# The compensating environment flux moves the cell above (updraft) or below (downdraft) into the
+# cell. Every cell therefore mixes with foreign parcels of the same mass it gives away; parcels
+# move adiabatically (σ, q fixed) and mix at the cell pressure. Since h(σ, q; p) is convex, the
+# cells end at least at the linear mix of σ, so the exchange produces entropy, and the enthalpy
+# changes of the adiabatic displacements (the buoyancy work) go to the TKE: energy is exact.
 
-Diagnostic steady downdraft from the top of the grid-mean cloud, driven by its radiative cooling
-`ΔF = F(z_ct) - min F` over the cloud (net upward flux of `mc.radiation`). Velocity scale
-`w*_d = (g ΔF z_ct/(ρ c_p T))^(1/3)`, start in the cloud-top cell with `w_d = σ_w,d = c_wd w*_d`, the
-deficit `σ_d - σ̄ = -β_d ΔF/(ρ T σ_w,d)` and the q_t, q_c of the cell. Descent: entrainment of the grid
-mean, `ε = c_ent/(z_ct - z) + ent0`; evaporation by the Fischer–Burmeister relaxation over `Δz/w_d` at
-constant pressure and enthalpy (σ conserved by the compression); `-∂z(w_d²/2) = -a_b B - b_w ε w_d²`
-with the buoyancy of θ_ρ against the grid mean; constant area, `M = -ρ_f a_d w_d` at the faces it
-crosses. None without `mc.downdraft`, radiation or a cooled cloud top.
-"""
-function downdraft(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr)
-    nz = g.nz
-    M = zeros(nz + 1); σd = zeros(nz + 1); qtd = zeros(nz + 1); qcd = zeros(nz + 1); wd = zeros(nz + 1)
-    none = (; M, σd, qtd, qcd, wd, ΔF = 0.0)
-    (mc.downdraft && mc.radiation !== nothing) || return none
-    cloudy(i) = st.rc[i] / st.rho[i] > 1e-6
-    kct = findlast(cloudy, 1:nz)
-    kct === nothing && return none
-    kcb = kct
-    while kcb > 1 && cloudy(kcb - 1)
-        kcb -= 1
-    end
-    F = mc.radiation(p, mc, g, st)
-    ΔF = F[kct+1] - minimum(F[kcb:kct+1])
-    ΔF > 0 || return none
-    κ = p.Rd / p.cp
-    c = cf[kct]
-    zct = g.zf[kct+1]
-    wstar = cbrt(p.g * ΔF * zct / (st.rho[kct] * c.cpm * c.T))
-    σw = mc.c_wd * wstar
-    sd = c.σ - mc.beta_d * ΔF / (st.rho[kct] * c.T) / σw
-    qt = (st.rv[kct] + st.rc[kct]) / st.rho[kct]
-    qc = st.rc[kct] / st.rho[kct]
-    σ̄ = [x.σ for x in cf]
-    qt̄ = (st.rv .+ st.rc) ./ st.rho
-    qc̄ = st.rc ./ st.rho
-    w2 = σw^2
-    zprev = g.zc[kct]
-    for f in kct:-1:2                                 # face f: bottom of cell f
-        dz = zprev - g.zf[f]
-        ε = mc.c_ent / (zct - g.zf[f]) + mc.ent0
-        sd = (sd + ε * dz * σ̄[f]) / (1 + ε * dz)
-        qt = (qt + ε * dz * qt̄[f]) / (1 + ε * dz)
-        qc = (qc + ε * dz * qc̄[f]) / (1 + ε * dz)
-        pf = 0.5 * (pr[f-1] + pr[f])
-        T = T_of_sigma(p, mc, sd, 1 - qt, qt - qc, qc, pf)
-        r = plume_condense(p, mc, T, qt, qc, pf, dz / sqrt(w2))
-        qc, T = r.qc, r.T
-        sd = sigma_p(p, mc, T, 1 - qt, r.qv, qc, pf)
-        θρd = T * ((1 - qt) * p.Rd + r.qv * mc.Rv) / p.Rd * (p.p00 / pf)^κ
-        θρf = 0.5 * (st.theta[f-1] + st.theta[f])
-        B = p.g * (θρd - θρf) / θρf
-        w2 = (w2 - 2 * dz * mc.a_b * B) / (1 + 2 * mc.b_w * ε * dz)
-        w2 <= 0 && break
-        wd[f] = sqrt(w2)
-        M[f] = -zface_density(g, st.rho, f) * mc.a_d * wd[f]
-        σd[f], qtd[f], qcd[f] = sd, qt, qc
-        zprev = g.zf[f]
-    end
-    return (; M, σd, qtd, qcd, wd, ΔF)
-end
-
-# ------------------------------------------------------------------------------------------
-# EDMF updraft
-# ------------------------------------------------------------------------------------------
 """Specific entropy at pressure p and mass fractions (q_d, q_v, q_c) (σ = s/ρ of the cells)."""
 function sigma_p(p::Params, mc::MoistCase, T, qd, qv, qc, pr)
     Rm = qd * p.Rd + qv * mc.Rv
@@ -603,41 +557,159 @@ function T_of_sigma(p::Params, mc::MoistCase, σ, qd, qv, qc, pr)
     return mc.T0 * exp((σ - sigma_p(p, mc, mc.T0, qd, qv, qc, pr)) / cpm)
 end
 
+"""Specific enthalpy `h = q_d c_pd (T-T0) + q_v (L0 + c_pv (T-T0)) + q_c c_l (T-T0)` (h = (E + p)/ρ)."""
+@inline h_of_T(p::Params, mc::MoistCase, T, qv, qc) =
+    (1 - qv - qc) * p.cp * (T - mc.T0) + qv * (mc.L0 + mc.cpv * (T - mc.T0)) + qc * mc.cl * (T - mc.T0)
+
+"""Temperature of the specific enthalpy h (h is linear in T)."""
+@inline T_of_h(p::Params, mc::MoistCase, h, qv, qc) =
+    mc.T0 + (h - qv * mc.L0) / ((1 - qv - qc) * p.cp + qv * mc.cpv + qc * mc.cl)
+
+"""Specific enthalpy of the parcel (σ, q_v, q_c) brought adiabatically to the pressure p."""
+h_parcel(p::Params, mc::MoistCase, σ, qv, qc, pr) =
+    h_of_T(p, mc, T_of_sigma(p, mc, σ, 1 - qv - qc, qv, qc, pr), qv, qc)
+
 """
-Fischer–Burmeister condensation of an updraft parcel over the rise time `dtp` at constant pressure
-and enthalpy (backward Euler, as [`condense`](@ref)). Returns `(qv, qc, T)`.
+Fischer–Burmeister condensation of a plume parcel over the time `dtp` at constant pressure and
+enthalpy (backward Euler, as [`condense`](@ref)). Returns `(qv, qc, T)`.
 """
 function plume_condense(p::Params, mc::MoistCase, T, qt, qc, pr, dtp)
     qd = 1 - qt
-    hT(T, qv, qc) = qd * p.cp * (T - mc.T0) + qv * (mc.L0 + mc.cpv * (T - mc.T0)) + qc * mc.cl * (T - mc.T0)
-    h = hT(T, qt - qc, qc)
-    Tof(qv, qc) = mc.T0 + (h - qv * mc.L0) / (qd * p.cp + qv * mc.cpv + qc * mc.cl)
+    h = h_of_T(p, mc, T, qt - qc, qc)
     function R(c)
         qv = qt - c
-        Tc = Tof(qv, c)
+        Tc = T_of_h(p, mc, h, qv, c)
         qvs = esat(mc, Tc) * (qd * p.Rd + qv * mc.Rv) / (mc.Rv * pr)
         return c - qc + dtp / mc.tau_c * fb(qvs - qv, c)
     end
     c = fbsolve(R, qt)
-    return (qv = qt - c, qc = c, T = Tof(qt - c, c))
+    return (qv = qt - c, qc = c, T = T_of_h(p, mc, h, qt - c, c))
 end
 
 """
-    updraft(p, mc, g, st, cf, pr, ustar, Bs, wσ0, wq0) -> (; M, σu, qtu, qcu, wu, zi)
+One layer of a plume at the face pressure `pf`: the inflow `Min` of the state `(σ, qv, qc)` entrains
+`E` of the environment `(σe, qve, qce)`; isobaric mixing (enthalpy and water linear), condensation over
+`dtp` at constant h and p, and the velocity update `w² → (w² + 2 dz a_b B)/(1 + 2 b_w ε dz)` with
+`B = g (θ_ρ - θ̄_ρ)/θ̄_ρ` (sign `sgn = +1` updraft, `-1` downdraft).
+"""
+function plume_layer(p::Params, mc::MoistCase, Min, σ, qv, qc, E, σe, qve, qce, pf, dz, w2, ε, θρf, sgn)
+    Mt = Min + E
+    h = (Min * h_parcel(p, mc, σ, qv, qc, pf) + E * h_parcel(p, mc, σe, qve, qce, pf)) / Mt
+    qvm = (Min * qv + E * qve) / Mt
+    qcm = (Min * qc + E * qce) / Mt
+    qt = qvm + qcm
+    r = plume_condense(p, mc, T_of_h(p, mc, h, qvm, qcm), qt, qcm, pf, dz / sqrt(w2))
+    σn = sigma_p(p, mc, r.T, 1 - qt, r.qv, r.qc, pf)
+    θρ = r.T * ((1 - qt) * p.Rd + r.qv * mc.Rv) / p.Rd * (p.p00 / pf)^(p.Rd / p.cp)
+    B = p.g * (θρ - θρf) / θρf
+    w2n = (w2 + sgn * 2 * dz * mc.a_b * B) / (1 + 2 * mc.b_w * ε * dz)
+    return (; σ = σn, qv = r.qv, qc = r.qc, w2 = w2n)
+end
 
-Diagnostic steady entraining plume of EDMF (Siebesma et al. 2007) on the faces 2 … nz, started at the
-first level with the excess `β <w'φ'>_0/σ_w` of σ and q_t, `σ_w = 1.3 (u*³ + 0.6 w*³ z₁/z_i)^(1/3)
-(1 - z₁/z_i)^(1/2)`, `w_u(z₁) = σ_w`. Entrainment of the grid mean, `ε = c_ent/z + ent0`;
-Fischer–Burmeister condensation over the rise time `Δz/w_u`; `d(w_u²/2)/dz = a_b B - b_w ε w_u²` with
-the buoyancy of the density potential temperature against the grid mean; constant area and mass flux
-`M = ρ_f a_u w_u` while the updraft is dry, net detrainment `∂z ln M = -det_c` once it is cloudy
-(area `M/(ρ_f w_u)`, at most `a_u`). No updraft for `B_s ≤ 0`. `z_i` is the first face where θ_ρ exceeds θ_ρ of the
-first level.
+"""Empty plume: face mass fluxes and states, layer exchanges (entrainment, detrainment, detrained state)."""
+function empty_plume(nz)
+    z() = zeros(nz + 1)
+    c() = zeros(nz)
+    return (M = z(), σf = z(), qtf = z(), qcf = z(), wf = z(), af = z(),
+            ent = c(), det = c(), σx = c(), qvx = c(), qcx = c())
+end
+
+# ------------------------------------------------------------------------------------------
+# EDMF cloud-top downdraft
+# ------------------------------------------------------------------------------------------
+"""
+    downdraft(p, mc, g, st, cf, pr) -> (; M, σd, qtd, qcd, wd, ΔF, ent, det, σx, qvx, qcx, src)
+
+Diagnostic steady downdraft from the cloudy cell of the strongest radiative cooling (the cloud top),
+driven by `ΔF = F(z_ct) - min F` over the cloud below (net upward flux of `mc.radiation`). Velocity scale
+`w*_d = (g ΔF z_ct/(ρ c_p T))^(1/3)`; it starts in the cloud-top cell with `w_d = σ_w,d = c_wd w*_d`,
+the mass flux `ρ a_d σ_w,d`, the deficit `σ_d - σ̄ = -β_d ΔF/(ρ T σ_w,d)` (taken from the radiative
+cooling of the cell) and the q_t, q_c of the cell. Descent as a chain of layer exchanges
+([`plume_layer`](@ref)): entrainment `ε = c_ent/(z_ct - z) + ent0` (the mass flux grows at most by the
+entrained mass, the area then stays below `a_d`), evaporation at constant h and p, `-∂z(w_d²/2) = -a_b B - b_w ε w_d²`, mass flux
+`M = -ρ_f a_d w_d` (at most inflow plus entrainment), detrainment of the rest; at the end or at the
+first face all remaining mass detrains. `M < 0` at the faces. None without `mc.downdraft`, radiation
+or a cooled cloud top.
+"""
+function downdraft(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr)
+    nz = g.nz
+    pl = empty_plume(nz)
+    none = (; M = pl.M, σd = pl.σf, qtd = pl.qtf, qcd = pl.qcf, wd = pl.wf, ΔF = 0.0,
+            pl.ent, pl.det, pl.σx, pl.qvx, pl.qcx, src = (i = 1, M0 = 0.0, σ = 0.0, qv = 0.0, qc = 0.0))
+    (mc.downdraft && mc.radiation !== nothing) || return none
+    cloudy(i) = st.rc[i] / st.rho[i] > 1e-6
+    any(cloudy, 1:nz) || return none
+    F = mc.radiation(p, mc, g, st)
+    # start in the cloudy cell of the strongest radiative cooling (not a thin detrained layer above)
+    kct = argmax(i -> cloudy(i) ? F[i+1] - F[i] : -Inf, 1:nz)
+    kcb = kct
+    while kcb > 1 && cloudy(kcb - 1)
+        kcb -= 1
+    end
+    ΔF = F[kct+1] - minimum(F[kcb:kct+1])
+    (ΔF > 0 && kct > 1) || return none
+    c = cf[kct]
+    zct = g.zf[kct+1]
+    wstar = cbrt(p.g * ΔF * zct / (st.rho[kct] * c.cpm * c.T))
+    σw = mc.c_wd * wstar
+    σ̄ = [x.σ for x in cf]
+    qv̄ = st.rv ./ st.rho
+    qc̄ = st.rc ./ st.rho
+    σ = c.σ - mc.beta_d * ΔF / (st.rho[kct] * c.T) / σw
+    qv, qc = qv̄[kct], qc̄[kct]
+    Min = st.rho[kct] * mc.a_d * σw
+    src = (i = kct, M0 = Min, σ = σ, qv = qv, qc = qc)
+    w2 = σw^2
+    zprev = g.zc[kct]
+    M, ent, det = pl.M, pl.ent, pl.det
+    for f in kct:-1:2                                 # face f: bottom of cell f
+        dz = zprev - g.zf[f]
+        ε = mc.c_ent / (zct - g.zf[f]) + mc.ent0
+        pf = 0.5 * (pr[f-1] + pr[f])
+        θρf = 0.5 * (st.theta[f-1] + st.theta[f])
+        ρf = zface_density(g, st.rho, f)
+        E = Min * ε * dz
+        s = plume_layer(p, mc, Min, σ, qv, qc, E, σ̄[f], qv̄[f], qc̄[f], pf, dz, w2, ε, θρf, -1)
+        ent[f] += E
+        Mout = s.w2 > 0 ? min(ρf * mc.a_d * sqrt(s.w2), Min + E) : 0.0
+        det[f] += Min + E - Mout
+        pl.σx[f], pl.qvx[f], pl.qcx[f] = s.σ, s.qv, s.qc
+        Mout > 0 || (Min = 0.0; break)
+        pl.wf[f] = sqrt(s.w2)
+        M[f] = -Mout
+        pl.af[f] = Mout / (ρf * pl.wf[f])
+        pl.σf[f], pl.qtf[f], pl.qcf[f] = s.σ, s.qv + s.qc, s.qc
+        σ, qv, qc, w2, Min = s.σ, s.qv, s.qc, s.w2, Mout
+        zprev = g.zf[f]
+    end
+    if Min > 0                                        # reached the first cell: all of it detrains there
+        det[1] += Min
+        pl.σx[1], pl.qvx[1], pl.qcx[1] = σ, qv, qc
+    end
+    return (; M, σd = pl.σf, qtd = pl.qtf, qcd = pl.qcf, wd = pl.wf, ΔF, ent, det, pl.σx, pl.qvx, pl.qcx, src)
+end
+
+# ------------------------------------------------------------------------------------------
+# EDMF updraft
+# ------------------------------------------------------------------------------------------
+"""
+    updraft(p, mc, g, st, cf, pr, ustar, Bs, wσ0, wq0) -> (; M, σu, qtu, qcu, wu, zi, au, ent, det, σx, qvx, qcx, src)
+
+Diagnostic steady entraining plume of EDMF (Siebesma et al. 2007) as a chain of layer exchanges
+([`plume_layer`](@ref)). It starts at the first level with the excess `β <w'φ'>_0/σ_w` of σ and q_t
+(taken from the surface flux into the first cell), `σ_w = 1.3 (u*³ + 0.6 w*³ z₁/z_i)^(1/3)
+(1 - z₁/z_i)^(1/2)`, `w_u(z₁) = σ_w` and the mass flux `ρ₁ a_u σ_w`. Entrainment of the grid mean,
+`ε = c_ent/z + ent0` (the mass flux grows at most by the entrained mass, the area then stays
+below `a_u`), isobaric mixing, Fischer–Burmeister
+condensation over the rise time `Δz/w_u` at constant h and p, `d(w_u²/2)/dz = a_b B - b_w ε w_u²`;
+mass flux `M = ρ_f a_u w_u` while dry, `∂z ln M = -det_c` once cloudy (area `M/(ρ_f w_u)`, at most
+`a_u`), at most inflow plus entrainment; the rest detrains. Where `w_u² ≤ 0` or at the top all
+remaining mass detrains. No updraft for `B_s ≤ 0`. `z_i` is the first face where θ_ρ exceeds θ_ρ of
+the first level.
 """
 function updraft(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr, ustar, Bs, wσ0, wq0)
     nz = g.nz
-    M = zeros(nz + 1); σu = zeros(nz + 1); qtu = zeros(nz + 1); qcu = zeros(nz + 1); wu = zeros(nz + 1)
-    au = zeros(nz + 1)
+    pl = empty_plume(nz)
     zi = g.zf[end]
     for f in 2:nz
         if 0.5 * (st.theta[f-1] + st.theta[f]) > st.theta[1]
@@ -646,46 +718,153 @@ function updraft(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr, ustar,
         end
     end
     zi = max(zi, 100.0)
-    (!mc.edmf || Bs <= 0) && return (; M, σu, qtu, qcu, wu, zi, au)
-    κ = p.Rd / p.cp
+    out(src) = (; M = pl.M, σu = pl.σf, qtu = pl.qtf, qcu = pl.qcf, wu = pl.wf, zi, au = pl.af,
+                pl.ent, pl.det, pl.σx, pl.qvx, pl.qcx, src)
+    (!mc.edmf || Bs <= 0) && return out((i = 1, M0 = 0.0, σ = 0.0, qv = 0.0, qc = 0.0))
     z1 = g.zc[1]
     wstar = cbrt(Bs * zi)
     σw = 1.3 * cbrt(ustar^3 + 0.6 * wstar^3 * z1 / zi) * sqrt(max(1 - z1 / zi, 0.05))
     σ̄ = [c.σ for c in cf]
-    qt̄ = (st.rv .+ st.rc) ./ st.rho
+    qv̄ = st.rv ./ st.rho
     qc̄ = st.rc ./ st.rho
-    su = σ̄[1] + mc.beta_u * wσ0 / σw
-    qt = qt̄[1] + mc.beta_u * wq0 / σw
+    σ = σ̄[1] + mc.beta_u * wσ0 / σw
     qc = qc̄[1]
+    qv = qv̄[1] + mc.beta_u * wq0 / σw
+    Min = st.rho[1] * mc.a_u * σw
+    src = (i = 1, M0 = Min, σ = σ, qv = qv, qc = qc)
     w2 = σw^2
     zprev = z1
-    for f in 2:nz
+    M, ent, det = pl.M, pl.ent, pl.det
+    for f in 2:nz                                     # face f: top of cell i = f - 1
         i = f - 1
         dz = g.zf[f] - zprev
         ε = mc.c_ent / g.zf[f] + mc.ent0
-        su = (su + ε * dz * σ̄[i]) / (1 + ε * dz)
-        qt = (qt + ε * dz * qt̄[i]) / (1 + ε * dz)
-        qc = (qc + ε * dz * qc̄[i]) / (1 + ε * dz)
         pf = 0.5 * (pr[f-1] + pr[f])
-        T = T_of_sigma(p, mc, su, 1 - qt, qt - qc, qc, pf)
-        r = plume_condense(p, mc, T, qt, qc, pf, dz / sqrt(w2))
-        qc, T = r.qc, r.T
-        su = sigma_p(p, mc, T, 1 - qt, r.qv, qc, pf)
-        θρu = T * ((1 - qt) * p.Rd + r.qv * mc.Rv) / p.Rd * (p.p00 / pf)^κ
         θρf = 0.5 * (st.theta[f-1] + st.theta[f])
-        B = p.g * (θρu - θρf) / θρf
-        w2 = (w2 + 2 * dz * mc.a_b * B) / (1 + 2 * mc.b_w * ε * dz)
-        w2 <= 0 && break
-        wu[f] = sqrt(w2)
         ρf = zface_density(g, st.rho, f)
-        Mdry = ρf * mc.a_u * wu[f]
-        M[f] = (qc > 1e-6 && M[f-1] > 0) ? min(M[f-1] * exp(-mc.det_c * dz), Mdry) : Mdry
-        au[f] = M[f] / (ρf * wu[f])
-        σu[f], qtu[f], qcu[f] = su, qt, qc
+        E = Min * ε * dz
+        s = plume_layer(p, mc, Min, σ, qv, qc, E, σ̄[i], qv̄[i], qc̄[i], pf, dz, w2, ε, θρf, 1)
+        ent[i] += E
+        Mout = 0.0
+        if s.w2 > 0
+            Mdry = ρf * mc.a_u * sqrt(s.w2)
+            Mout = (s.qc > 1e-6 && f > 2) ? min(Min * exp(-mc.det_c * dz), Mdry) : Mdry
+            Mout = min(Mout, Min + E)
+        end
+        det[i] += Min + E - Mout
+        pl.σx[i], pl.qvx[i], pl.qcx[i] = s.σ, s.qv, s.qc
+        Mout > 0 || (Min = 0.0; break)
+        pl.wf[f] = sqrt(s.w2)
+        M[f] = Mout
+        pl.af[f] = Mout / (ρf * pl.wf[f])
+        pl.σf[f], pl.qtf[f], pl.qcf[f] = s.σ, s.qv + s.qc, s.qc
+        σ, qv, qc, w2, Min = s.σ, s.qv, s.qc, s.w2, Mout
         zprev = g.zf[f]
     end
-    return (; M, σu, qtu, qcu, wu, zi, au)
+    if Min > 0                                        # reached the top cell: all of it detrains there
+        det[nz] += Min
+        pl.σx[nz], pl.qvx[nz], pl.qcx[nz] = σ, qv, qc
+    end
+    return out(src)
 end
+
+"""
+    mf_exchange(p, mc, g, st, cf, pr, up, dn) -> (; dH, dqv, dqc, Pb, Fh, nu)
+
+Tendencies of the plume exchanges (GENERIC form, see above) per unit area: enthalpy `dH[i]` [W/m²]
+and water `dqv`, `dqc` [kg/(m² s)] of the cells (fixed ρ: water against dry air), with every parcel
+brought adiabatically to the cell pressure and mixed there; the start parcels take their excess
+(updraft) or deficit (downdraft) from the cell they leave. `Fh` is the net enthalpy flux of the
+plume and of the compensating environment at the faces (at the face pressure), and
+`P_b m = -(dH + δFh)` the TKE source of the cells: the work of the adiabatic displacements, so that
+the energy is exact. `nu = max Δt (inflow)/m` (≤ 1 keeps the cells convex mixtures).
+"""
+function mf_exchange(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr, up, dn)
+    nz = g.nz
+    m = st.rho .* g.dz
+    σ̄ = [c.σ for c in cf]
+    qv̄ = st.rv ./ st.rho
+    qc̄ = st.rc ./ st.rho
+    hown = [h_of_T(p, mc, cf[i].T, qv̄[i], qc̄[i]) for i in 1:nz]
+    dH = zeros(nz); dqv = zeros(nz); dqc = zeros(nz); inflow = zeros(nz)
+    function into!(i, r, σ, qv, qc)                   # parcel (σ, q) replaces the mass r of cell i
+        r > 0 || return
+        dH[i] += r * (h_parcel(p, mc, σ, qv, qc, pr[i]) - hown[i])
+        dqv[i] += r * (qv - qv̄[i])
+        dqc[i] += r * (qc - qc̄[i])
+        inflow[i] += r
+    end
+    function start!(s)                                # the start parcel leaves with its excess
+        s.M0 > 0 || return
+        dH[s.i] -= s.M0 * (h_parcel(p, mc, s.σ, s.qv, s.qc, pr[s.i]) - hown[s.i])
+        dqv[s.i] -= s.M0 * (s.qv - qv̄[s.i])
+        dqc[s.i] -= s.M0 * (s.qc - qc̄[s.i])
+    end
+    for P in (up, dn)
+        for i in 1:nz
+            into!(i, P.det[i], P.σx[i], P.qvx[i], P.qcx[i])
+        end
+        start!(P.src)
+    end
+    Fh = zeros(nz + 1)
+    for f in 2:nz
+        pf = 0.5 * (pr[f-1] + pr[f])
+        if up.M[f] > 0                                # compensating subsidence: cell f into cell f - 1
+            into!(f - 1, up.M[f], σ̄[f], qv̄[f], qc̄[f])
+            qvu = up.qtu[f] - up.qcu[f]
+            Fh[f] += up.M[f] * (h_parcel(p, mc, up.σu[f], qvu, up.qcu[f], pf) - h_parcel(p, mc, σ̄[f], qv̄[f], qc̄[f], pf))
+        end
+        if dn.M[f] < 0                                # compensating ascent: cell f - 1 into cell f
+            Md = -dn.M[f]
+            into!(f, Md, σ̄[f-1], qv̄[f-1], qc̄[f-1])
+            qvd = dn.qtd[f] - dn.qcd[f]
+            Fh[f] += Md * (h_parcel(p, mc, σ̄[f-1], qv̄[f-1], qc̄[f-1], pf) - h_parcel(p, mc, dn.σd[f], qvd, dn.qcd[f], pf))
+        end
+    end
+    Pb = [-(dH[i] + Fh[i+1] - Fh[i]) / m[i] for i in 1:nz]
+    nu = maximum(p.dt * inflow[i] / m[i] for i in 1:nz)
+    return (; dH, dqv, dqc, Pb, Fh, nu)
+end
+
+"""
+    mf_flux_form(p, mc, g, st, cf, pr, up, dn) -> (; dH, dqv, dqc, Pb, Fh, nu)
+
+The earlier flux form of the mass flux, for comparison: face fluxes `M(σ_u - σ̄)`, `M(q_t,u - q̄_t)` (water
+as vapour, environment upwind) added to the local GENERIC mixing with the face-mean `T`, `Δμ`, `υ`.
+Energy-exact, but its entropy production is not controlled (counter-gradient fluxes).
+"""
+function mf_flux_form(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr, up, dn)
+    nz = g.nz
+    m = st.rho .* g.dz
+    σ̄ = [c.σ for c in cf]
+    qt̄ = (st.rv .+ st.rc) ./ st.rho
+    Fσ = zeros(nz + 1); Fq = zeros(nz + 1)
+    for f in 2:nz
+        if up.M[f] > 0
+            Fσ[f] += up.M[f] * (up.σu[f] - σ̄[f])
+            Fq[f] += up.M[f] * (up.qtu[f] - qt̄[f])
+        end
+        if dn.M[f] < 0
+            Fσ[f] += dn.M[f] * (dn.σd[f] - σ̄[f-1])
+            Fq[f] += dn.M[f] * (dn.qtd[f] - qt̄[f-1])
+        end
+    end
+    Jh = zeros(nz + 1); Wk = zeros(nz + 1)
+    for f in 2:nz
+        a, b = cf[f-1], cf[f]
+        Jh[f] = 0.5 * (a.T + b.T) * Fσ[f] + 0.5 * (a.Δμv + b.Δμv) * Fq[f]
+        Wk[f] = (0.5 * (a.υσ + b.υσ) * Fσ[f] + 0.5 * (a.υv + b.υv) * Fq[f]) * (pr[f] - pr[f-1])
+    end
+    wk = [0.5 * Wk[i] + 0.5 * Wk[i+1] for i in 1:nz]
+    dH = [Jh[i] - Jh[i+1] + wk[i] for i in 1:nz]
+    dqv = [Fq[i] - Fq[i+1] for i in 1:nz]
+    return (; dH, dqv, dqc = zeros(nz), Pb = -wk ./ m, Fh = Jh, nu = maximum(p.dt * abs(Fq[f]) for f in 1:nz+1) )
+end
+
+"""Column entropy `Σ Δz s` [J/(K m²)] of the moist column."""
+column_entropy(p::Params, mc::MoistCase, g::ZGrid, st::MZState) =
+    sum(g.dz[i] * entropy_density(p, mc, temperature(p, mc, st.rho[i] - st.rv[i] - st.rc[i], st.rv[i], st.rc[i], st.E[i]),
+                                  st.rho[i] - st.rv[i] - st.rc[i], st.rv[i], st.rc[i]) for i in eachindex(st.rho))
 
 """
     mirreversible!(p, mc, g, st) -> diagnostics
@@ -756,34 +935,21 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     end
     Ps ./= m
 
-    # GENERIC mixing of σ, q_v, q_c with one diffusivity
+    # plumes of the start state
+    up = updraft(p, mc, g, st, cf, pr, ustar, p.g * vd0, Jσ0 / rho_s, Es / rho_s)
+    dn = downdraft(p, mc, g, st, cf, pr)
+    mf = mc.mf_form === :flux ? mf_flux_form(p, mc, g, st, cf, pr, up, dn) : mf_exchange(p, mc, g, st, cf, pr, up, dn)
+    S0 = column_entropy(p, mc, g, st)
+
+    # GENERIC mixing of σ, q_v, q_c with one diffusivity (eddy diffusion)
     Dh = conductance(p, g, st, c.Kh)
     σ = [cf[i].σ for i in 1:nz]
     qv = st.rv ./ st.rho
     qc = st.rc ./ st.rho
     σ0, qv0, qc0 = copy(σ), copy(qv), copy(qc)
-    # mass-flux part: explicit fluxes M(σ_u - σ̄) and M(q_t,u - q̄_t), σ̄, q̄_t of the cell above the
-    # face (upwind for the compensating subsidence); the water as vapour (the
-    # updraft condensate forms again in the receiving cells by the relaxation)
-    up = updraft(p, mc, g, st, cf, pr, ustar, p.g * vd0, Jσ0 / rho_s, Es / rho_s)
-    Fσm = zeros(nz + 1)
-    Fqm = zeros(nz + 1)
-    for f in 2:nz
-        up.M[f] > 0 || continue
-        Fσm[f] = up.M[f] * (up.σu[f] - σ[f])           # upwind for the compensating subsidence
-        Fqm[f] = up.M[f] * (up.qtu[f] - qv[f] - qc[f])
-    end
-    # cloud-top downdraft (M < 0): environment of the cell below the face (compensating ascent)
-    dn = downdraft(p, mc, g, st, cf, pr)
-    for f in 2:nz
-        dn.M[f] < 0 || continue
-        Fσm[f] += dn.M[f] * (dn.σd[f] - σ[f-1])
-        Fqm[f] += dn.M[f] * (dn.qtd[f] - qv[f-1] - qc[f-1])
-    end
-    Sσ = [(Fσm[i] - Fσm[i+1]) / m[i] for i in 1:nz]
-    Sq = [(Fqm[i] - Fqm[i+1]) / m[i] for i in 1:nz]
-    Jσ0 = diffusion_step!(σ, m, Dh, Jσ0, Sσ, dt; w)
-    diffusion_step!(qv, m, Dh, Es, Sq, dt; w)
+    Ssfc = Jσ0 * dt
+    diffusion_step!(σ, m, Dh, Jσ0, zero_src, dt; w)
+    diffusion_step!(qv, m, Dh, Es, zero_src, dt; w)
     diffusion_step!(qc, m, Dh, 0.0, zero_src, dt; w)
     flux(φ, φ0, f) = -Dh[f] * ((w * φ[f] + (1 - w) * φ0[f]) - (w * φ[f-1] + (1 - w) * φ0[f-1]))
     Jh = zeros(nz + 1)
@@ -794,7 +960,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     Fq[1] = Es
     for f in 2:nz
         a, b = cf[f-1], cf[f]
-        Js, jv, jc = flux(σ, σ0, f) + Fσm[f], flux(qv, qv0, f) + Fqm[f], flux(qc, qc0, f)
+        Js, jv, jc = flux(σ, σ0, f), flux(qv, qv0, f), flux(qc, qc0, f)
         Jh[f] = 0.5 * (a.T + b.T) * Js + 0.5 * (a.Δμv + b.Δμv) * jv + 0.5 * (a.Δμc + b.Δμc) * jc
         vd = 0.5 * (a.υσ + b.υσ) * Js + 0.5 * (a.υv + b.υv) * jv + 0.5 * (a.υc + b.υc) * jc
         Wk[f] = vd * (pr[f] - pr[f-1])
@@ -808,6 +974,15 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         st.rv[i] = st.rho[i] * qv[i]
         st.rc[i] = st.rho[i] * qc[i]
     end
+    S_ed = column_entropy(p, mc, g, st)
+    # mass-flux part: the plume exchanges of the start state (explicit), buoyancy work to the TKE
+    for i in 1:nz
+        st.E[i] += dt * mf.dH[i] / g.dz[i]
+        st.rv[i] += dt * mf.dqv[i] / g.dz[i]
+        st.rc[i] += dt * mf.dqc[i] / g.dz[i]
+        Pb[i] += mf.Pb[i]
+    end
+    S_mf = column_entropy(p, mc, g, st)
     set_theta!(p, mc, st)
 
     # dissipation rate and TKE (as the dry columns)
@@ -838,6 +1013,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         st.eps .= eps
     end
     st.E .+= st.rho .* eps .* dt                       # dissipative heating at constant volume
+    S_diss = column_entropy(p, mc, g, st)
 
     # large-scale forcing (external energy Fext)
     IE0 = sum(g.dz .* st.E)
@@ -880,6 +1056,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     end
     Fext = sum(g.dz .* st.E) - IE0
     Fw = sum(g.dz .* (st.rv .+ st.rc)) - Wt0
+    S_ext = column_entropy(p, mc, g, st)
 
     # condensation (implicit Fischer–Burmeister relaxation at constant E)
     cond = 0.0
@@ -889,6 +1066,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         st.rv[i], st.rc[i] = r.ρv, r.ρc
     end
     set_theta!(p, mc, st)
+    S_c = column_entropy(p, mc, g, st)
 
     clip = 0.0
     for i in 1:nz
@@ -897,7 +1075,11 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         st.k[i] = kn
     end
     tau0 = hypot(Fu, Fv) / rho_s
-    return (; ustar, tau0, c, Ps, Pb, eps, clip, Q = Jh0 * dt, Qw = Es * dt, Fext, Fw, cond, Fq, ps, up, dn)
+    # entropy budget of the step [J/(K m²)]: surface input, productions of the eddy diffusion, the mass
+    # flux, the dissipation and the condensation, and the change by the external forcing
+    ent = (Ssfc = Ssfc, Pi_ed = S_ed - S0 - Ssfc, Pi_mf = S_mf - S_ed, Pi_diss = S_diss - S_mf,
+           Sext = S_ext - S_diss, Pi_cond = S_c - S_ext)
+    return (; ustar, tau0, c, Ps, Pb, eps, clip, Q = Jh0 * dt, Qw = Es * dt, Fext, Fw, cond, Fq, ps, up, dn, mf, ent)
 end
 
 """Exact Coriolis rotation of the ageostrophic wind about the geostrophic profile of the case."""
@@ -923,13 +1105,15 @@ function mzstep!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     k0 = ke()
     mcoriolis!(mc, g, st, 0.5 * p.dt)
     W = ke() - k0
+    Sa = column_entropy(p, mc, g, st)
     dd = mdynamics!(p, mc, g, st)
+    Sdyn = column_entropy(p, mc, g, st) - Sa
     d = mirreversible!(p, mc, g, st)
     k1 = ke()
     mcoriolis!(mc, g, st, 0.5 * p.dt)
     W += ke() - k1
     st.t += p.dt
-    return (; d..., dd..., W)
+    return (; d..., dd..., W, Sdyn)
 end
 
 """Liquid-water potential temperature `θ_l = (T - L0 q_c/c_pd)(p00/p)^(R_d/c_pd)` [K]."""
@@ -941,11 +1125,17 @@ function theta_l(p::Params, mc::MoistCase, st::MZState, i)
 end
 
 """
-Cloud fraction of the cells: 1 where the grid-mean q_c > `qmin`, else the updraft area where the
-updraft at a bounding face is cloudy (q_c,u > `qmin`), else 0.
+Cloud fraction of the cells: 1 where the grid mean is cloudy (q_c > `qmin` and saturated, q_v ≥ 0.99 q_vs;
+condensate detrained into unsaturated air evaporates and is not counted), else the updraft area where
+the updraft at a bounding face is cloudy (q_c,u > `qmin`), else 0.
 """
-function cloud_fraction(mc::MoistCase, g::ZGrid, st::MZState, up; qmin = 1e-6)
-    return [st.rc[i] / st.rho[i] > qmin ? 1.0 :
+function cloud_fraction(p::Params, mc::MoistCase, g::ZGrid, st::MZState, up; qmin = 1e-6)
+    function sat(i)
+        ρd = st.rho[i] - st.rv[i] - st.rc[i]
+        T = temperature(p, mc, ρd, st.rv[i], st.rc[i], st.E[i])
+        return st.rv[i] >= 0.99 * esat(mc, T) / (mc.Rv * T)
+    end
+    return [(st.rc[i] / st.rho[i] > qmin && sat(i)) ? 1.0 :
             max(up.qcu[i] > qmin ? up.au[i] : 0.0, up.qcu[i+1] > qmin ? up.au[i+1] : 0.0)
             for i in 1:g.nz]
 end
@@ -976,6 +1166,9 @@ function run_mzscm(p::Params = bomex_params(), mc::MoistCase = bomex(); zf = not
     nhour = round(Int, 3600.0 / p.dt)
     e0 = energy(p, mc, g, st)
     W = Q = Qw = Fw = Fext = clip = Qnum = 0.0
+    en = Dict(k => 0.0 for k in (:Ssfc, :Pi_ed, :Pi_mf, :Pi_diss, :Sext, :Pi_cond, :Sdyn))
+    Pimf_min = Pied_min = Inf
+    S0 = column_entropy(p, mc, g, st)
     ts = NamedTuple[]
     hourly = Dict{Int,MZState}(0 => copy(st))
     d = nothing
@@ -990,11 +1183,17 @@ function run_mzscm(p::Params = bomex_params(), mc::MoistCase = bomex(); zf = not
         Qnum += d.Qnum
         Qw += d.Qw
         Fw += d.Fw
+        for k in (:Ssfc, :Pi_ed, :Pi_mf, :Pi_diss, :Sext, :Pi_cond)
+            en[k] += d.ent[k]
+        end
+        en[:Sdyn] += d.Sdyn
+        Pimf_min = min(Pimf_min, d.ent.Pi_mf)
+        Pied_min = min(Pied_min, d.ent.Pi_ed)
         if n % ndiag == 0 || n == 1
             e = energy(p, mc, g, st)
             zb, zt = cloud_extent(g, st)
             tau = stress(p, g, st, d.c.Km, d.tau0)
-            cfr = cloud_fraction(mc, g, st, d.up)
+            cfr = cloud_fraction(p, mc, g, st, d.up)
             cl = findall(>(0), cfr)
             ztop_u = (f = findlast(>(0), d.up.M); f === nothing ? NaN : g.zf[f])
             push!(ts, (time_h = st.t / 3600, ustar = d.ustar, lwp = sum(g.dz .* st.rc), zbase = zb, ztop = zt,
@@ -1005,7 +1204,10 @@ function run_mzscm(p::Params = bomex_params(), mc::MoistCase = bomex(); zf = not
                        qcmax = maximum(st.rc ./ st.rho), h = bl_depth(g, tau), p_s = d.ps,
                        KE = e.KE, KEw = e.KEw, TKE = e.TKE, IE = e.IE, PE = e.PE, E = e.E, Wt = e.Wt,
                        wmax = d.wmax, iters = d.iters, W = W, Q = Q, Fext = Fext, clip = clip, Qnum = Qnum,
-                       Qw = Qw, res = e.E - e0.E - W - Q - Fext - clip, resw = e.Wt - e0.Wt - Qw - Fw, dM = e.M - e0.M))
+                       Qw = Qw, res = e.E - e0.E - W - Q - Fext - clip, resw = e.Wt - e0.Wt - Qw - Fw, dM = e.M - e0.M,
+                       dS = column_entropy(p, mc, g, st) - S0, Ssfc = en[:Ssfc], Pi_ed = en[:Pi_ed], Pi_mf = en[:Pi_mf],
+                       Pi_diss = en[:Pi_diss], Pi_cond = en[:Pi_cond], Sext = en[:Sext], Sdyn = en[:Sdyn],
+                       Pimf_min = Pimf_min, Pied_min = Pied_min, nu_mf = d.mf.nu))
         end
         if n % nhour == 0
             hr = n ÷ nhour

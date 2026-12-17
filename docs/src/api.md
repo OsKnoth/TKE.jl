@@ -76,6 +76,10 @@ TKE.cloud_extent
 TKE.cloud_fraction
 TKE.updraft_lwp
 TKE.updraft
+TKE.mf_exchange
+TKE.mf_flux_form
+TKE.plume_layer
+TKE.column_entropy
 TKE.plume_condense
 TKE.fbsolve
 TKE.sigma_p
