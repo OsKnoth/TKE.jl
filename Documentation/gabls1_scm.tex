@@ -952,7 +952,7 @@ time $\Delta z/w_u$ at constant pressure and enthalpy; there is no saturation ad
 \item \emph{Vertical velocity} $\partial_z(w_u^2/2) = B - 2\varepsilon w_u^2$, with
 $B = g(\theta_{\rho,u} - \bar\theta_\rho)/\bar\theta_\rho$ against the grid mean; the updraft ends where
 $w_u^2 \le 0$.
-\item \emph{Mass flux} $M = \rho a_u w_u$ with $a_u = 0.07$ while the updraft is dry; once it is cloudy,
+\item \emph{Mass flux} $M = \rho a_u w_u$ with $a_u = 0.065$ while the updraft is dry; once it is cloudy,
 net detrainment $\partial_z\ln M = -\delta_c$, $\delta_c = 2\cdot10^{-3}\,\mathrm{m}^{-1}$ \cite{deRooy2008},
 and the area $M/(\rho w_u)$ is diagnosed.
 \end{itemize}
@@ -1038,8 +1038,11 @@ m_iP_{b,i}^{\rm mf} = -\Big(\frac{\Delta H_i}{\Delta t} + F_{h,i+1/2} - F_{h,i-1
 \end{equation}
 to the TKE, and the energy is exact. Summed, $-\sum M(v_u - v_{\rm env})\,\delta p$, it is the buoyancy work
 of the plume and of the compensating flow; it is positive for a buoyant updraft and for a negatively
-buoyant downdraft. (The plume kinetic energy is diagnostic; its production by buoyancy, its drag and
-its detrainment all end in the TKE.) The exchange is explicit; the cells stay convex mixtures for
+buoyant downdraft. The plume kinetic energy is diagnostic: the work is either passed on to the TKE
+(at the plume edges, by drag and detrainment) or dissipated inside the plume. A fraction $c_{pk}$ of the
+positive local work goes to the TKE and the rest heats the cell ($M_{\rm diss}$ of the plume, entropy
+production $(1 - c_{pk})P^{\rm mf}_{b,+}/T \ge 0$); negative work is always taken from the TKE. Every
+$c_{pk} \in [0, 1]$ is GENERIC-consistent; the default is $c_{pk} = 0.15$ (below). The exchange is explicit; the cells stay convex mixtures for
 $\nu = \max_i\Delta t\sum_kr_k/m_i \le 1$ (BOMEX $\nu \approx 0.01$, DYCOMS $\nu \approx 0.03$).
 
 \paragraph{Downdraft start.} The downdraft starts in the cloudy cell of the strongest radiative
@@ -1066,11 +1069,12 @@ condensation of the detrained water into $\Pi_{\rm cond}$ of the cells.
 \toprule
 run & $\Delta S$ & $S_{\rm sfc}$ & $S_{\rm ext}$ & $\Delta S_{\rm dyn}$ & $\Pi_{\rm ed}$ & $\Pi_{\rm mf}$ & $\Pi_{\rm diss}$ & $\Pi_{\rm cond}$ \\
 \midrule
-BOMEX & 1008 & 11874 & $-11115$ & 0.002 & 76.6 & 78.1 & 67.2 & 27.0 \\
-BOMEX, face flux & 997 & 11871 & $-11118$ & 0.002 & 43.0 & 134.9 & 65.5 & 0.6 \\
-DYCOMS & 2284 & 6664 & $-4576$ & 0.30 & 37.8 & 89.8 & 47.4 & 20.6 \\
-DYCOMS, face flux & 2153 & 6663 & $-4678$ & 0.28 & 29.0 & 84.4 & 50.1 & 4.4 \\
-Soares & 14491 & 14262 & 0 & 0.002 & 55.6 & 8.8 & 165.2 & 0 \\
+BOMEX & 1167 & 11874 & $-10991$ & 0.003 & 50.9 & 126.7 & 64.2 & 41.5 \\
+BOMEX, $c_{pk} = 1$ & 1166 & 11875 & $-10998$ & 0.003 & 70.4 & 112.9 & 66.2 & 39.2 \\
+BOMEX, face flux ($a_u = 0.04$) & 997 & 11871 & $-11118$ & 0.002 & 43.0 & 134.9 & 65.5 & 0.6 \\
+DYCOMS & 2186 & 6662 & $-4636$ & 0.27 & 20.4 & 85.8 & 38.3 & 15.7 \\
+DYCOMS, face flux ($a_u = 0.04$) & 2153 & 6663 & $-4678$ & 0.28 & 29.0 & 84.4 & 50.1 & 4.4 \\
+Soares & 14490 & 14251 & 0 & 0.002 & 43.1 & 74.6 & 121.3 & 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1133,14 +1137,16 @@ steady.}
 run & LWP$_u$ & LWP$_{\rm mean}$ & top & $M_{\max}$ & $\Delta\theta_l$ & $\Delta q_t$ \\
  & [g/m$^2$] & [g/m$^2$] & [m] & [kg/(m$^2$s)] & [K] & [g/kg] \\
 \midrule
-$a_u = 0.04$ (default) & 2.6 & 0.5 & 1636 & 0.027 & $+0.70$ & $-0.29$ \\
-$a_u = 0.03$ & 2.1 & 1.8 & 1618 & 0.021 & & \\
-$a_u = 0.05$ & 3.2 & 0.5 & 1651 & 0.033 & & \\
-$a_u = 0.06$ & 3.7 & 0.5 & 1662 & 0.039 & & \\
-$\delta_c = 10^{-3}$\,m$^{-1}$ & 5.1 & 0.5 & 1698 & 0.026 & & \\
-$\delta_c = 1.5\cdot10^{-3}$\,m$^{-1}$ & 3.5 & 0.4 & 1662 & 0.026 & & \\
-$\beta_u = 0.1$ & 2.5 & 0.6 & 1633 & 0.026 & $+0.70$ & $-0.27$ \\
-$\beta_u = 0.6$ & 2.6 & 0.4 & 1638 & 0.027 & $+0.71$ & $-0.31$ \\
+$a_u = 0.065$, $c_{pk} = 0.15$ (default) & 4.4 & 0.6 & 1664 & 0.043 & $+0.73$ & $-0.34$ \\
+$a_u = 0.065$, $c_{pk} = 1$ & 4.0 & 0.6 & 1667 & 0.042 & $+0.77$ & $-0.41$ \\
+$a_u = 0.07$, $c_{pk} = 0$ & 4.8 & 0.6 & 1669 & 0.047 & & \\
+$a_u = 0.06$, $c_{pk} = 0.1$ & 4.1 & 0.6 & 1660 & 0.040 & & \\
+$a_u = 0.04$, $c_{pk} = 1$ & 2.6 & 0.5 & 1636 & 0.027 & $+0.70$ & $-0.29$ \\
+$a_u = 0.03$, $c_{pk} = 1$ & 2.1 & 1.8 & 1618 & 0.021 & & \\
+$a_u = 0.05$, $c_{pk} = 1$ & 3.2 & 0.5 & 1651 & 0.033 & & \\
+$a_u = 0.04$, $c_{pk} = 1$, $\delta_c = 10^{-3}$\,m$^{-1}$ & 5.1 & 0.5 & 1698 & 0.026 & & \\
+$a_u = 0.04$, $c_{pk} = 1$, $\beta_u = 0.1$ & 2.5 & 0.6 & 1633 & 0.026 & $+0.70$ & $-0.27$ \\
+$a_u = 0.04$, $c_{pk} = 1$, $\beta_u = 0.6$ & 2.6 & 0.4 & 1638 & 0.027 & $+0.71$ & $-0.31$ \\
 face-flux form, $a_u = 0.04$ & 2.9 & 2.2 & 1633 & 0.028 & $+0.60$ & $-0.01$ \\
 \bottomrule
 \end{tabular}
@@ -1148,12 +1154,13 @@ face-flux form, $a_u = 0.04$ & 2.9 & 2.2 & 1633 & 0.028 & $+0.60$ & $-0.01$ \\
 
 With the mass flux as GENERIC exchange (Table~\ref{tab:bomex-x}) the plumes detrain their
 condensate, which evaporates in the unsaturated environment and gives a small grid-mean LWP
-(0.4--0.6\,g/m$^2$); single cells near the detrainment level saturate at times (grid-mean cloud
-fraction 1 in about half of the outputs), but no deck forms; the face-flux form with the same $a_u = 0.04$ saturates the
-environment (cover 1). The updraft LWP grows with $a_u$ and with smaller $\delta_c$; with the default
-$a_u = 0.04$, chosen for DYCOMS (below), it is 2.6\,g/m$^2$, half the LES value. The subcloud layer warms by
+(0.4--0.6\,g/m$^2$) without a deck (with $a_u = 0.04$, $c_{pk} = 1$ single cells near the detrainment level
+saturate at times); the face-flux form with $a_u = 0.04$ saturates the environment (cover 1). The updraft LWP grows with $a_u$ and with smaller $\delta_c$; with all plume work in the TKE
+($c_{pk} = 1$) the $a_u \le 0.045$ that keeps the DYCOMS deck (below) gives only 2.6\,g/m$^2$, half the LES value.
+With the default $c_{pk} = 0.15$, $a_u = 0.065$ the updraft LWP is 4.4\,g/m$^2$ with a cover of 0.05 between
+670 and 1660\,m. The subcloud layer warms by
 0.7\,K and dries by 0.3\,g/kg in 6\,h, independently of the surface excess: $\beta_u$ between 0.1 and 0.6
-changes $\Delta\theta_l$ by 0.01\,K. The bias is not a matter of $\beta_u$; it comes from the entrainment at the
+changes $\Delta\theta_l$ by 0.01\,K. The bias is not a matter of $\beta_u$ (nor of $c_{pk}$); it comes from the entrainment at the
 top of the subcloud layer (eddy diffusion and the compensating subsidence of the plumes).
 
 \subsection{Stratocumulus, convective boundary layer and fog}
@@ -1206,17 +1213,22 @@ the plumes put their buoyancy work into the TKE (the face-flux form gave a sligh
 $P_b^{\rm mf}$ in the cloud layer, with the frozen-composition coefficients of a vapour flux); the
 cloud layer has about 30\,\% more TKE, the inversion is entrained faster, and the deck survives only for
 $a_u \le 0.045$ ($\delta_c = 2\cdot10^{-3}$\,m$^{-1}$; with $\delta_c = 10^{-3}$ already at $a_u = 0.04$ it evaporates).
-The default $a_u = 0.04$ gives LWP 31--39\,g/m$^2$, cloud 560--880\,m, $w_e = 5.0$\,mm/s, $M_u = 0.03$,
-$M_d = -0.12$\,kg/(m$^2$s); with $\Delta z = 20$\,m the deck is thicker (48--63\,g/m$^2$). So in the exchange form
-one updraft parameter set for both cases is a compromise: the BOMEX updraft LWP is half the LES value
-at the $a_u$ that still keeps the DYCOMS deck.
+With all plume work in the TKE ($c_{pk} = 1$) the compromise $a_u = 0.04$ gives LWP 31--39\,g/m$^2$ and
+$w_e = 5.0$\,mm/s, but only half the LES updraft LWP in BOMEX. If most of the plume work is dissipated
+inside the plumes, both cases fit again: a scan over $c_{pk} \in \{0, 0.1, 0.15, 0.25, 0.5\}$ and
+$a_u = 0.05$--$0.1$ gives the window $c_{pk} = 0.1$--$0.15$, $a_u = 0.06$--$0.07$ (BOMEX updraft LWP 4.1--4.7\,g/m$^2$,
+cover 0.05--0.06; DYCOMS LWP 40--53\,g/m$^2$ in hours 2--4, $w_e = 3.2$--$4.1$\,mm/s). With $c_{pk} = 0$ the
+inversion sinks ($w_e < 0$), with $c_{pk} \ge 0.25$ at $a_u = 0.07$ the deck thins or evaporates. The default
+$c_{pk} = 0.15$, $a_u = 0.065$ gives LWP 43--52\,g/m$^2$, cloud 530--860\,m, $w_e = 4.1$\,mm/s, $M_u = 0.04$,
+$M_d = -0.14$\,kg/(m$^2$s); with $\Delta z = 20$\,m the deck is thicker (64--90\,g/m$^2$, $w_e = 3.1$\,mm/s).
 
 \paragraph{Convective boundary layer} of \cite{Soares2004}, the reference case of EDMF (8\,h, 3000\,m,
 $\Delta z = 25$\,m): $\theta = 300$\,K up to 1350\,m and 2\,K/km above, $q_t = 5$\,g/kg decreasing with height,
 $\overline{w'\theta'}_0 = 0.06$\,K\,m/s, $\overline{w'q'}_0 = 2.5\cdot10^{-5}$\,m/s, $u_* = 0.28$\,m/s, no wind.
-The boundary layer grows from 1375 to 2450\,m with and without EDMF. The mixed layer is slightly
+The boundary layer grows from 1375 to about 2400\,m. The mixed layer is slightly
 superadiabatic with eddy diffusion alone ($\partial_z\theta_\rho = -1.9\cdot10^{-4}$\,K/m between 200 and
-800\,m); EDMF ($M_{\max} = 0.05$\,kg/(m$^2$s) at 8\,h) reduces this to $-1.6\cdot10^{-4}$\,K/m. The mixed layer
+800\,m); EDMF ($M_{\max} = 0.08$\,kg/(m$^2$s) at 8\,h) reduces this to $-1.5\cdot10^{-4}$\,K/m, and the
+boundary layer grows somewhat less (to 2375\,m). The mixed layer
 warms by 1.3\,K in 8\,h, against 0.9\,K from the surface flux alone over the mean depth: the
 entrainment ratio is about 0.5 instead of the usual 0.2, so the $k$--$\varepsilon$ column over-entrains
 in convective conditions.
@@ -1248,11 +1260,12 @@ DYCOMS RF01 & eddy diffusion & 47.5 / 54.1 / 60.8 & cloud 490--850\,m, $w_e = 4.
  & up + down, $a_u = 0.1$ & 7.2 / 7.9 / 0 & deck evaporated, $w_e = 5.1$\,mm/s \\
  & up + down, face flux, $a_u = 0.07$ & 52.7 / 48.3 / 51.8 & cloud 530--810\,m, $w_e = 4.1$\,mm/s \\
  & up + down, face flux, $a_u = 0.04$ & 60.1 / 55.9 / 64.5 & cloud 520--850\,m, $w_e = 4.0$\,mm/s \\
- & up + down, exchange (default) & 30.6 / 36.5 / 39.1 & cloud 560--880\,m, $w_e = 5.0$\,mm/s \\
- & default, $\Delta z = 20$\,m, $\Delta t = 10$\,s & 62.5 / 48.4 / 59.0 & cloud 540--860\,m, $w_e = 5.0$\,mm/s \\
- & exchange, $a_u = 0.03$ & 38.2 / 44.8 / 43.6 & $w_e = 4.1$\,mm/s \\
- & exchange, $a_u = 0.05$ & 15.5 / 15.2 / 9.2 & deck evaporating, $w_e = 6.9$\,mm/s \\
-Soares & EDMF & -- & $z_i = 2450$\,m, $\partial_z\theta_\rho = -1.6\cdot10^{-4}$\,K/m \\
+ & exchange, $c_{pk} = 0.15$, $a_u = 0.065$ (default) & 43.4 / 52.4 / 43.2 & cloud 530--860\,m, $w_e = 4.1$\,mm/s \\
+ & default, $\Delta z = 20$\,m, $\Delta t = 10$\,s & 71.7 / 80.6 / 90.3 & cloud 500--840\,m, $w_e = 3.1$\,mm/s \\
+ & exchange, $c_{pk} = 1$, $a_u = 0.065$ & 5.9 / 0.4 / 0.4 & deck evaporated, $w_e = 5.9$\,mm/s \\
+ & exchange, $c_{pk} = 1$, $a_u = 0.04$ & 30.6 / 36.5 / 39.1 & cloud 560--880\,m, $w_e = 5.0$\,mm/s \\
+ & exchange, $c_{pk} = 0$, $a_u = 0.07$ & 40.0 / 51.0 / 55.1 & inversion sinks, $w_e = -1.6$\,mm/s \\
+Soares & EDMF & -- & $z_i = 2375$\,m, $\partial_z\theta_\rho = -1.5\cdot10^{-4}$\,K/m \\
  & eddy diffusion & -- & $z_i = 2425$\,m, $\partial_z\theta_\rho = -1.9\cdot10^{-4}$\,K/m \\
 GABLS1 fog & RH 95\,\% & 32.5 & fog 0--231\,m, $u_* = 0.287$, $h = 203$\,m \\
  & RH 98\,\% & 39.8 & fog 0--231\,m, $u_* = 0.286$, $h = 201$\,m \\

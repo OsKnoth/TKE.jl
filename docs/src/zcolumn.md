@@ -78,7 +78,7 @@ condensation block of the GENERIC note.
 **EDMF** (`MoistCase(edmf = true)`, default of `bomex()`): one diagnostic steady updraft
 (Siebesma et al. 2007), started with the surface excess β⟨w'φ'⟩₀/σ_w and the mass flux ρ₁a_uσ_w,
 entrainment ε = 0.4/z + 10⁻³ m⁻¹, isobaric mixing in enthalpy, Fischer–Burmeister condensation over
-the rise time at constant h and p, ∂z(w_u²/2) = B − 2εw_u², M = ρ a_u w_u (a_u = 0.04) while dry and
+the rise time at constant h and p, ∂z(w_u²/2) = B − 2εw_u², M = ρ a_u w_u (a_u = 0.065) while dry and
 net detrainment ∂z ln M = −δ_c (δ_c = 2·10⁻³ m⁻¹) when cloudy; M grows at most by the entrained mass.
 
 **GENERIC form of the mass flux** (`mf_form = :exchange`, default). The plume is a chain of layer
@@ -86,8 +86,10 @@ exchanges with the cells: each cell receives detrained plume air (with its conde
 neighbour cell moved by the compensating flow, and gives away the same mass. Parcels move
 adiabatically and mix with the cell at its pressure with exact enthalpies. Since h(σ, q; p) is convex,
 every cell ends at least at the linear mix of σ: the exchange produces entropy (Π_mf ≥ 0 in every step).
-The enthalpy change of the adiabatic displacements is the buoyancy work of the plumes; it goes to the
-TKE, so the energy is exact. The earlier face-flux form (`mf_form = :flux`: M(σ_u − σ̄) added to the
+The enthalpy change of the adiabatic displacements is the buoyancy work of the plumes; the fraction
+`c_pk` (default 0.15) of the positive work goes to the TKE, the rest is dissipated in the plumes and heats
+the cells (negative work is taken from the TKE), so the energy is exact and the dissipation produces
+entropy. The earlier face-flux form (`mf_form = :flux`: M(σ_u − σ̄) added to the
 local mixing with face-mean T, Δμ) is energy-exact too, but its entropy production has no sign and its
 buoyancy work is slightly negative in a cloud layer.
 
@@ -110,23 +112,23 @@ BOMEX, hours 3–6 (energy, water and mass conserved to round-off):
 
 | run | LWP updraft | LWP mean | cloud top [m] | M_max [kg/(m²s)] | subcloud Δθ_l, Δq_t (6 h) |
 |---|---|---|---|---|---|
-| exchange, a_u = 0.04 (default) | 2.6 g/m² | 0.5 g/m² | 1636 | 0.027 | +0.70 K, −0.29 g/kg |
-| exchange, a_u = 0.06 | 3.7 g/m² | 0.5 g/m² | 1662 | 0.039 | |
-| exchange, δ_c = 10⁻³ m⁻¹ | 5.1 g/m² | 0.5 g/m² | 1698 | 0.026 | |
+| exchange, a_u = 0.065, c_pk = 0.15 (default) | 4.4 g/m² | 0.6 g/m² | 1664 | 0.043 | +0.73 K, −0.34 g/kg |
+| exchange, a_u = 0.065, c_pk = 1 | 4.0 g/m² | 0.6 g/m² | 1667 | 0.042 | +0.77 K, −0.41 g/kg |
+| exchange, a_u = 0.04, c_pk = 1 | 2.6 g/m² | 0.5 g/m² | 1636 | 0.027 | +0.70 K, −0.29 g/kg |
 | face flux, a_u = 0.07 (earlier default) | 4.7 g/m² | 0 | 1669 | 0.045 | +0.7 K, −0.3 g/kg |
 | eddy diffusion only | – | 21.3 g/m² | 876 | 0 | |
 | LES (Siebesma et al. 2003) | 5–10 g/m² | | 1500–1700 | ≈ 0.03 | ≈ 0 |
 
 The detrained condensate evaporates in the unsaturated environment (small grid-mean LWP; single
 cells near the detrainment level saturate at times, no deck). The surface excess β_u does not control the subcloud bias (β_u = 0.1–0.6 changes
-Δθ_l by 0.01 K).
+Δθ_l by 0.01 K; c_pk neither).
 
 ## Further moist cases
 
 | case | call | result (k–ε) |
 |---|---|---|
-| DYCOMS-II RF01 stratocumulus (Stevens et al. 2005), idealized longwave radiation | `run_mzscm(dycoms_params(), dycoms_rf01())` | EDMF up- and downdraft with the BOMEX parameters: deck persists, LWP 31–39 g/m², cloud 560–880 m, entrainment 5.0 mm/s (Δz = 20 m: 48–63 g/m²; eddy diffusion only: LWP 48–61 g/m², 3–4 mm/s) |
-| Convective boundary layer (Soares et al. 2004) | `run_mzscm(soares_params(), soares())` | z_i 1375 → 2450 m in 8 h; EDMF reduces the superadiabatic mixed-layer gradient from −1.9e-4 to −1.6e-4 K/m; entrainment ratio ≈ 0.5 (too large) |
+| DYCOMS-II RF01 stratocumulus (Stevens et al. 2005), idealized longwave radiation | `run_mzscm(dycoms_params(), dycoms_rf01())` | EDMF up- and downdraft with the BOMEX parameters: deck persists, LWP 43–52 g/m², cloud 530–860 m, entrainment 4.1 mm/s (Δz = 20 m: 64–90 g/m²; eddy diffusion only: LWP 48–61 g/m², 3–4 mm/s) |
+| Convective boundary layer (Soares et al. 2004) | `run_mzscm(soares_params(), soares())` | z_i 1375 → 2375 m in 8 h; EDMF reduces the superadiabatic mixed-layer gradient from −1.9e-4 to −1.5e-4 K/m; entrainment ratio ≈ 0.5 (too large) |
 | Radiation fog: humid GABLS1, saturated cooling surface | `run_mzscm(gabls1(sfc_implicit = :explicit), gabls1_fog())` | fog fills the 230 m stable layer, LWP 33–40 g/m² after 9 h; evaporation first, dew after about 3 h |
 
 Energy and water close to round-off in all cases. In DYCOMS the surface-driven EDMF updraft alone
@@ -141,7 +143,9 @@ M_d = −ρ a_d w_d. It is the same GENERIC exchange as the updraft. DYCOMS: dow
 (LWP 55–75 g/m², entrainment 4.1 mm/s, column TKE 443 → 556 J/m²).
 
 **One updraft parameter set for BOMEX and DYCOMS.** In the face-flux form a scan over a_u, ε₀ and δ_c
-left the window a_u = 0.06–0.07 (ε₀ = 10⁻³, δ_c = 2·10⁻³ m⁻¹). As GENERIC exchange the plume buoyancy work
-reaches the TKE (about 30 % more TKE in the cloud layer, faster entrainment at the inversion), and the
-deck survives only for a_u ≤ 0.045 (a_u = 0.05 or δ_c = 10⁻³ m⁻¹ evaporate it). The default a_u = 0.04 is a
-compromise: DYCOMS keeps its deck, BOMEX has half the LES updraft LWP.
+left the window a_u = 0.06–0.07 (ε₀ = 10⁻³, δ_c = 2·10⁻³ m⁻¹). As GENERIC exchange with all plume work in the
+TKE (c_pk = 1) the cloud layer gets about 30 % more TKE and the deck survives only for a_u ≤ 0.045, where the
+BOMEX updraft LWP is half the LES value. Dissipating most of the plume work inside the plumes restores
+one set: the window is c_pk = 0.1–0.15 with a_u = 0.06–0.07 (BOMEX updraft LWP 4.1–4.7 g/m², cover
+0.05–0.06; DYCOMS LWP 40–53 g/m², entrainment 3.2–4.1 mm/s). c_pk = 0 lets the inversion sink, c_pk ≥ 0.25
+thins or evaporates the deck at a_u = 0.07. Default: c_pk = 0.15, a_u = 0.065.

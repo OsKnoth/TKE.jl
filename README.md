@@ -38,10 +38,12 @@ without saturation adjustment, GENERIC mixing of moist entropy and water with P_
 conserves energy, water and mass to round-off in BOMEX. An optional EDMF updraft (default in `bomex()`) and a
 cloud-top downdraft driven by the radiative cooling (default in `dycoms_rf01()`) are GENERIC exchanges:
 the cells mix isobarically with exchanged parcels at exact enthalpies, which produces entropy, and the
-buoyancy work goes to the TKE. Every process has its place in the GENERIC structure, and the column
-entropy budget (surface, forcing, dynamics, productions of eddy diffusion, mass flux, dissipation and
-condensation) is recorded; all productions are non-negative in every step. One updraft parameter set
-(a_u = 0.04) gives BOMEX shallow cumulus and keeps the DYCOMS-II stratocumulus deck.
+buoyancy work goes partly (c_pk = 0.15) to the TKE and is otherwise dissipated in the plumes. Every
+process has its place in the GENERIC structure, and the column entropy budget (surface, forcing,
+dynamics, productions of eddy diffusion, mass flux, dissipation and condensation) is recorded; all
+productions are non-negative in every step. One parameter set (a_u = 0.065, c_pk = 0.15) gives BOMEX
+shallow cumulus (updraft LWP 4.4 g/m², cover 0.05) and keeps the DYCOMS-II stratocumulus deck
+(LWP 43–52 g/m², entrainment 4.1 mm/s).
 
 ```
 julia --project=. -e 'using Pkg; Pkg.test()'                # tests

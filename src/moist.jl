@@ -67,7 +67,7 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     tke0::F11 = z -> 0.0
     # EDMF: one diagnostic steady updraft (Siebesma et al. 2007) of σ and q_t
     edmf::Bool = false
-    a_u::Float64 = 0.04             # updraft area fraction (exchange form: DYCOMS deck kept for a_u ≤ 0.045)
+    a_u::Float64 = 0.065            # updraft area fraction (one set for BOMEX and DYCOMS with c_pk = 0.15)
     beta_u::Float64 = 0.3           # surface excess φ_u - φ̄ = β <w'φ'>_0/σ_w
     c_ent::Float64 = 0.4            # entrainment ε = c_ent/z + ent0 [1/m]
     ent0::Float64 = 1e-3
@@ -86,6 +86,9 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     c_wd::Float64 = 0.5             # σ_w,d = c_wd w*_d, w*_d = (g ΔF z_ct/(ρ c_p T))^(1/3)
     # mass flux as GENERIC exchanges (:exchange) or the earlier face-flux form (:flux, for comparison)
     mf_form::Symbol = :exchange
+    # fraction of the (positive) plume buoyancy work that goes to the TKE; the rest is dissipated in the
+    # plumes and heats the cells (negative work is always taken from the TKE)
+    c_pk::Float64 = 0.15
 end
 
 """
@@ -977,10 +980,11 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     S_ed = column_entropy(p, mc, g, st)
     # mass-flux part: the plume exchanges of the start state (explicit), buoyancy work to the TKE
     for i in 1:nz
-        st.E[i] += dt * mf.dH[i] / g.dz[i]
+        heat = (1 - mc.c_pk) * max(mf.Pb[i], 0.0)    # plume dissipation, ≥ 0
+        st.E[i] += dt * (mf.dH[i] / g.dz[i] + st.rho[i] * heat)
         st.rv[i] += dt * mf.dqv[i] / g.dz[i]
         st.rc[i] += dt * mf.dqc[i] / g.dz[i]
-        Pb[i] += mf.Pb[i]
+        Pb[i] += mf.Pb[i] - heat
     end
     S_mf = column_entropy(p, mc, g, st)
     set_theta!(p, mc, st)
