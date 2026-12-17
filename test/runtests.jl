@@ -285,6 +285,9 @@ using LinearAlgebra
         @test abs(a.resw) < 1e-11 * a.Wt
         @test a.Pimf_min >= 0 && a.Pi_cond > 0
         @test 0 < a.cover < 1                               # partial cloud instead of a saturated layer
+        @test all(>=(0), r.state.sv) && maximum(r.state.sv) > 0   # prognostic variance
+        r0 = run_mzscm(bomex_params(; t_end = 600.0), bomex(); verbose = false)
+        @test all(iszero, r0.state.sv)                      # no variance without the scheme
     end
 
     @testset "moist z column: DYCOMS-II RF01, Soares, GABLS1 fog" begin

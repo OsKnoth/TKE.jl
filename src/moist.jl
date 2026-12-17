@@ -92,8 +92,9 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     # extra detrainment of the cloudy updraft near its cloud base z_cb: δ = det_c + det_cb/(z - z_cb + l_cb)
     det_cb::Float64 = 0.0
     l_cb::Float64 = 100.0
-    # subgrid cloud fraction of the environment: Gaussian saturation deficit s with the variance of a
-    # production–dissipation balance over k/ε (eddy diffusion and detrainment of plume air)
+    # subgrid cloud fraction of the environment: Gaussian saturation deficit s with a prognostic variance
+    # (transport, eddy diffusion, production by gradients and detrainment of plume air, dissipation
+    # over c_sgs k/ε)
     sgs_cloud::Bool = false
     c_sgs::Float64 = 1.0
 end
@@ -222,10 +223,11 @@ mutable struct MZState <: ColumnState
     theta::Vector{Float64}
     k::Vector{Float64}
     eps::Vector{Float64}
+    sv::Vector{Float64}             # variance of the environment saturation deficit [kg²/kg²] (sgs_cloud)
     t::Float64
 end
 Base.copy(s::MZState) = MZState(copy(s.rho), copy(s.rv), copy(s.rc), copy(s.E), copy(s.W), copy(s.u),
-                                copy(s.v), copy(s.theta), copy(s.k), copy(s.eps), s.t)
+                                copy(s.v), copy(s.theta), copy(s.k), copy(s.eps), copy(s.sv), s.t)
 
 # ------------------------------------------------------------------------------------------
 # Rankine–Kirchhoff thermodynamics in (ρ_d, ρ_v, ρ_c, E)
@@ -352,7 +354,7 @@ function init_mzstate(p::Params, mc::MoistCase, g::ZGrid)
     k = [max(p.k_min, mc.tke0(z)) for z in g.zc]
     l = [(p.kappa * z) / (1.0 + p.kappa * z / p.l_inf) for z in g.zc]
     eps = max.(p.C_mu^0.75 .* k .^ 1.5 ./ l, p.eps_min)
-    st = MZState(rho, rv, rc, E, zeros(nz + 1), mc.u0.(g.zc), mc.v0.(g.zc), zeros(nz), k, eps, 0.0)
+    st = MZState(rho, rv, rc, E, zeros(nz + 1), mc.u0.(g.zc), mc.v0.(g.zc), zeros(nz), k, eps, zeros(nz), 0.0)
     return set_theta!(p, mc, st)
 end
 
@@ -488,7 +490,7 @@ function mdynamics!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     m1 = st.rho .* g.dz
     transport_ke!(st.u, m0, m1, Wa, dt)
     transport_ke!(st.v, m0, m1, Wa, dt)
-    for φ in (st.k, st.eps)
+    for φ in (st.k, st.eps, st.sv)
         flux = zeros(nz + 1)
         for f in 2:nz
             flux[f] = Wa[f] * 0.5 * (φ[f-1] + φ[f])
@@ -557,13 +559,14 @@ function sat_deficit(p::Params, mc::MoistCase, T, qv, qc, pr)
 end
 
 """
-    sgs_variance(p, mc, g, st, Kh, up, dn, pr) -> (; σ, sbar)
+    sgs_production(p, mc, g, st, Kh, up, dn, pr) -> (; prod, sbar, τ)
 
-Standard deviation σ of the environment saturation deficit from the production–dissipation balance
-of its variance over `τ = k/ε`: `σ² = c_sgs τ [K_h (∂s/∂z)² + Σ D (s_det - s̄)²/m]` (eddy diffusion of the
-mean gradient, with `∂s = a (∂q_t - β Π ∂θ_l)`, and detrainment of the plumes' air into the cell).
+Sources of the variance of the environment saturation deficit (per unit mass and time):
+`K_h (∂s/∂z)²` (eddy diffusion of the mean gradient, `∂s = a (∂q_t - β Π ∂θ_l)`) and `Σ D (s_det - s̄)²/m`
+(detrainment of the plumes' air into the cell), the mean deficit `s̄` and the time scale `τ = k/ε`.
+The prognostic variance obeys `∂t σ² = ∇·(K_h ∇σ²) + prod - σ²/(c_sgs τ)` (transported with W).
 """
-function sgs_variance(p::Params, mc::MoistCase, g::ZGrid, st::MZState, Kh, up, dn, pr)
+function sgs_production(p::Params, mc::MoistCase, g::ZGrid, st::MZState, Kh, up, dn, pr)
     nz = g.nz
     m = st.rho .* g.dz
     T = [temperature(p, mc, st.rho[i] - st.rv[i] - st.rc[i], st.rv[i], st.rc[i], st.E[i]) for i in 1:nz]
@@ -586,8 +589,7 @@ function sgs_variance(p::Params, mc::MoistCase, g::ZGrid, st::MZState, Kh, up, d
         prod[i] += P.det[i] * (sx - sd[i].s)^2 / m[i]
     end
     τ = [min(max(st.k[i], p.k_min) / max(st.eps[i], p.eps_min), 3600.0) for i in 1:nz]
-    σ = [sqrt(mc.c_sgs * τ[i] * prod[i]) for i in 1:nz]
-    return (; σ, sbar = [x.s for x in sd])
+    return (; prod, sbar = [x.s for x in sd], τ)
 end
 
 """Root of the monotone relaxation residual `R(c)` on [0, Wt] (R(0) ≤ 0 ≤ R(Wt)); 0 if R(0) ≥ 0."""
@@ -1154,9 +1156,12 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     cond = 0.0
     Cenv = zeros(nz)
     if mc.sgs_cloud
-        sv = sgs_variance(p, mc, g, st, Kh, up, dn, pressures(p, mc, st))
+        sp = sgs_production(p, mc, g, st, Kh, up, dn, pressures(p, mc, st))
+        # prognostic variance: implicit diffusion, production, dissipation over c_sgs τ
+        diffusion_step!(st.sv, m, Dh, 0.0, sp.prod, dt; sink = 1 ./ (mc.c_sgs .* sp.τ), w)
+        st.sv .= max.(st.sv, 0.0)
         for i in 1:nz
-            gc = gauss_cloud(sv.sbar[i], sv.σ[i])
+            gc = gauss_cloud(sp.sbar[i], sqrt(st.sv[i]))
             Wt = st.rv[i] + st.rc[i]
             ρcs = min(st.rho[i] * gc.qc, Wt)
             ρc = (st.rc[i] + dt / mc.tau_c * ρcs) / (1 + dt / mc.tau_c)
