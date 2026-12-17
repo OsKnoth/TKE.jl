@@ -952,7 +952,7 @@ time $\Delta z/w_u$ at constant pressure and enthalpy; there is no saturation ad
 \item \emph{Vertical velocity} $\partial_z(w_u^2/2) = B - 2\varepsilon w_u^2$, with
 $B = g(\theta_{\rho,u} - \bar\theta_\rho)/\bar\theta_\rho$ against the grid mean; the updraft ends where
 $w_u^2 \le 0$.
-\item \emph{Mass flux} $M = \rho a_u w_u$ with $a_u = 0.1$ while the updraft is dry; once it is cloudy,
+\item \emph{Mass flux} $M = \rho a_u w_u$ with $a_u = 0.07$ while the updraft is dry; once it is cloudy,
 net detrainment $\partial_z\ln M = -\delta_c$, $\delta_c = 2\cdot10^{-3}\,\mathrm{m}^{-1}$ \cite{deRooy2008},
 and the area $M/(\rho w_u)$ is diagnosed.
 \end{itemize}
@@ -987,13 +987,15 @@ $\approx 0.07$--$0.1$, base $\approx 500$\,m, top 1500--1700\,m.}
 run & LWP$_u$ & LWP$_{\rm mean}$ & cover & base & top & $M_{\max}$ & $\theta_l$ & $q_t$ \\
  & [g/m$^2$] & [g/m$^2$] & & [m] & [m] & [kg/(m$^2$s)] & [K] & [g/kg] \\
 \midrule
-EDMF (default) & 6.3 & 0 & 0.087 & 696 & 1698 & 0.062 & 299.50 & 16.16 \\
+EDMF (default) & 4.7 & 0 & 0.056 & 673 & 1669 & 0.045 & 299.43 & 16.30 \\
 $a_u = 0.05$ & 3.7 & 0.7 & 0.95 & 651 & 1649 & 0.034 & 299.36 & 16.49 \\
-$\delta_c = 10^{-3}$\,m$^{-1}$ & 9.9 & 0 & 0.100 & 693 & 1751 & 0.061 & 299.52 & 16.20 \\
-$\delta_c = 3\cdot10^{-3}$\,m$^{-1}$ & 4.1 & 0.07 & 0.28 & 678 & 1642 & 0.064 & 299.43 & 16.26 \\
-$\tau_c = 1$\,s & 6.2 & 0 & 0.085 & 696 & 1702 & 0.062 & 299.50 & 16.16 \\
-$\Delta t = 30$\,s & 6.3 & 0 & 0.088 & 696 & 1698 & 0.062 & 299.50 & 16.16 \\
-$\Delta z = 20$\,m & 6.6 & 0 & 0.100 & 689 & 1693 & 0.074 & 299.47 & 16.41 \\
+$a_u = 0.06$ & 4.1 & 0 & 0.049 & 662 & 1660 & 0.040 & 299.40 & 16.37 \\
+$a_u = 0.1$ & 6.3 & 0 & 0.087 & 696 & 1698 & 0.062 & 299.50 & 16.16 \\
+$\delta_c = 10^{-3}$\,m$^{-1}$ & 9.0 & 0 & 0.070 & 684 & 1742 & 0.044 & 299.49 & 16.26 \\
+$\delta_c = 3\cdot10^{-3}$\,m$^{-1}$ & 3.2 & 1.5 & 1 & 649 & 1622 & 0.048 & 299.34 & 16.50 \\
+$\tau_c = 1$\,s & 4.9 & 0 & 0.057 & 673 & 1678 & 0.045 & 299.44 & 16.30 \\
+$\Delta t = 30$\,s & 4.7 & 0 & 0.056 & 673 & 1669 & 0.046 & 299.44 & 16.30 \\
+$\Delta z = 20$\,m & 5.6 & 0 & 0.069 & 678 & 1686 & 0.055 & 299.45 & 16.49 \\
 eddy diffusion only & -- & 21.3 & 1 & 520 & 876 & 0 & 299.10 & 17.26 \\
 \bottomrule
 \end{tabular}
@@ -1001,13 +1003,15 @@ eddy diffusion only & -- & 21.3 & 1 & 520 & 876 & 0 & 299.10 & 17.26 \\
 
 Without the mass flux the column builds a cloud deck at 520--880\,m (cover 1, growing LWP) and the
 TKE vanishes above it. With EDMF the environment stays unsaturated, the cloud is the updraft with a
-cover of 0.06--0.10 between about 700 and 1700\,m, the updraft reaches $w_u \approx 2$\,m/s and
-$q_{c,u} \approx 0.75$\,g/kg near the top, and the LWP is 6\,g/m$^2$, all within the LES range. The
-result does not depend on $\Delta t$, $\Delta z$ or $\tau_c$, but on the updraft parameters: with
-$a_u = 0.05$ the transport is too weak and the environment saturates, and $\delta_c$ controls the LWP.
-The remaining bias is in the subcloud layer, which becomes 0.5--0.8\,K too warm and 0.5--0.8\,g/kg too
-dry, so the cloud base rises from 600 to 760\,m; the cloud-base mass flux (0.06\,kg/(m$^2$s)) is about
-twice the LES value. The calibration of $a_u$ and $\beta$ in the subcloud layer is open.
+cover of 0.05--0.07 between about 670 and 1670\,m and an LWP of 5\,g/m$^2$, at the lower end of the
+LES range. The result does not depend on $\Delta t$, $\Delta z$ or $\tau_c$, but on the updraft
+parameters: with $a_u \le 0.05$ or $\delta_c \ge 3\cdot10^{-3}$\,m$^{-1}$ the transport out of the cloud layer is
+too weak and the environment saturates (cover 1), and $\delta_c$ controls the LWP. The default
+$a_u = 0.07$ is the one updraft parameter set that also keeps the DYCOMS deck (below): for BOMEX
+$a_u = 0.06$--$0.1$ works, for DYCOMS $a_u \le 0.07$. The remaining bias is in the subcloud layer,
+which becomes about 0.7\,K too warm and 0.3\,g/kg too dry, so the cloud base rises to about 670\,m;
+the cloud-base mass flux (0.045\,kg/(m$^2$s)) is about 1.5 times the LES value. The calibration of
+$\beta$ in the subcloud layer is open.
 
 \subsection{Stratocumulus, convective boundary layer and fog}
 
@@ -1028,7 +1032,7 @@ $q_t \ge 8$\,g/kg. Its divergence changes $E$ and is part of the recorded forcin
 diffusion the deck persists (Table~\ref{tab:cases}): LWP 48--61\,g/m$^2$ in hours 2--4, cloud between
 490 and 850\,m, and an entrainment velocity $w_e = \dot z_i + Dz_i \approx 3$--$4$\,mm/s, independent of
 $\Delta z$ (10 or 20\,m) and $\Delta t$ (5 or 10\,s); \cite{Stevens2005} derived about 4\,mm/s from the
-observations. With the surface-driven EDMF updraft the deck evaporates within two hours. The updraft
+observations. With the surface-driven EDMF updraft alone ($a_u = 0.1$) the deck evaporates within two hours. The updraft
 condenses and accelerates through the cloud layer, whose top is cooled by the radiation; at cloud
 top it is about 1.5\,K warmer than the grid mean and carries about 70\,W/m$^2$ of heat into the top
 cell, which cancels the cloud-top cooling that drives the deck. Stratocumulus turbulence is driven
@@ -1048,22 +1052,27 @@ environment value at a face is that of the cell below (compensating ascent). Its
 $M_d(\sigma_d - \bar\sigma)$, $M_d(q_{t,d} - \bar q_t)$ join the same face fluxes, so the energy remains
 exact and the buoyancy flux of the sinking cooled air produces TKE through $P_b = -v_d\,\delta p$.
 
-With the downdraft alone (the default of \texttt{dycoms\_rf01}) the deck persists with LWP
+With the downdraft alone the deck persists with LWP
 55--75\,g/m$^2$ and $w_e = 4.1$\,mm/s; the downdraft reaches the ground with
 $M_d \approx -0.16$\,kg/(m$^2$s), and the column TKE rises from 443 to 556\,J/m$^2$ (Table~\ref{tab:cases}).
 With $a_d = 0.05$ the LWP is steadier (55--61\,g/m$^2$, $w_e = 3.1$\,mm/s). Together with the surface
-updraft of BOMEX ($\varepsilon_0 = 10^{-3}$\,m$^{-1}$, $\delta_c = 2\cdot10^{-3}$\,m$^{-1}$, $a_u = 0.1$) the deck
-still evaporates. It survives when the updraft is weaker in the cloud layer: $\varepsilon_0 = 3\cdot10^{-3}$\,m$^{-1}$
-(LWP 47--67\,g/m$^2$, $w_e = 2.2$\,mm/s), $a_u = 0.05$ (45--69\,g/m$^2$, 5.9\,mm/s) or
-$\delta_c = 6\cdot10^{-3}$\,m$^{-1}$ (52--70\,g/m$^2$, 5.0\,mm/s). One updraft parameter set for both shallow
-cumulus and stratocumulus is therefore still missing.
+updraft the deck survives only if the updraft is not too strong in the cloud layer. With
+$a_u = 0.1$ it evaporates within two hours; a scan over $a_u \in \{0.05, 0.07, 0.1\}$,
+$\varepsilon_0 \in \{1,2,3\}\cdot10^{-3}$\,m$^{-1}$ and $\delta_c \in \{2,4,6\}\cdot10^{-3}$\,m$^{-1}$ (BOMEX: updraft LWP
+4--12\,g/m$^2$, unsaturated environment, cover 0.04--0.15, top 1400--1900\,m; DYCOMS: LWP 40--90\,g/m$^2$,
+$w_e = 2.5$--$5.5$\,mm/s) leaves a narrow window, $a_u = 0.06$--$0.07$ with $\varepsilon_0 = 10^{-3}$\,m$^{-1}$ and
+$\delta_c = 2\cdot10^{-3}$\,m$^{-1}$. Larger $\varepsilon_0$ or $\delta_c$ keep the deck but saturate the BOMEX
+environment; $a_u = 0.085$ already evaporates the deck. With this set, $a_u = 0.07$, up- and downdraft
+are the default of \texttt{dycoms\_rf01}: LWP 40--53\,g/m$^2$, cloud 530--810\,m, $w_e = 4.1$\,mm/s,
+$M_u = 0.05$, $M_d = -0.11$\,kg/(m$^2$s) (Table~\ref{tab:cases}). The deck is thinner than with the
+downdraft alone, and the set lies close to the upper end of the window.
 
 \paragraph{Convective boundary layer} of \cite{Soares2004}, the reference case of EDMF (8\,h, 3000\,m,
 $\Delta z = 25$\,m): $\theta = 300$\,K up to 1350\,m and 2\,K/km above, $q_t = 5$\,g/kg decreasing with height,
 $\overline{w'\theta'}_0 = 0.06$\,K\,m/s, $\overline{w'q'}_0 = 2.5\cdot10^{-5}$\,m/s, $u_* = 0.28$\,m/s, no wind.
 The boundary layer grows from 1375 to 2450\,m with and without EDMF. The mixed layer is slightly
 superadiabatic with eddy diffusion alone ($\partial_z\theta_\rho = -1.9\cdot10^{-4}$\,K/m between 200 and
-800\,m); EDMF ($M_{\max} = 0.11$\,kg/(m$^2$s)) reduces this to $-1.3\cdot10^{-4}$\,K/m. The mixed layer
+800\,m); EDMF ($M_{\max} = 0.08$\,kg/(m$^2$s) at 8\,h) reduces this to $-1.5\cdot10^{-4}$\,K/m. The mixed layer
 warms by 1.3\,K in 8\,h, against 0.9\,K from the surface flux alone over the mean depth: the
 entrainment ratio is about 0.5 instead of the usual 0.2, so the $k$--$\varepsilon$ column over-entrains
 in convective conditions.
@@ -1090,11 +1099,13 @@ case & run & LWP [g/m$^2$] & further \\
 DYCOMS RF01 & eddy diffusion & 47.5 / 54.1 / 60.8 & cloud 490--850\,m, $w_e = 4.0$\,mm/s \\
  & $\Delta z = 20$\,m & 49.0 / 55.4 / 62.5 & cloud 480--840\,m, $w_e = 3.1$\,mm/s \\
  & mixing length & 32.0 / 48.8 / 49.2 & cloud 590--830\,m, $w_e \approx 0$ \\
- & EDMF updraft & 0 / 0 / 0 & deck evaporated, $w_e = 6.8$\,mm/s \\
- & downdraft (default) & 58.0 / 54.4 / 74.6 & cloud 490--850\,m, $w_e = 4.1$\,mm/s \\
- & up + down & 7.2 / 7.9 / 0 & deck evaporated, $w_e = 5.1$\,mm/s \\
- & up + down, $\delta_c = 6\cdot10^{-3}$ & 62.2 / 61.3 / 70.0 & $w_e = 5.0$\,mm/s \\
-Soares & EDMF & -- & $z_i = 2450$\,m, $\partial_z\theta_\rho = -1.3\cdot10^{-4}$\,K/m \\
+ & EDMF updraft, $a_u = 0.1$ & 0 / 0 / 0 & deck evaporated, $w_e = 6.8$\,mm/s \\
+ & downdraft only & 58.0 / 54.4 / 74.6 & cloud 490--850\,m, $w_e = 4.1$\,mm/s \\
+ & up + down, $a_u = 0.1$ & 7.2 / 7.9 / 0 & deck evaporated, $w_e = 5.1$\,mm/s \\
+ & up + down (default) & 52.7 / 48.3 / 51.8 & cloud 530--810\,m, $w_e = 4.1$\,mm/s \\
+ & default, $\Delta z = 20$\,m, $\Delta t = 10$\,s & 67.9 / 61.9 / 58.4 & cloud 500--820\,m, $w_e = 5.0$\,mm/s \\
+ & up + down, $a_u = 0.06$ & 56.5 / 50.0 / 59.1 & cloud 530--820\,m, $w_e = 4.1$\,mm/s \\
+Soares & EDMF & -- & $z_i = 2450$\,m, $\partial_z\theta_\rho = -1.5\cdot10^{-4}$\,K/m \\
  & eddy diffusion & -- & $z_i = 2425$\,m, $\partial_z\theta_\rho = -1.9\cdot10^{-4}$\,K/m \\
 GABLS1 fog & RH 95\,\% & 32.5 & fog 0--231\,m, $u_* = 0.287$, $h = 203$\,m \\
  & RH 98\,\% & 39.8 & fog 0--231\,m, $u_* = 0.286$, $h = 201$\,m \\

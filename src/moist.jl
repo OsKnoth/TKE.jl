@@ -58,7 +58,7 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     tke0::F11 = z -> 0.0
     # EDMF: one diagnostic steady updraft (Siebesma et al. 2007) of σ and q_t
     edmf::Bool = false
-    a_u::Float64 = 0.1              # updraft area fraction
+    a_u::Float64 = 0.07             # updraft area fraction (one set for BOMEX and DYCOMS, window 0.06-0.07)
     beta_u::Float64 = 0.3           # surface excess φ_u - φ̄ = β <w'φ'>_0/σ_w
     c_ent::Float64 = 0.4            # entrainment ε = c_ent/z + ent0 [1/m]
     ent0::Float64 = 1e-3
@@ -129,8 +129,9 @@ end
 """
 DYCOMS-II RF01 (Stevens et al. 2005): nocturnal marine stratocumulus, 4 h, prescribed surface
 fluxes 15 and 115 W/m², u* = 0.25 m/s, subsidence D z, idealized longwave radiation, f = 7.62e-5.
+EDMF updraft and cloud-top downdraft by default, with the same updraft parameters as BOMEX.
 """
-function dycoms_rf01(; edmf::Bool = false, downdraft::Bool = true, kw...)
+function dycoms_rf01(; edmf::Bool = true, downdraft::Bool = true, kw...)
     D = 3.75e-6
     θl(z) = z <= 840 ? 289.0 : 297.5 + cbrt(z - 840)
     qt(z) = z <= 840 ? 9e-3 : 1.5e-3

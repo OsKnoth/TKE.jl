@@ -234,7 +234,7 @@ using LinearAlgebra
     end
 
     @testset "moist z column: DYCOMS-II RF01, Soares, GABLS1 fog" begin
-        # stratocumulus with the idealized longwave radiation (eddy diffusion)
+        # stratocumulus with the idealized longwave radiation (EDMF up- and downdraft)
         r = run_mzscm(dycoms_params(; nz = 75, dt = 10.0, t_end = 3600.0), dycoms_rf01(); verbose = false)
         a = r.ts[end]
         @test abs(a.res) < 1e-10 * abs(a.Q)
@@ -244,6 +244,7 @@ using LinearAlgebra
         F = TKE.dycoms_radiation(r.p, r.mc, r.g, r.state)
         @test F[end] > F[1]                                 # net longwave loss of the column
         @test a.Mdmin < 0                                   # cloud-top downdraft (default for DYCOMS)
+        @test a.Mmax > 0                                    # updraft with the BOMEX parameters
         dn = TKE.downdraft(r.p, r.mc, r.g, r.state,
                            [TKE.mixing_coefficients(r.p, r.mc, r.state.rho[i], r.state.rv[i], r.state.rc[i], r.state.E[i]) for i in 1:r.g.nz],
                            TKE.pressures(r.p, r.mc, r.state))

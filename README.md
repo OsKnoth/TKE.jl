@@ -37,8 +37,9 @@ carries ρ, ρ_v, ρ_c and the internal energy ρe (Rankine–Kirchhoff air, Fis
 without saturation adjustment, GENERIC mixing of moist entropy and water with P_b = -v_d·∇p) and
 conserves energy, water and mass to round-off in BOMEX. An optional EDMF updraft (default in `bomex()`) carries σ and
 q_t; its fluxes enter the same GENERIC energy and buoyancy exchanges and give BOMEX shallow cumulus
-with LWP ≈ 6 g/m² and cloud cover ≈ 0.09. A cloud-top downdraft, driven by the radiative cooling of the
-cloud top, keeps the DYCOMS-II stratocumulus deck.
+with LWP ≈ 5 g/m² and cloud cover ≈ 0.06. A cloud-top downdraft, driven by the radiative cooling of the
+cloud top, together with the same updraft (one parameter set, a_u = 0.07) keeps the DYCOMS-II
+stratocumulus deck.
 
 ```
 julia --project=. -e 'using Pkg; Pkg.test()'                # tests
