@@ -89,6 +89,9 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     # fraction of the (positive) plume buoyancy work that goes to the TKE; the rest is dissipated in the
     # plumes and heats the cells (negative work is always taken from the TKE)
     c_pk::Float64 = 0.15
+    # extra detrainment of the cloudy updraft near its cloud base z_cb: δ = det_c + det_cb/(z - z_cb + l_cb)
+    det_cb::Float64 = 0.0
+    l_cb::Float64 = 100.0
 end
 
 """
@@ -705,7 +708,8 @@ Diagnostic steady entraining plume of EDMF (Siebesma et al. 2007) as a chain of 
 `ε = c_ent/z + ent0` (the mass flux grows at most by the entrained mass, the area then stays
 below `a_u`), isobaric mixing, Fischer–Burmeister
 condensation over the rise time `Δz/w_u` at constant h and p, `d(w_u²/2)/dz = a_b B - b_w ε w_u²`;
-mass flux `M = ρ_f a_u w_u` while dry, `∂z ln M = -det_c` once cloudy (area `M/(ρ_f w_u)`, at most
+mass flux `M = ρ_f a_u w_u` while dry, `∂z ln M = -δ`, `δ = det_c + det_cb/(z - z_cb + l_cb)` once cloudy
+(`z_cb` the cloud base of the updraft; area `M/(ρ_f w_u)`, at most
 `a_u`), at most inflow plus entrainment; the rest detrains. Where `w_u² ≤ 0` or at the top all
 remaining mass detrains. No updraft for `B_s ≤ 0`. `z_i` is the first face where θ_ρ exceeds θ_ρ of
 the first level.
@@ -737,6 +741,7 @@ function updraft(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr, ustar,
     src = (i = 1, M0 = Min, σ = σ, qv = qv, qc = qc)
     w2 = σw^2
     zprev = z1
+    zcb = NaN                                         # cloud base of the updraft
     M, ent, det = pl.M, pl.ent, pl.det
     for f in 2:nz                                     # face f: top of cell i = f - 1
         i = f - 1
@@ -751,7 +756,13 @@ function updraft(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr, ustar,
         Mout = 0.0
         if s.w2 > 0
             Mdry = ρf * mc.a_u * sqrt(s.w2)
-            Mout = (s.qc > 1e-6 && f > 2) ? min(Min * exp(-mc.det_c * dz), Mdry) : Mdry
+            if s.qc > 1e-6 && f > 2
+                isnan(zcb) && (zcb = g.zf[f-1])
+                δ = mc.det_c + mc.det_cb / (g.zf[f] - zcb + mc.l_cb)
+                Mout = min(Min * exp(-δ * dz), Mdry)
+            else
+                Mout = Mdry
+            end
             Mout = min(Mout, Min + E)
         end
         det[i] += Min + E - Mout
@@ -916,11 +927,17 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         Ls = -ustar^3 / (p.kappa * p.g * vd0)
         zeta = clamp(g.zc[1] / Ls, -5.0, 2.0)
     end
+    # plumes of the start state
+    up = updraft(p, mc, g, st, cf, pr, ustar, p.g * vd0, Jσ0 / rho_s, Es / rho_s)
+    dn = downdraft(p, mc, g, st, cf, pr)
+    mf = mc.mf_form === :flux ? mf_flux_form(p, mc, g, st, cf, pr, up, dn) : mf_exchange(p, mc, g, st, cf, pr, up, dn)
+    S0 = column_entropy(p, mc, g, st)
     c = closure(p, g, st)
     zero_src = zeros(nz)
+    Km, Kh = c.Km, c.Kh
 
     # momentum and shear production (as the dry columns)
-    Dm = conductance(p, g, st, c.Km)
+    Dm = conductance(p, g, st, Km)
     u_old, v_old = copy(st.u), copy(st.v)
     Fu = diffusion_step!(st.u, m, Dm, Fu, zero_src, dt; w, robin = Ru)
     Fv = diffusion_step!(st.v, m, Dm, Fv, zero_src, dt; w, robin = Rv)
@@ -938,14 +955,9 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     end
     Ps ./= m
 
-    # plumes of the start state
-    up = updraft(p, mc, g, st, cf, pr, ustar, p.g * vd0, Jσ0 / rho_s, Es / rho_s)
-    dn = downdraft(p, mc, g, st, cf, pr)
-    mf = mc.mf_form === :flux ? mf_flux_form(p, mc, g, st, cf, pr, up, dn) : mf_exchange(p, mc, g, st, cf, pr, up, dn)
-    S0 = column_entropy(p, mc, g, st)
 
     # GENERIC mixing of σ, q_v, q_c with one diffusivity (eddy diffusion)
-    Dh = conductance(p, g, st, c.Kh)
+    Dh = conductance(p, g, st, Kh)
     σ = [cf[i].σ for i in 1:nz]
     qv = st.rv ./ st.rho
     qc = st.rc ./ st.rho

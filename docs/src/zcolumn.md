@@ -131,6 +131,15 @@ of a steady layer; the mixed layer deepens from 560 to 800 m in 12 h), as in the
 depend on β_u, c_pk, a_u, δ_c, the stable C_ε3, the buoyancy length, a length limit or the closure
 (k–ε or mixing length).
 
+Nor on a non-local entrainment closure at the inversion (flux ratio, K_e = A B_s Δz/Δb): the heat does
+not enter there. The fluxes implied by the process tendencies show the source: the compensating
+subsidence of the updraft deposits heat just above cloud base (plume θ_l flux −0.6·10⁻² K m/s at 680 m,
+−1.5·10⁻² at 800 m), and the eddy diffusion carries it down into the mixed layer. A detrainment profile
+δ = δ_c + det_cb/(z − z_cb + l_cb) of the cloudy updraft (option `det_cb`, default 0) cools the cloud-base
+layer as the dying small clouds do in LES: the warming drops to 0.031, 0.019, 0.004 K/h for det_cb = 0.3,
+0.6, 1. But without a subgrid cloud fraction of the environment the detrained condensate saturates the
+cloud-base cell (thin stratiform layer, grid-mean LWP 1.6–10.5 g/m²), so the default keeps det_cb = 0.
+
 ## Further moist cases
 
 | case | call | result (k–ε) |

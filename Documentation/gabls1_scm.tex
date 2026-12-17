@@ -1143,9 +1143,28 @@ $K_h \approx 30$\,m$^2$/s at 540\,m and 20\,m$^2$/s at 620\,m. This is the over-
 seen in the Soares case. It does not depend on the parameters tried: $\beta_u$ (0.1--0.6), $c_{pk}$ (0--1),
 $a_u$, $\delta_c$, the stable $C_{\varepsilon3}$ (0, $-0.4$, $-1$: 0.048, 0.047, 0.046\,K/h), the buoyancy length
 ($c_b = 0.3$: 0.043\,K/h), a length limit ($l_{\max} = 100$ or 50\,m: 0.052, 0.049\,K/h) and the mixing-length
-closure (0.050\,K/h) all leave it. The entrainment at the top of the subcloud layer is set by the
-energetics of the local closure in the transition layer, not by a single constant; a non-local
-entrainment closure (or an environment TKE that excludes the plume circulation) would be the next step.
+closure (0.050\,K/h) all leave it. Nor does a non-local entrainment closure: with the flux-ratio form at the inversion face,
+$K_e = A B_s\Delta z_f/\Delta b_f$ (entrainment buoyancy flux $-AB_s$) and the local $K$ capped above it,
+$K$ at the inversion drops from 8.2 to 1.8\,m$^2$/s, but the warming stays (0.054, 0.051, 0.049\,K/h for
+$A = 0.2$, 0.3, 0.45; Soares unchanged). The heat does not enter through the inversion. The fluxes
+implied by the process tendencies show its source: the plume $\theta_l$ flux grows in magnitude from
+$-0.6\cdot10^{-2}$\,K\,m/s at 680\,m to $-1.5\cdot10^{-2}$\,K\,m/s at 800\,m, i.e.\ the compensating subsidence of the
+updraft, whose $\theta_l$ falls behind the environment above cloud base, deposits heat just above cloud
+base, and the eddy diffusion carries about $-1\cdot10^{-2}$\,K\,m/s of it through the weakly stable upper mixed
+layer ($K_h$ 17--48\,m$^2$/s) into the subcloud layer. A weaker $K$ or a fixed inversion flux only changes
+the gradient that carries it, which is why no closure constant matters, and without plumes the
+subcloud layer warms by only 0.02\,K. Letting part of the updraft (the thermals that stay dry)
+detrain at $z_i$ changes little at the same cloud-base mass flux (0.044\,K/h for half of it).
+
+What cools the cloud-base layer in LES is the evaporation of the many small clouds that detrain just
+above cloud base. With a detrainment profile $\delta = \delta_c + c_{db}/(z - z_{cb} + 100\,\mathrm{m})$ of the cloudy
+updraft ($z_{cb}$ its cloud base; option \texttt{det\_cb}) the warming drops to 0.031, 0.019 and 0.004\,K/h for
+$c_{db} = 0.3$, 0.6, 1, which confirms the mechanism. But the detrained condensate saturates the whole
+cloud-base cell, since the environment has no subgrid cloud fraction: a thin stratiform layer forms
+(grid-mean LWP 1.6, 4.6, 10.5\,g/m$^2$, updraft LWP 2.5, 1.8, 1.1\,g/m$^2$), instead of a few small clouds;
+the total LWP stays about 4\,g/m$^2$ for $c_{db} = 0.3$, and DYCOMS keeps its deck (LWP 42--60\,g/m$^2$). The
+default keeps $c_{db} = 0$. Removing the bias needs both the cloud-base detrainment and a subgrid
+condensation (cloud fraction) of the environment.
 
 \subsection{Stratocumulus, convective boundary layer and fog}
 
