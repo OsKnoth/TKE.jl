@@ -235,7 +235,7 @@ using LinearAlgebra
         a = res.ts[end]
         @test abs(a.res) < 1e-11 * abs(a.Q)
         @test abs(a.resw) < 1e-11 * a.Wt
-        @test a.lwp < 2e-3                                  # no deck: the cloud is the updraft
+        @test a.lwp < 5e-3                                  # no deck: updraft and partial environment cloud
         @test 1000 < a.ctop < 2200
         @test a.lwp_u > 0
         # stable stratification: no plumes even when switched on, the dry limit is unchanged
@@ -286,7 +286,7 @@ using LinearAlgebra
         @test a.Pimf_min >= 0 && a.Pi_cond > 0
         @test 0 < a.cover < 1                               # partial cloud instead of a saturated layer
         @test all(>=(0), r.state.sv) && maximum(r.state.sv) > 0   # prognostic variance
-        r0 = run_mzscm(bomex_params(; t_end = 600.0), bomex(); verbose = false)
+        r0 = run_mzscm(bomex_params(; t_end = 600.0), bomex(sgs_cloud = false); verbose = false)
         @test all(iszero, r0.state.sv)                      # no variance without the scheme
     end
 

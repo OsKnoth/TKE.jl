@@ -41,9 +41,10 @@ the cells mix isobarically with exchanged parcels at exact enthalpies, which pro
 buoyancy work goes partly (c_pk = 0.15) to the TKE and is otherwise dissipated in the plumes. Every
 process has its place in the GENERIC structure, and the column entropy budget (surface, forcing,
 dynamics, productions of eddy diffusion, mass flux, dissipation and condensation) is recorded; all
-productions are non-negative in every step. One parameter set (a_u = 0.065, c_pk = 0.15) gives BOMEX
-shallow cumulus (updraft LWP 4.1 g/m², cover 0.05) and keeps the DYCOMS-II stratocumulus deck
-(LWP 43–52 g/m², entrainment 4.1 mm/s).
+productions are non-negative in every step. The environment has a subgrid cloud fraction (Gaussian
+saturation deficit with prognostic variance) and the updraft a cloud-base detrainment peak. One
+parameter set (a_u = 0.065, c_pk = 0.15, det_cb = 0.2, c_sgs = 0.5) gives BOMEX shallow cumulus (total LWP
+5.5 g/m²) and keeps the DYCOMS-II stratocumulus deck (LWP 40–59 g/m², entrainment 4.9 mm/s).
 
 ```
 julia --project=. -e 'using Pkg; Pkg.test()'                # tests

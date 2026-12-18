@@ -90,13 +90,13 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     # plumes and heats the cells (negative work is always taken from the TKE)
     c_pk::Float64 = 0.15
     # extra detrainment of the cloudy updraft near its cloud base z_cb: δ = det_c + det_cb/(z - z_cb + l_cb)
-    det_cb::Float64 = 0.0
+    det_cb::Float64 = 0.2
     l_cb::Float64 = 100.0
     # subgrid cloud fraction of the environment: Gaussian saturation deficit s with a prognostic variance
     # (transport, eddy diffusion, production by gradients and detrainment of plume air, dissipation
     # over c_sgs k/ε)
-    sgs_cloud::Bool = false
-    c_sgs::Float64 = 1.0
+    sgs_cloud::Bool = true
+    c_sgs::Float64 = 0.5
 end
 
 """

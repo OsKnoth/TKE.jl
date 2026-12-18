@@ -112,7 +112,7 @@ BOMEX, hours 3–6 (energy, water and mass conserved to round-off):
 
 | run | LWP updraft | LWP mean | cloud top [m] | M_max [kg/(m²s)] | subcloud Δθ_l, Δq_t (6 h) |
 |---|---|---|---|---|---|
-| exchange, a_u = 0.065, c_pk = 0.15 (default) | 4.1 g/m² | 0.6 g/m² | 1640 | 0.039 | +0.33 K, +0.04 g/kg |
+| exchange, a_u = 0.065, c_pk = 0.15, no subgrid cloud | 4.1 g/m² | 0.6 g/m² | 1640 | 0.039 | +0.33 K, +0.04 g/kg |
 | exchange, c_pk = 1 | 3.8 g/m² | 0.5 g/m² | 1642 | 0.037 | +0.37 K, −0.02 g/kg |
 | exchange, δ_c = 10⁻³ m⁻¹ | 8.4 g/m² | 0.6 g/m² | 1713 | 0.038 | +0.37 K, +0.02 g/kg |
 | face flux | 4.3 g/m² | 0 | 1644 | 0.039 | +0.32 K, +0.09 g/kg |
@@ -135,10 +135,10 @@ Nor on a non-local entrainment closure at the inversion (flux ratio, K_e = A B_s
 not enter there. The fluxes implied by the process tendencies show the source: the compensating
 subsidence of the updraft deposits heat just above cloud base (plume θ_l flux −0.6·10⁻² K m/s at 680 m,
 −1.5·10⁻² at 800 m), and the eddy diffusion carries it down into the mixed layer. A detrainment profile
-δ = δ_c + det_cb/(z − z_cb + l_cb) of the cloudy updraft (option `det_cb`, default 0) cools the cloud-base
+δ = δ_c + det_cb/(z − z_cb + l_cb) of the cloudy updraft (option `det_cb`) cools the cloud-base
 layer as the dying small clouds do in LES: the warming drops to 0.031, 0.019, 0.004 K/h for det_cb = 0.3,
 0.6, 1. But without a subgrid cloud fraction of the environment the detrained condensate saturates the
-cloud-base cell (thin stratiform layer, grid-mean LWP 1.6–10.5 g/m²), so the default keeps det_cb = 0.
+cloud-base cell (thin stratiform layer, grid-mean LWP 1.6–10.5 g/m²); alone it is not used.
 
 **Subgrid cloud fraction of the environment** (`sgs_cloud = true`, `c_sgs`): the saturation deficit
 s = q_c + a(q_v − q_vs) of a cell is Gaussian with a prognostic variance (state field `sv`, transported
@@ -147,7 +147,18 @@ over c_sgs k/ε); condensation relaxes to the
 condensate of the distribution, q_c* = σ(QΦ(Q) + φ(Q)), cloud fraction Φ(Q), Q = s̄/σ (σ → 0: the
 Fischer–Burmeister equilibrium). BOMEX with det_cb = 0.3: partial cloud near cloud base (C ≤ 0.34)
 instead of a saturated layer, subcloud warming 0.030 K/h, total LWP 7 g/m², but maximum cover 0.39
-(LES ≈ 0.1) and moistening of the subcloud layer by 0.3 g/kg; DYCOMS keeps its deck. Default off.
+(LES ≈ 0.1) and moistening of the subcloud layer by 0.3 g/kg; DYCOMS keeps its deck.
+
+**Calibration** (scan det_cb ∈ {0.1, 0.2, 0.3, 0.45} × c_sgs ∈ {0.5, 1, 2}): larger det_cb means less
+subcloud warming but more moistening and cover. Default: `sgs_cloud = true`, det_cb = 0.2, c_sgs = 0.5.
+
+| | BOMEX subcloud Δθ_l / Δq_t (6 h) | BOMEX LWP updraft + env | max cover | DYCOMS LWP (h2–4), w_e |
+|---|---|---|---|---|
+| default | +0.27 K / +0.19 g/kg | 3.4 + 2.1 g/m² | 0.36 | 44–59 g/m², 4.9 mm/s |
+| without subgrid cloud and det_cb | +0.33 K / +0.04 g/kg | 4.1 + 0.6 g/m² | 0.05 | 43–52 g/m², 4.1 mm/s |
+| LES | ≈ 0 | 5–10 g/m² | ≈ 0.1 | ≈ 4 mm/s (obs.) |
+
+The cover stays the weakest point (no setting below 0.28).
 
 ## Further moist cases
 
