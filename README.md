@@ -42,10 +42,11 @@ buoyancy work goes partly (c_pk = 0.15) to the TKE and is otherwise dissipated i
 process has its place in the GENERIC structure, and the column entropy budget (surface, forcing,
 dynamics, productions of eddy diffusion, mass flux, dissipation, subgrid variance and condensation) is
 recorded; all productions are non-negative in every step. The environment has a subgrid cloud fraction
-(Gaussian saturation deficit with prognostic variance, whose entropy is part of the entropy functional)
+(skewed gamma distribution of the saturation deficit with prognostic variance, whose entropy is part of
+the entropy functional)
 and the updraft a cloud-base detrainment peak. One
 parameter set (a_u = 0.065, c_pk = 0.15, det_cb = 0.2, c_sgs = 0.5) gives BOMEX shallow cumulus (total LWP
-5.6 g/m²) and keeps the DYCOMS-II stratocumulus deck (LWP 40–57 g/m², entrainment 4.9 mm/s).
+7.4 g/m², maximum cover 0.20) and keeps the DYCOMS-II stratocumulus deck (LWP 38–59 g/m², entrainment 4.9 mm/s).
 
 ```
 julia --project=. -e 'using Pkg; Pkg.test()'                # tests

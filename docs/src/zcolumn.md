@@ -164,12 +164,22 @@ BOMEX with det_cb = 0.3: partial cloud near cloud base (C ≤ 0.34)
 instead of a saturated layer, subcloud warming 0.030 K/h, total LWP 7 g/m², but maximum cover 0.39
 (LES ≈ 0.1) and moistening of the subcloud layer by 0.3 g/kg; DYCOMS keeps its deck.
 
+**Skewed distribution** (`sgs_pdf = :gamma`, `sgs_shape = k`, default k = 0.25): s = s̄ + σ(Y − k)/√k,
+Y ~ Γ(k, 1), skewness 2/√k (k = 1: exponential); cloud fraction Q(k, x), condensate
+σ(kQ(k+1, x) − xQ(k, x))/√k and the clipped variance from regularized incomplete gamma functions
+(`gamma_inc`, `gamma_cloud`, `clipped_factor`). For a given condensate the skewed distribution has a
+smaller cloud fraction: BOMEX maximum cover 0.37 (Gauss) → 0.26 (k = 1) → 0.24 (k = 0.5) → 0.20 (k = 0.25),
+subcloud warming 0.033 K/h, total LWP 2.8 + 4.6 g/m², cloud base 400 m; DYCOMS, Soares and the fog
+unchanged. The LES cover ≈ 0.1 is not reached: the evaporation of the cloud-base detrainment, which
+removes the subcloud warming, keeps the cloud-base layer close to saturation (s̄ ≈ −0.04 g/kg).
+
 **Calibration** (scan det_cb ∈ {0.1, 0.2, 0.3, 0.45} × c_sgs ∈ {0.5, 1, 2}): larger det_cb means less
 subcloud warming but more moistening and cover. Default: `sgs_cloud = true`, det_cb = 0.2, c_sgs = 0.5.
 
 | | BOMEX subcloud Δθ_l / Δq_t (6 h) | BOMEX LWP updraft + env | max cover | DYCOMS LWP (h2–4), w_e |
 |---|---|---|---|---|
-| default | +0.27 K / +0.20 g/kg | 3.3 + 2.3 g/m² | 0.37 | 47–57 g/m², 4.9 mm/s |
+| default (gamma, k = 0.25) | +0.25 K / +0.25 g/kg | 2.8 + 4.6 g/m² | 0.20 | 42–59 g/m², 4.9 mm/s |
+| Gaussian deficit | +0.27 K / +0.20 g/kg | 3.3 + 2.3 g/m² | 0.37 | 47–57 g/m², 4.9 mm/s |
 | without subgrid cloud and det_cb | +0.33 K / +0.04 g/kg | 4.1 + 0.6 g/m² | 0.05 | 43–52 g/m², 4.1 mm/s |
 | LES | ≈ 0 | 5–10 g/m² | ≈ 0.1 | ≈ 4 mm/s (obs.) |
 

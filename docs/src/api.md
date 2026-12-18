@@ -87,6 +87,12 @@ TKE.clipped_variance
 TKE.condensate_shift
 TKE.sgs_equilibrium
 TKE.sat_deficit_v
+TKE.gamma_inc
+TKE.lgamma_lanczos
+TKE.gamma_excess
+TKE.gamma_cloud
+TKE.sgs_cloud_pdf
+TKE.clipped_factor
 TKE.sgs_production
 TKE.gauss_cloud
 TKE.sat_deficit
