@@ -251,8 +251,9 @@ using LinearAlgebra
         r = run_mzscm(p, bomex(); verbose = false)
         a = r.ts[end]
         # column entropy: surface input + external change + dynamics + productions, each production ≥ 0 in every step
-        @test abs(a.dS - (a.Ssfc + a.Sext + a.Sdyn + a.Pi_ed + a.Pi_mf + a.Pi_diss + a.Pi_cond)) < 1e-6 * abs(a.Ssfc)
-        @test a.Pimf_min >= 0 && a.Pied_min >= 0
+        # (entropy functional with the subgrid variance, Π_sv: dissipation of the variance)
+        @test abs(a.dS - (a.Ssfc + a.Sext + a.Sdyn + a.Pi_ed + a.Pi_mf + a.Pi_diss + a.Pi_sv + a.Pi_cond)) < 1e-6 * abs(a.Ssfc)
+        @test a.Pimf_min >= 0 && a.Pied_min >= 0 && a.Pisv_min >= 0 && a.Picond_min >= -1e-9
         @test a.Pi_mf > 0 && a.Pi_diss > 0 && a.Pi_cond >= 0
         @test a.nu_mf < 0.2                                 # cells stay convex mixtures
         # the exchange is energy-exact: enthalpy of the cells + buoyancy work to the TKE = 0
@@ -283,11 +284,28 @@ using LinearAlgebra
         a = r.ts[end]
         @test abs(a.res) < 1e-11 * abs(a.Q)
         @test abs(a.resw) < 1e-11 * a.Wt
-        @test a.Pimf_min >= 0 && a.Pi_cond > 0
+        @test a.Pimf_min >= 0 && a.Pi_cond > 0 && a.Pisv_min >= 0 && a.Picond_min >= -1e-9
+        @test abs(a.dS - (a.Ssfc + a.Sext + a.Sdyn + a.Pi_ed + a.Pi_mf + a.Pi_diss + a.Pi_sv + a.Pi_cond)) < 1e-6 * abs(a.Ssfc)
         @test 0 < a.cover < 1                               # partial cloud instead of a saturated layer
         @test all(>=(0), r.state.sv) && maximum(r.state.sv) > 0   # prognostic variance
         r0 = run_mzscm(bomex_params(; t_end = 600.0), bomex(sgs_cloud = false); verbose = false)
         @test all(iszero, r0.state.sv)                      # no variance without the scheme
+        @test TKE.variance_entropy(r0.p, r0.mc, r0.g, r0.state) == 0
+        # entropy of the variance: v(z) = Var(min(y, z)) of y ~ N(0, 1), ΔS = -ρ G σ² v/2 < 0, maximal
+        # over the condensate at the Gaussian q_c*
+        @test TKE.clipped_variance(12.0) ≈ 1 && TKE.clipped_variance(-12.0) < 1e-20
+        @test TKE.clipped_variance(0.0) ≈ 0.3408451 atol = 1e-6
+        Q = TKE.condensate_shift(0.1)
+        @test TKE.gauss_cloud(Q, 1.0).qc ≈ 0.1 rtol = 1e-10
+        p, mc = bomex_params(), bomex()
+        T, ρ = 290.0, 1.1
+        ρv = TKE.esat(mc, T) / (mc.Rv * T)
+        E = TKE.ie_moist(p, mc, T, ρ - ρv, ρv, 0.0)
+        sv = (4e-4)^2
+        @test TKE.variance_entropy_density(p, mc, ρ, ρv, 0.0, E, sv) < 0
+        @test TKE.variance_entropy_density(p, mc, ρ, ρv, 0.0, E, 4sv) < TKE.variance_entropy_density(p, mc, ρ, ρv, 0.0, E, sv)
+        sd = TKE.sat_deficit_v(p, mc, T, ρ, ρv, 0.0)
+        @test TKE.sgs_equilibrium(p, mc, ρ, ρv, E, sv) ≈ ρ * TKE.gauss_cloud(sd.s, sqrt(sv)).qc rtol = 2e-3
     end
 
     @testset "moist z column: DYCOMS-II RF01, Soares, GABLS1 fog" begin

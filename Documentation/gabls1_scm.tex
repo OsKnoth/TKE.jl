@@ -990,8 +990,8 @@ eddy diffusion of $\sigma$, $q_v$, $q_c$ & $M_{\rm mix}$, $\mathbb W = (\rho K/T
 shear production, TKE diffusion & $M_{\rm turb}$, $M_{\rm diff}$ & as in the dry column \\
 dissipation & $M_{\rm diss}$ & $\Pi_{\rm diss} = \int\rho\varepsilon/T \ge 0$ \\
 condensation (cells, plumes) & non-quadratic dissipation potential & rate with the sign of $\mu_v - \mu_l$: $\Pi_{\rm cond} \ge 0$ \\
-condensation with subgrid cloud & same, per subgrid parcel & relaxation to the condensate of the Gaussian deficit; each parcel relaxes to its own saturation \\
-subgrid variance $\sigma_s^2$ & turbulent subsystem (as $\varepsilon$) & no energy; produced by gradients and detrainment, dissipated over $c_{\rm sgs}k/\varepsilon$ \\
+condensation with subgrid cloud & same, gradient of $S + S_{\rm var}$ & relaxation to the maximum of the cell entropy with the variance ($\approx$ Gaussian $q_c^*$): $\Pi_{\rm cond} \ge 0$ \\
+subgrid variance $\sigma_s^2$ & entropy $S_{\rm var} = -\tfrac12\int\rho G\sigma_s^2v \le 0$, turbulent subsystem (as $\varepsilon$) & no energy; production stores entropy taken from $\Pi_{\rm ed}$, $\Pi_{\rm mf}$ (bounded by the mixing entropy), dissipation over $c_{\rm sgs}k/\varepsilon$: $\Pi_{\rm sv} \ge 0$ \\
 updraft, downdraft (incl.\ cloud-base detrainment) & non-local exchange $M_{\rm mf}$ & isobaric mixing of exchanged parcels: $\Pi_{\rm mf} \ge 0$ for any $D \ge 0$ \\
 plume buoyancy work & reversible exchange with TKE, $M_{\rm diss}$ of the plume & fraction $c_{pk}$ of the positive work to the TKE, the rest heats ($\ge 0$) \\
 surface fluxes & boundary port & $J_{h,0}$, $E_s$; entropy $J_{\sigma,0} = (J_{h,0} - \Delta\mu_vE_s)/T_1$ \\
@@ -1052,9 +1052,10 @@ $\nu = \max_i\Delta t\sum_kr_k/m_i \le 1$ (BOMEX $\nu \approx 0.01$, DYCOMS $\nu
 cooling, not in the highest cell with $q_c > 10^{-6}$: with the exchange form, condensate detrained
 into the inversion cell would otherwise move the start into a cell without radiative cooling.
 
-\paragraph{Entropy budget.} The column entropy $S = \sum\Delta z\,s$ is recorded at the substeps:
+\paragraph{Entropy budget.} The column entropy $S = \sum\Delta z\,s + S_{\rm var}$ (uniform cells plus the
+subgrid variance, below) is recorded at the substeps:
 \begin{equation}
-\Delta S = S_{\rm sfc} + S_{\rm ext} + \Delta S_{\rm dyn} + \Pi_{\rm ed} + \Pi_{\rm mf} + \Pi_{\rm diss} + \Pi_{\rm cond},
+\Delta S = S_{\rm sfc} + S_{\rm ext} + \Delta S_{\rm dyn} + \Pi_{\rm ed} + \Pi_{\rm mf} + \Pi_{\rm diss} + \Pi_{\rm sv} + \Pi_{\rm cond},
 \end{equation}
 with the surface input $S_{\rm sfc} = \sum J_{\sigma,0}\Delta t$, the change $S_{\rm ext}$ by radiation and
 large-scale forcing, and the change $\Delta S_{\rm dyn}$ of the reversible dynamics (off-centring and
@@ -1068,15 +1069,15 @@ condensation of the detrained water into $\Pi_{\rm cond}$ of the cells.
 \caption{Column entropy budgets [J/(K\,m$^2$)] over the whole runs (BOMEX 6\,h, DYCOMS 4\,h, Soares 8\,h).}
 \label{tab:entropy}
 \small
-\begin{tabular}{lrrrrrrrr}
+\begin{tabular}{lrrrrrrrrr}
 \toprule
-run & $\Delta S$ & $S_{\rm sfc}$ & $S_{\rm ext}$ & $\Delta S_{\rm dyn}$ & $\Pi_{\rm ed}$ & $\Pi_{\rm mf}$ & $\Pi_{\rm diss}$ & $\Pi_{\rm cond}$ \\
+run & $\Delta S$ & $S_{\rm sfc}$ & $S_{\rm ext}$ & $\Delta S_{\rm dyn}$ & $\Pi_{\rm ed}$ & $\Pi_{\rm mf}$ & $\Pi_{\rm diss}$ & $\Pi_{\rm sv}$ & $\Pi_{\rm cond}$ \\
 \midrule
-BOMEX & 26 & 11872 & $-12060$ & 0.000 & 39.9 & 83.2 & 61.8 & 28.0 \\
-BOMEX, no subgrid cloud & 148 & 11874 & $-11967$ & 0.000 & 41.4 & 103.4 & 61.4 & 35.1 \\
-DYCOMS & 2172 & 6663 & $-4657$ & 0.25 & 22.1 & 88.1 & 38.8 & 16.6 \\
-DYCOMS, face flux ($a_u = 0.04$) & 2153 & 6663 & $-4678$ & 0.28 & 29.0 & 84.4 & 50.1 & 4.4 \\
-Soares & 14490 & 14251 & 0 & 0.002 & 43.1 & 74.6 & 121.3 & 0 \\
+BOMEX & 23 & 11872 & $-12060$ & 0.001 & 29.9 & 44.9 & 61.7 & 58.4 & 16.7 \\
+BOMEX, no subgrid cloud & 148 & 11874 & $-11967$ & 0.000 & 41.4 & 103.4 & 61.4 & -- & 35.1 \\
+DYCOMS & 2167 & 6663 & $-4662$ & 0.28 & 17.3 & 62.6 & 38.7 & 39.8 & 7.3 \\
+DYCOMS, face flux ($a_u = 0.04$) & 2153 & 6663 & $-4678$ & 0.28 & 29.0 & 84.4 & 50.1 & -- & 4.4 \\
+Soares & 14490 & 14251 & 0 & 0.002 & 34.5 & 64.9 & 121.3 & 18.0 & 0 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1105,7 +1106,7 @@ $\approx 0.07$--$0.1$, base $\approx 500$\,m, top 1500--1700\,m.}
 run & LWP$_u$ & LWP$_{\rm mean}$ & cover & base & top & $M_{\max}$ & $\Delta\theta_l$ & $\Delta q_t$ \\
  & [g/m$^2$] & [g/m$^2$] & & [m] & [m] & [kg/(m$^2$s)] & [K] & [g/kg] \\
 \midrule
-default & 3.4 & 2.1 & 0.36 & 520 & 1611 & 0.040 & $+0.27$ & $+0.19$ \\
+default & 3.3 & 2.3 & 0.37 & 520 & 1609 & 0.040 & $+0.27$ & $+0.20$ \\
 no subgrid cloud, $c_{db} = 0$ & 4.1 & 0.6 & 0.046 & 598 & 1640 & 0.039 & $+0.33$ & $+0.04$ \\
 $c_{pk} = 1$ & 3.8 & 0.5 & 0.049 & 600 & 1642 & 0.037 & $+0.37$ & $-0.02$ \\
 $c_{pk} = 0$, $a_u = 0.07$ & 4.6 & 0.6 & 0.051 & 600 & 1647 & 0.042 & $+0.34$ & $+0.03$ \\
@@ -1176,8 +1177,9 @@ subgrid cloud fraction (below).
 
 \paragraph{Subgrid cloud fraction of the environment.} With the option \texttt{sgs\_cloud} the
 environment of a cell is not homogeneous: its saturation deficit $s = q_c + a(q_v - q_{vs})$,
-$a = (1 + L\beta/c_{pm})^{-1}$, $\beta = \partial q_{vs}/\partial T$ (invariant under condensation, $s = q_c$ when
-saturated), is Gaussian with the mean $\bar s$ of the cell and a prognostic variance $\sigma_s^2$ (per unit
+$q_{vs} = \rho_{vs}(T)/\rho$, $a = \big(1 + q_v(L - R_vT)^2/(R_vc_{vm}T^2)\big)^{-1}$, taken along the
+isochoric path of the condensation step (constant $\rho$, $E$, $q_t$; $s$ is invariant to first order and
+$s = q_c$ when saturated), is Gaussian with the mean $\bar s$ of the cell and a prognostic variance $\sigma_s^2$ (per unit
 mass, transported with $W$ like $k$ and $\varepsilon$, no energy),
 \begin{equation}
 \partial_t\sigma_s^2 = \frac{1}{\rho}\partial_z\big(\rho K_h\partial_z\sigma_s^2\big)
@@ -1189,10 +1191,34 @@ over $c_{\rm sgs}k/\varepsilon$ (implicit); without transport its steady state i
 balance $\sigma_s^2 = c_{\rm sgs}(k/\varepsilon)P$. Condensation
 relaxes (backward Euler, $\tau_c$, constant $E$ and $q_t$) to the condensate of the distribution,
 $q_c^* = \sigma_s(Q\,\Phi(Q) + \varphi(Q))$, $Q = \bar s/\sigma_s$, with the cloud fraction $C = \Phi(Q)$; for $\sigma_s \to 0$
-this is the equilibrium of the Fischer--Burmeister relaxation. Each subgrid parcel relaxes to its own
-saturation, so the second law holds for the heterogeneous cell; the recorded $\Pi_{\rm cond}$ uses the
-homogeneous cell entropy and stays positive in all runs. The cover is $C$ plus the cloudy updraft area.
-Energy and water remain exact.
+this is the equilibrium of the Fischer--Burmeister relaxation (the gradient production uses the
+isobaric $a$ and $\beta$). The cover is $C$ plus the cloudy updraft area. Energy and water remain exact.
+
+\paragraph{Entropy of the subgrid variance.} The variance enters the entropy functional, so that it is a
+GENERIC subsystem like the TKE. Along the condensation path the specific entropy of a parcel has the
+slope $\partial\sigma/\partial q_c = R_v\ln(e/e_s) \approx G\,(s - q_c)$ and the curvature
+$G = R_v/(a\,q_v)$. For a given mean condensate $\bar q_c$ the distribution of maximum entropy over the
+Gaussian parcels is $c = \max(s - \lambda, 0)$ with $\bar q_c = \sigma_s\,g(Q)$, $g(Q) = Q\Phi(Q) + \varphi(Q)$,
+$Q = (\bar s - \lambda)/\sigma_s$; with the parcel entropy $-\tfrac12G(s - c)^2$ the cell entropy relative to the
+uniform cell is
+\begin{equation}
+S_{\rm var} = -\tfrac12\,\rho\,G\,\mathrm{Var}\big(\min(s, \lambda)\big) = -\tfrac12\,\rho\,G\,\sigma_s^2\,v(z), \qquad
+v(z) = \Phi - z\varphi + z^2\Phi(1 - \Phi) + 2z(1 - \Phi)\varphi - \varphi^2,
+\end{equation}
+$z = (\lambda - \bar s)/\sigma_s$, $\Phi = \Phi(z)$: the variance of the subsaturation part of the deficit, $v = 1$
+without condensate, $v \to 0$ when all parcels are saturated. $S_{\rm var} \le 0$ decreases with $\sigma_s^2$,
+and its derivative with respect to $\bar q_c$ is $G\lambda$, so that $\partial(S + S_{\rm var})/\partial\rho_c \approx
+G(\bar s - s_{\rm eq}(\bar q_c))$ vanishes at the Gaussian condensate $q_c^*(\bar s, \sigma_s)$. Condensation relaxes
+to the maximum of $S + S_{\rm var}$ along the isochoric path (it differs from $q_c^*$ by less than 0.1\,\%),
+which gives $\Pi_{\rm cond} \ge 0$ exactly. The production of variance stores the entropy
+$\Delta S_{\rm var} < 0$: the gradient part is booked against $\Pi_{\rm ed}$ (the eddy diffusion does not mix
+completely), the detrainment part against $\Pi_{\rm mf}$; it is bounded by the isobaric mixing entropy of
+the detrained mass in the cell (the quadratic model with the cell's $G \propto 1/q_v$ overestimates the
+stored entropy where moist air detrains into the dry air above the inversion; without the bound
+$\Pi_{\rm mf}$ was negative in single DYCOMS steps). The dissipation of the variance returns the entropy,
+$\Pi_{\rm sv} = -\sum\Delta z\,\partial_{\sigma^2}S_{\rm var}\,\sigma_s^2/(c_{\rm sgs}k/\varepsilon)\,\Delta t \ge 0$ (with the
+diffusion of $\sigma_s^2$, which is small). All productions are non-negative in every step of BOMEX,
+DYCOMS ($\Delta z = 40$ and 20\,m), Soares and the fog; the bound changes the DYCOMS LWP by a few g/m$^2$.
 
 In BOMEX with $c_{db} = 0.3$, $c_{\rm sgs} = 1$ the environment cloud appears only near cloud base (about
 500--780\,m, $\sigma_s \approx 0.1$--$0.14$\,g/kg, $C \le 0.34$) instead of a saturated layer; the subcloud warming is 0.030\,K/h,
@@ -1213,10 +1239,11 @@ one trade-off: a larger $c_{db}$ reduces the subcloud warming (0.042 to 0.019\,K
 moistening (0.13 to 0.44\,g/kg in 6\,h) and the cover (0.28 to 0.51); a larger $c_{\rm sgs}$ adds environment
 condensate; DYCOMS keeps its deck except for $c_{db} = 0.1$ (LWP below 40\,g/m$^2$ or, with $c_{\rm sgs} = 2$,
 evaporating). The default $c_{db} = 0.2$, $c_{\rm sgs} = 0.5$ (subgrid cloud on) gives in BOMEX a subcloud
-warming of 0.036\,K/h (0.048 without), moistening 0.19\,g/kg, total LWP 5.5\,g/m$^2$ (updraft 3.4,
-environment 2.1, LES 5--10) and a maximum cover of 0.36 (LES $\approx 0.1$), and in DYCOMS LWP 40--59\,g/m$^2$,
-cloud 550--860\,m, $w_e = 4.9$\,mm/s (with $\Delta z = 20$\,m 64--90\,g/m$^2$, 3.1\,mm/s). Soares (no cloud) is
-unchanged, the fog nearly (LWP 32.8 and 40.1\,g/m$^2$). The cover stays the weakest point: no setting
+warming of 0.036\,K/h (0.048 without), moistening 0.20\,g/kg, total LWP 5.6\,g/m$^2$ (updraft 3.3,
+environment 2.3, LES 5--10) and a maximum cover of 0.37 (LES $\approx 0.1$), and in DYCOMS LWP 40--57\,g/m$^2$,
+cloud 550--860\,m, $w_e = 4.9$\,mm/s (with $\Delta z = 20$\,m 64--89\,g/m$^2$, 3.1\,mm/s). Soares (no cloud) is
+unchanged, the fog nearly (LWP 32.7 and 40.0\,g/m$^2$). These numbers include the isochoric deficit and
+the entropy-consistent condensation and variance storage (above). The cover stays the weakest point: no setting
 brings it below 0.28.
 
 \subsection{Stratocumulus, convective boundary layer and fog}
@@ -1318,16 +1345,16 @@ DYCOMS RF01 & eddy diffusion & 47.5 / 54.1 / 60.8 & cloud 490--850\,m, $w_e = 4.
  & up + down, $a_u = 0.1$ & 7.2 / 7.9 / 0 & deck evaporated, $w_e = 5.1$\,mm/s \\
  & up + down, face flux, $a_u = 0.07$ & 52.7 / 48.3 / 51.8 & cloud 530--810\,m, $w_e = 4.1$\,mm/s \\
  & up + down, face flux, $a_u = 0.04$ & 60.1 / 55.9 / 64.5 & cloud 520--850\,m, $w_e = 4.0$\,mm/s \\
- & default (subgrid cloud, $c_{db} = 0.2$) & 51.6 / 43.7 / 59.3 & cloud 550--860\,m, $w_e = 4.9$\,mm/s \\
- & default, $\Delta z = 20$\,m, $\Delta t = 10$\,s & 71.3 / 80.0 / 89.5 & cloud 520--840\,m, $w_e = 3.1$\,mm/s \\
+ & default (subgrid cloud, $c_{db} = 0.2$) & 53.9 / 46.5 / 57.4 & cloud 550--860\,m, $w_e = 4.9$\,mm/s \\
+ & default, $\Delta z = 20$\,m, $\Delta t = 10$\,s & 71.1 / 79.9 / 89.3 & cloud 500--840\,m, $w_e = 3.1$\,mm/s \\
  & exchange, $c_{pk} = 0.15$, $a_u = 0.065$, no subgrid cloud & 43.4 / 52.4 / 43.2 & cloud 530--860\,m, $w_e = 4.1$\,mm/s \\
  & exchange, $c_{pk} = 1$, $a_u = 0.065$ & 5.9 / 0.4 / 0.4 & deck evaporated, $w_e = 5.9$\,mm/s \\
  & exchange, $c_{pk} = 1$, $a_u = 0.04$ & 30.6 / 36.5 / 39.1 & cloud 560--880\,m, $w_e = 5.0$\,mm/s \\
  & exchange, $c_{pk} = 0$, $a_u = 0.07$ & 40.0 / 51.0 / 55.1 & inversion sinks, $w_e = -1.6$\,mm/s \\
 Soares & EDMF & -- & $z_i = 2375$\,m, $\partial_z\theta_\rho = -1.5\cdot10^{-4}$\,K/m \\
  & eddy diffusion & -- & $z_i = 2425$\,m, $\partial_z\theta_\rho = -1.9\cdot10^{-4}$\,K/m \\
-GABLS1 fog & RH 95\,\% & 32.8 & fog 0--231\,m, $u_* = 0.287$, $h = 203$\,m \\
- & RH 98\,\% & 40.1 & fog 0--231\,m, $u_* = 0.286$, $h = 201$\,m \\
+GABLS1 fog & RH 95\,\% & 32.7 & fog 0--231\,m, $u_* = 0.287$, $h = 203$\,m \\
+ & RH 98\,\% & 40.0 & fog 0--231\,m, $u_* = 0.286$, $h = 201$\,m \\
 \bottomrule
 \end{tabular}
 \end{table}

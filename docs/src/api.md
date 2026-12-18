@@ -80,6 +80,13 @@ TKE.mf_exchange
 TKE.mf_flux_form
 TKE.plume_layer
 TKE.column_entropy
+TKE.total_entropy
+TKE.variance_entropy
+TKE.variance_entropy_density
+TKE.clipped_variance
+TKE.condensate_shift
+TKE.sgs_equilibrium
+TKE.sat_deficit_v
 TKE.sgs_production
 TKE.gauss_cloud
 TKE.sat_deficit

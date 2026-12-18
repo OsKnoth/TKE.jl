@@ -100,13 +100,16 @@ buoyancy work is slightly negative in a cloud layer.
 | shear production, TKE diffusion, dissipation | M_turb, M_diff, M_diss |
 | condensation in cells and plumes (Fischer–Burmeister) | non-quadratic dissipation potential, rate with the sign of μ_v − μ_l |
 | updraft, downdraft | non-local exchange, isobaric mixing of exchanged parcels |
+| subgrid variance σ_s² of the saturation deficit | entropy S_var = −½∫ρGσ_s²v(z) ≤ 0 (turbulent subsystem like ε); production stores entropy taken from Π_ed, Π_mf, dissipation returns it (Π_sv ≥ 0) |
+| condensation with subgrid cloud | relaxation to the maximum of S + S_var (≈ Gaussian q_c*) |
 | surface fluxes | boundary port, J_σ0 = (J_h0 − Δμ_v E_s)/T₁ |
 | radiation, subsidence, moisture sink | external forcing (energy and entropy recorded) |
 
-`run_mzscm` records the column entropy budget ΔS = S_sfc + S_ext + ΔS_dyn + Π_ed + Π_mf + Π_diss + Π_cond
-(time-series fields `dS`, `Ssfc`, `Sext`, `Sdyn`, `Pi_ed`, `Pi_mf`, `Pi_diss`, `Pi_cond`, and the smallest
-per-step `Pimf_min`, `Pied_min`); all productions are non-negative in every step of BOMEX, DYCOMS and
-Soares.
+`run_mzscm` records the column entropy budget ΔS = S_sfc + S_ext + ΔS_dyn + Π_ed + Π_mf + Π_diss + Π_sv + Π_cond
+of the functional S = Σ Δz s + S_var (`total_entropy`; time-series fields `dS`, `Ssfc`, `Sext`, `Sdyn`,
+`Pi_ed`, `Pi_mf`, `Pi_diss`, `Pi_sv`, `Pi_cond`, and the smallest per-step `Pimf_min`, `Pied_min`,
+`Pisv_min`, `Picond_min`); all productions are non-negative in every step of BOMEX, DYCOMS, Soares and
+the fog.
 
 BOMEX, hours 3–6 (energy, water and mass conserved to round-off):
 
@@ -145,7 +148,19 @@ s = q_c + a(q_v − q_vs) of a cell is Gaussian with a prognostic variance (stat
 with W, eddy diffusion, production by the mean gradient and by detrainment of plume air, dissipation
 over c_sgs k/ε); condensation relaxes to the
 condensate of the distribution, q_c* = σ(QΦ(Q) + φ(Q)), cloud fraction Φ(Q), Q = s̄/σ (σ → 0: the
-Fischer–Burmeister equilibrium). BOMEX with det_cb = 0.3: partial cloud near cloud base (C ≤ 0.34)
+Fischer–Burmeister equilibrium). The deficit is taken along the isochoric path of the condensation step,
+a = 1/(1 + q_v(L − R_vT)²/(R_v c_vm T²)).
+
+**Entropy of the variance**: along that path a parcel has ∂σ/∂q_c ≈ G(s − q_c), G = R_v/(a q_v). The
+maximum-entropy distribution of a mean condensate over the Gaussian parcels is c = max(s − λ, 0), and the
+cell entropy relative to the uniform cell is S_var = −½ρG Var(min(s, λ)) = −½ρGσ²v(z), z = (λ − s̄)/σ
+(`variance_entropy_density`, `clipped_variance`, `condensate_shift`). Its maximum over q̄_c lies at the
+Gaussian q_c*; condensation relaxes to the exact maximum (`sgs_equilibrium`), so Π_cond ≥ 0. Variance
+production stores entropy: the gradient part is booked against Π_ed, the detrainment part against Π_mf,
+bounded by the isobaric mixing entropy of the detrained mass (`Πdet` of `sgs_production`); the
+dissipation gives Π_sv ≥ 0.
+
+BOMEX with det_cb = 0.3: partial cloud near cloud base (C ≤ 0.34)
 instead of a saturated layer, subcloud warming 0.030 K/h, total LWP 7 g/m², but maximum cover 0.39
 (LES ≈ 0.1) and moistening of the subcloud layer by 0.3 g/kg; DYCOMS keeps its deck.
 
@@ -154,7 +169,7 @@ subcloud warming but more moistening and cover. Default: `sgs_cloud = true`, det
 
 | | BOMEX subcloud Δθ_l / Δq_t (6 h) | BOMEX LWP updraft + env | max cover | DYCOMS LWP (h2–4), w_e |
 |---|---|---|---|---|
-| default | +0.27 K / +0.19 g/kg | 3.4 + 2.1 g/m² | 0.36 | 44–59 g/m², 4.9 mm/s |
+| default | +0.27 K / +0.20 g/kg | 3.3 + 2.3 g/m² | 0.37 | 47–57 g/m², 4.9 mm/s |
 | without subgrid cloud and det_cb | +0.33 K / +0.04 g/kg | 4.1 + 0.6 g/m² | 0.05 | 43–52 g/m², 4.1 mm/s |
 | LES | ≈ 0 | 5–10 g/m² | ≈ 0.1 | ≈ 4 mm/s (obs.) |
 

@@ -555,15 +555,118 @@ function sat_deficit(p::Params, mc::MoistCase, T, qv, qc, pr)
     β = qvs * L / (mc.Rv * T^2)
     cpm = qd * p.cp + qv * mc.cpv + qc * mc.cl
     a = 1 / (1 + L * β / cpm)
-    return (s = qc + a * (qv - qvs), a, β)
+    return (s = qc + a * (qv - qvs), a, β, qvs)
 end
 
 """
-    sgs_production(p, mc, g, st, Kh, up, dn, pr) -> (; prod, sbar, τ)
+Isochoric saturation deficit of a cell (ρ, ρ_v, ρ_c at T), the path of the condensation at constant ρ
+and E: `s = q_c + a (q_v - q_vs)`, `q_vs = ρ_vs(T)/ρ`, `a = 1/(1 + q_v (L - R_v T)²/(R_v c_vm T²))`, and the
+curvature `G = R_v/(a q_v) = -d²σ/dq_c²` of the specific entropy along that path (`σ` = s/ρ, J/(kg K)).
+Since `∂σ/∂q_c = R_v ln(e/e_s) ≈ G (s - q_c)`, the uniform cell is in equilibrium at `q_c = max(s, 0)`.
+"""
+function sat_deficit_v(p::Params, mc::MoistCase, T, ρ, ρv, ρc)
+    qv = max(ρv / ρ, 1e-12)
+    qvs = esat(mc, T) / (mc.Rv * T) / ρ
+    Lv = mc.L0 + (mc.cpv - mc.cl) * (T - mc.T0) - mc.Rv * T
+    cvm = cvm_density(p, mc, ρ - ρv - ρc, ρv, ρc) / ρ
+    a = 1 / (1 + qv * Lv^2 / (mc.Rv * cvm * T^2))
+    return (s = ρc / ρ + a * (ρv / ρ - qvs), a, qvs, G = mc.Rv / (a * qv))
+end
+
+"""
+Clipped-variance factor `v(z) = Var(min(y, σz))/σ²` of `y ~ N(0, σ²)`: 1 for `z → ∞` (no condensate),
+0 for `z → -∞` (all parcels saturated). Written without the cancellation of `E[min²] - E[min]²`.
+"""
+function clipped_variance(z)
+    Φ = 0.5 * erfc_approx(-z / sqrt(2))
+    Φc = 0.5 * erfc_approx(z / sqrt(2))
+    φ = exp(-0.5z^2) / sqrt(2π)
+    return max(Φ - z * φ + z^2 * Φ * Φc + 2z * Φc * φ - φ^2, 0.0)
+end
+
+"""
+Shift `Q = (s̄ - λ)/σ` of the maximum-entropy distribution of the mean condensate `q̄_c` over the Gaussian
+parcels, `q̄_c = σ (Q Φ(Q) + φ(Q))` (Newton on the convex increasing function from the right).
+"""
+function condensate_shift(r)
+    r <= 1e-20 && return -10.0
+    Q = r
+    for _ in 1:200
+        Φ = 0.5 * erfc_approx(-Q / sqrt(2))
+        gQ = Q * Φ + exp(-0.5Q^2) / sqrt(2π)
+        dQ = (gQ - r) / max(Φ, 1e-300)
+        Q -= dQ
+        (abs(dQ) < 1e-12 * (1 + abs(Q)) || Q < -10) && break
+    end
+    return max(Q, -10.0)
+end
+
+"""
+    variance_entropy_density(p, mc, ρ, ρv, ρc, E, sv) -> J/(K m³)
+
+Entropy of the subgrid fluctuations of the saturation deficit relative to the uniform cell. The parcels
+`s ~ N(s̄, σ²)` carry the condensate `c = max(s - λ, 0)` of the maximum-entropy distribution of the mean
+`q̄_c` (λ from [`condensate_shift`](@ref)); with the curvature `G = -∂²σ/∂q_c²` of the
+specific entropy along the (isochoric) condensation path ([`sat_deficit_v`](@ref)), the parcel entropy is `-G (s - c)²/2` and
+`ΔS = -ρ G Var(min(s, λ))/2 = -ρ G σ² v(z)/2 ≤ 0`, `z = (λ - s̄)/σ`. Its maximum over `q̄_c` is the Gaussian
+condensate `q_c*(s̄, σ)`, so the relaxation to `q_c*` produces entropy; dissipating the variance raises it.
+"""
+function variance_entropy_density(p::Params, mc::MoistCase, ρ, ρv, ρc, E, sv)
+    sv > 0 || return 0.0
+    ρd = ρ - ρv - ρc
+    T = temperature(p, mc, ρd, ρv, ρc, E)
+    G = sat_deficit_v(p, mc, T, ρ, ρv, ρc).G
+    σ = sqrt(sv)
+    z = -condensate_shift(ρc / ρ / σ)
+    return -0.5 * ρ * G * sv * clipped_variance(z)
+end
+
+"""
+Condensate density of maximum cell entropy (uniform cell + subgrid variance) along the isochoric
+condensation path (ρ, E and ρ_v + ρ_c fixed); to second order the Gaussian condensate `ρ q_c*(s̄, σ)`.
+Illinois iteration on the sign of the derivative (central differences).
+"""
+function sgs_equilibrium(p::Params, mc::MoistCase, ρ, Wt, E, sv)
+    S(c) = (v = Wt - c; ρd = ρ - Wt;
+            entropy_density(p, mc, temperature(p, mc, ρd, v, c, E), ρd, v, c) +
+            variance_entropy_density(p, mc, ρ, v, c, E, sv))
+    h = 1e-7 * Wt
+    dS(c) = (S(min(c + h, Wt - h)) - S(max(c - h, 0.0))) / (min(c + h, Wt - h) - max(c - h, 0.0))
+    a, b = 0.0, Wt * (1 - 1e-6)
+    fa, fb_ = dS(a), dS(b)
+    fa <= 0 && return 0.0
+    fb_ >= 0 && return b
+    side = 0
+    for _ in 1:100
+        c = (a * fb_ - b * fa) / (fb_ - fa)
+        fc = dS(c)
+        if fc > 0
+            a, fa = c, fc
+            side == 1 && (fb_ *= 0.5)
+            side = 1
+        else
+            b, fb_ = c, fc
+            side == -1 && (fa *= 0.5)
+            side = -1
+        end
+        b - a < 1e-9 * Wt && break
+    end
+    return 0.5 * (a + b)
+end
+
+"""Column entropy of the subgrid variance `Σ Δz ΔS` [J/(K m²)] (0 without `sgs_cloud`)."""
+variance_entropy(p::Params, mc::MoistCase, g::ZGrid, st::MZState) =
+    mc.sgs_cloud ? sum(g.dz[i] * variance_entropy_density(p, mc, st.rho[i], st.rv[i], st.rc[i], st.E[i], st.sv[i])
+                       for i in eachindex(st.rho)) : 0.0
+
+"""
+    sgs_production(p, mc, g, st, Kh, up, dn, pr) -> (; prod, prod_ed, prod_mf, Πdet, sbar, τ)
 
 Sources of the variance of the environment saturation deficit (per unit mass and time):
 `K_h (∂s/∂z)²` (eddy diffusion of the mean gradient, `∂s = a (∂q_t - β Π ∂θ_l)`) and `Σ D (s_det - s̄)²/m`
-(detrainment of the plumes' air into the cell), the mean deficit `s̄` and the time scale `τ = k/ε`.
+(detrainment of the plumes' air into the cell, `D (1 - DΔt/m)` the mixture variance), the isobaric mixing
+entropy `Πdet` [J/(K m²)] of the air detrained in `Δt` (bound for the entropy stored in its variance), the
+isochoric mean deficit `s̄` ([`sat_deficit_v`](@ref)) and the time scale `τ = k/ε`.
 The prognostic variance obeys `∂t σ² = ∇·(K_h ∇σ²) + prod - σ²/(c_sgs τ)` (transported with W).
 """
 function sgs_production(p::Params, mc::MoistCase, g::ZGrid, st::MZState, Kh, up, dn, pr)
@@ -572,24 +675,36 @@ function sgs_production(p::Params, mc::MoistCase, g::ZGrid, st::MZState, Kh, up,
     T = [temperature(p, mc, st.rho[i] - st.rv[i] - st.rc[i], st.rv[i], st.rc[i], st.E[i]) for i in 1:nz]
     qv = st.rv ./ st.rho; qc = st.rc ./ st.rho
     sd = [sat_deficit(p, mc, T[i], qv[i], qc[i], pr[i]) for i in 1:nz]
+    sv_ = [sat_deficit_v(p, mc, T[i], st.rho[i], st.rv[i], st.rc[i]).s for i in 1:nz]
     θl = [theta_l(p, mc, st, i) for i in 1:nz]
     Π = [(pr[i] / p.p00)^(p.Rd / p.cp) for i in 1:nz]
-    prod = zeros(nz)
+    prod_ed = zeros(nz)
     for f in 2:nz
         a = 0.5 * (sd[f-1].a + sd[f].a); β = 0.5 * (sd[f-1].β + sd[f].β); Πf = 0.5 * (Π[f-1] + Π[f])
         gs = a * ((qv[f] + qc[f] - qv[f-1] - qc[f-1]) - β * Πf * (θl[f] - θl[f-1])) / g.dzf[f]
         P = Kh[f] * gs^2
-        prod[f-1] += 0.5P
-        prod[f] += 0.5P
+        prod_ed[f-1] += 0.5P
+        prod_ed[f] += 0.5P
     end
+    prod_mf = zeros(nz)
+    Πdet = zeros(nz)                                   # isobaric mixing entropy of the detrainment in Δt
     for P in (up, dn), i in 1:nz
         P.det[i] > 0 || continue
-        Tx = T_of_sigma(p, mc, P.σx[i], 1 - P.qvx[i] - P.qcx[i], P.qvx[i], P.qcx[i], pr[i])
-        sx = sat_deficit(p, mc, Tx, P.qvx[i], P.qcx[i], pr[i]).s
-        prod[i] += P.det[i] * (sx - sd[i].s)^2 / m[i]
+        qvx, qcx = P.qvx[i], P.qcx[i]
+        Tx = T_of_sigma(p, mc, P.σx[i], 1 - qvx - qcx, qvx, qcx, pr[i])
+        ρx = pr[i] / ((p.Rd * (1 - qvx - qcx) + mc.Rv * qvx) * Tx)
+        sx = sat_deficit_v(p, mc, Tx, ρx, ρx * qvx, ρx * qcx).s
+        x = min(p.dt * P.det[i], m[i])
+        prod_mf[i] += P.det[i] * (1 - x / m[i]) * (sx - sv_[i])^2 / m[i]
+        hm = ((m[i] - x) * h_of_T(p, mc, T[i], qv[i], qc[i]) + x * h_of_T(p, mc, Tx, qvx, qcx)) / m[i]
+        qvm = ((m[i] - x) * qv[i] + x * qvx) / m[i]
+        qcm = ((m[i] - x) * qc[i] + x * qcx) / m[i]
+        σm = sigma_p(p, mc, T_of_h(p, mc, hm, qvm, qcm), 1 - qvm - qcm, qvm, qcm, pr[i])
+        σc = sigma_p(p, mc, T[i], 1 - qv[i] - qc[i], qv[i], qc[i], pr[i])
+        Πdet[i] += max(m[i] * σm - (m[i] - x) * σc - x * P.σx[i], 0.0)
     end
     τ = [min(max(st.k[i], p.k_min) / max(st.eps[i], p.eps_min), 3600.0) for i in 1:nz]
-    return (; prod, sbar = [x.s for x in sd], τ)
+    return (; prod = prod_ed .+ prod_mf, prod_ed, prod_mf, Πdet, sbar = sv_, τ)
 end
 
 """Root of the monotone relaxation residual `R(c)` on [0, Wt] (R(0) ≤ 0 ≤ R(Wt)); 0 if R(0) ≥ 0."""
@@ -951,10 +1066,14 @@ function mf_flux_form(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr, u
     return (; dH, dqv, dqc = zeros(nz), Pb = -wk ./ m, Fh = Jh, nu = maximum(p.dt * abs(Fq[f]) for f in 1:nz+1) )
 end
 
-"""Column entropy `Σ Δz s` [J/(K m²)] of the moist column."""
+"""Column entropy `Σ Δz s` [J/(K m²)] of the moist column (uniform cells)."""
 column_entropy(p::Params, mc::MoistCase, g::ZGrid, st::MZState) =
     sum(g.dz[i] * entropy_density(p, mc, temperature(p, mc, st.rho[i] - st.rv[i] - st.rc[i], st.rv[i], st.rc[i], st.E[i]),
                                   st.rho[i] - st.rv[i] - st.rc[i], st.rv[i], st.rc[i]) for i in eachindex(st.rho))
+
+"""Entropy functional of the column: uniform cells plus the subgrid variance ([`variance_entropy`](@ref))."""
+total_entropy(p::Params, mc::MoistCase, g::ZGrid, st::MZState) =
+    column_entropy(p, mc, g, st) + variance_entropy(p, mc, g, st)
 
 """
     mirreversible!(p, mc, g, st) -> diagnostics
@@ -1007,7 +1126,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     up = updraft(p, mc, g, st, cf, pr, ustar, p.g * vd0, Jσ0 / rho_s, Es / rho_s)
     dn = downdraft(p, mc, g, st, cf, pr)
     mf = mc.mf_form === :flux ? mf_flux_form(p, mc, g, st, cf, pr, up, dn) : mf_exchange(p, mc, g, st, cf, pr, up, dn)
-    S0 = column_entropy(p, mc, g, st)
+    S0 = total_entropy(p, mc, g, st)
     c = closure(p, g, st)
     zero_src = zeros(nz)
     Km, Kh = c.Km, c.Kh
@@ -1065,7 +1184,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         st.rv[i] = st.rho[i] * qv[i]
         st.rc[i] = st.rho[i] * qc[i]
     end
-    S_ed = column_entropy(p, mc, g, st)
+    S_ed = total_entropy(p, mc, g, st)
     # mass-flux part: the plume exchanges of the start state (explicit), buoyancy work to the TKE
     for i in 1:nz
         heat = (1 - mc.c_pk) * max(mf.Pb[i], 0.0)    # plume dissipation, ≥ 0
@@ -1074,7 +1193,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         st.rc[i] += dt * mf.dqc[i] / g.dz[i]
         Pb[i] += mf.Pb[i] - heat
     end
-    S_mf = column_entropy(p, mc, g, st)
+    S_mf = total_entropy(p, mc, g, st)
     set_theta!(p, mc, st)
 
     # dissipation rate and TKE (as the dry columns)
@@ -1105,7 +1224,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         st.eps .= eps
     end
     st.E .+= st.rho .* eps .* dt                       # dissipative heating at constant volume
-    S_diss = column_entropy(p, mc, g, st)
+    S_diss = total_entropy(p, mc, g, st)
 
     # large-scale forcing (external energy Fext)
     IE0 = sum(g.dz .* st.E)
@@ -1149,21 +1268,51 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     end
     Fext = sum(g.dz .* st.E) - IE0
     Fw = sum(g.dz .* (st.rv .+ st.rc)) - Wt0
-    S_ext = column_entropy(p, mc, g, st)
+    S_ext = total_entropy(p, mc, g, st)
 
     # condensation (implicit Fischer–Burmeister relaxation at constant E), or with the subgrid cloud
     # fraction: implicit relaxation to the condensate of the Gaussian deficit (at constant E and q_t)
     cond = 0.0
     Cenv = zeros(nz)
+    store_ed = store_mf = 0.0
+    S_sv = S_ext
     if mc.sgs_cloud
         sp = sgs_production(p, mc, g, st, Kh, up, dn, pressures(p, mc, st))
-        # prognostic variance: implicit diffusion, production, dissipation over c_sgs τ
-        diffusion_step!(st.sv, m, Dh, 0.0, sp.prod, dt; sink = 1 ./ (mc.c_sgs .* sp.τ), w)
+        # detrained variance (explicit): the entropy stored in it is bounded by the mixing entropy of the
+        # detrainment, so that the net production of the mass flux stays ≥ 0
+        for i in 1:nz
+            sp.prod_mf[i] > 0 || continue
+            Sv(x) = g.dz[i] * variance_entropy_density(p, mc, st.rho[i], st.rv[i], st.rc[i], st.E[i], x)
+            S0i = Sv(st.sv[i])
+            add = dt * sp.prod_mf[i]
+            if S0i - Sv(st.sv[i] + add) > sp.Πdet[i]
+                lo, hi = 0.0, 1.0
+                for _ in 1:50
+                    f = 0.5 * (lo + hi)
+                    S0i - Sv(st.sv[i] + f * add) > sp.Πdet[i] ? (hi = f) : (lo = f)
+                end
+                add *= lo
+            end
+            store_mf += Sv(st.sv[i] + add) - S0i
+            st.sv[i] += add
+        end
+        # implicit diffusion, production by the mean gradients, dissipation over c_sgs τ; the entropy stored
+        # by the gradient production (secant slope per cell) is booked against the eddy diffusion
+        sv0 = copy(st.sv)
+        diffusion_step!(st.sv, m, Dh, 0.0, sp.prod_ed, dt; sink = 1 ./ (mc.c_sgs .* sp.τ), w)
         st.sv .= max.(st.sv, 0.0)
+        for i in 1:nz
+            Sv(x) = g.dz[i] * variance_entropy_density(p, mc, st.rho[i], st.rv[i], st.rc[i], st.E[i], x)
+            d = st.sv[i] - sv0[i]
+            h = 1e-6 * max(sv0[i], 1e-12)
+            k = abs(d) > h ? (Sv(st.sv[i]) - Sv(sv0[i])) / d : (Sv(sv0[i] + h) - Sv(sv0[i])) / h
+            store_ed += k * dt * sp.prod_ed[i]
+        end
+        S_sv = total_entropy(p, mc, g, st)
         for i in 1:nz
             gc = gauss_cloud(sp.sbar[i], sqrt(st.sv[i]))
             Wt = st.rv[i] + st.rc[i]
-            ρcs = min(st.rho[i] * gc.qc, Wt)
+            ρcs = sgs_equilibrium(p, mc, st.rho[i], Wt, st.E[i], st.sv[i])
             ρc = (st.rc[i] + dt / mc.tau_c * ρcs) / (1 + dt / mc.tau_c)
             cond += (ρc - st.rc[i]) * g.dz[i]
             st.rv[i], st.rc[i] = Wt - ρc, ρc
@@ -1177,7 +1326,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         end
     end
     set_theta!(p, mc, st)
-    S_c = column_entropy(p, mc, g, st)
+    S_c = total_entropy(p, mc, g, st)
 
     clip = 0.0
     for i in 1:nz
@@ -1188,8 +1337,8 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     tau0 = hypot(Fu, Fv) / rho_s
     # entropy budget of the step [J/(K m²)]: surface input, productions of the eddy diffusion, the mass
     # flux, the dissipation and the condensation, and the change by the external forcing
-    ent = (Ssfc = Ssfc, Pi_ed = S_ed - S0 - Ssfc, Pi_mf = S_mf - S_ed, Pi_diss = S_diss - S_mf,
-           Sext = S_ext - S_diss, Pi_cond = S_c - S_ext)
+    ent = (Ssfc = Ssfc, Pi_ed = S_ed - S0 - Ssfc + store_ed, Pi_mf = S_mf - S_ed + store_mf, Pi_diss = S_diss - S_mf,
+           Sext = S_ext - S_diss, Pi_sv = S_sv - S_ext - store_ed - store_mf, Pi_cond = S_c - S_sv)
     return (; ustar, tau0, c, Ps, Pb, eps, clip, Q = Jh0 * dt, Qw = Es * dt, Fext, Fw, cond, Fq, ps, up, dn, mf, ent, Cenv)
 end
 
@@ -1216,9 +1365,9 @@ function mzstep!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     k0 = ke()
     mcoriolis!(mc, g, st, 0.5 * p.dt)
     W = ke() - k0
-    Sa = column_entropy(p, mc, g, st)
+    Sa = total_entropy(p, mc, g, st)
     dd = mdynamics!(p, mc, g, st)
-    Sdyn = column_entropy(p, mc, g, st) - Sa
+    Sdyn = total_entropy(p, mc, g, st) - Sa
     d = mirreversible!(p, mc, g, st)
     k1 = ke()
     mcoriolis!(mc, g, st, 0.5 * p.dt)
@@ -1282,9 +1431,9 @@ function run_mzscm(p::Params = bomex_params(), mc::MoistCase = bomex(); zf = not
     nhour = round(Int, 3600.0 / p.dt)
     e0 = energy(p, mc, g, st)
     W = Q = Qw = Fw = Fext = clip = Qnum = 0.0
-    en = Dict(k => 0.0 for k in (:Ssfc, :Pi_ed, :Pi_mf, :Pi_diss, :Sext, :Pi_cond, :Sdyn))
-    Pimf_min = Pied_min = Inf
-    S0 = column_entropy(p, mc, g, st)
+    en = Dict(k => 0.0 for k in (:Ssfc, :Pi_ed, :Pi_mf, :Pi_diss, :Sext, :Pi_sv, :Pi_cond, :Sdyn))
+    Pimf_min = Pied_min = Pisv_min = Picond_min = Inf
+    S0 = total_entropy(p, mc, g, st)
     ts = NamedTuple[]
     hourly = Dict{Int,MZState}(0 => copy(st))
     d = nothing
@@ -1299,12 +1448,14 @@ function run_mzscm(p::Params = bomex_params(), mc::MoistCase = bomex(); zf = not
         Qnum += d.Qnum
         Qw += d.Qw
         Fw += d.Fw
-        for k in (:Ssfc, :Pi_ed, :Pi_mf, :Pi_diss, :Sext, :Pi_cond)
+        for k in (:Ssfc, :Pi_ed, :Pi_mf, :Pi_diss, :Sext, :Pi_sv, :Pi_cond)
             en[k] += d.ent[k]
         end
         en[:Sdyn] += d.Sdyn
         Pimf_min = min(Pimf_min, d.ent.Pi_mf)
         Pied_min = min(Pied_min, d.ent.Pi_ed)
+        Pisv_min = min(Pisv_min, d.ent.Pi_sv)
+        Picond_min = min(Picond_min, d.ent.Pi_cond)
         if n % ndiag == 0 || n == 1
             e = energy(p, mc, g, st)
             zb, zt = cloud_extent(g, st)
@@ -1321,9 +1472,10 @@ function run_mzscm(p::Params = bomex_params(), mc::MoistCase = bomex(); zf = not
                        KE = e.KE, KEw = e.KEw, TKE = e.TKE, IE = e.IE, PE = e.PE, E = e.E, Wt = e.Wt,
                        wmax = d.wmax, iters = d.iters, W = W, Q = Q, Fext = Fext, clip = clip, Qnum = Qnum,
                        Qw = Qw, res = e.E - e0.E - W - Q - Fext - clip, resw = e.Wt - e0.Wt - Qw - Fw, dM = e.M - e0.M,
-                       dS = column_entropy(p, mc, g, st) - S0, Ssfc = en[:Ssfc], Pi_ed = en[:Pi_ed], Pi_mf = en[:Pi_mf],
+                       dS = total_entropy(p, mc, g, st) - S0, Ssfc = en[:Ssfc], Pi_ed = en[:Pi_ed], Pi_mf = en[:Pi_mf],
                        Pi_diss = en[:Pi_diss], Pi_cond = en[:Pi_cond], Sext = en[:Sext], Sdyn = en[:Sdyn],
-                       Pimf_min = Pimf_min, Pied_min = Pied_min, nu_mf = d.mf.nu))
+                       Pi_sv = en[:Pi_sv], Pimf_min = Pimf_min, Pied_min = Pied_min, Pisv_min = Pisv_min,
+                       Picond_min = Picond_min, nu_mf = d.mf.nu))
         end
         if n % nhour == 0
             hr = n ÷ nhour
