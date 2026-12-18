@@ -92,11 +92,15 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     # extra detrainment of the cloudy updraft near its cloud base z_cb: δ = det_c + det_cb/(z - z_cb + l_cb)
     det_cb::Float64 = 0.2
     l_cb::Float64 = 100.0
-    # subgrid cloud fraction of the environment: Gaussian saturation deficit s with a prognostic variance
+    # subgrid cloud fraction of the environment: saturation deficit s with a prognostic variance
     # (transport, eddy diffusion, production by gradients and detrainment of plume air, dissipation
     # over c_sgs k/ε)
     sgs_cloud::Bool = true
     c_sgs::Float64 = 0.5
+    # distribution of s: :gauss, or :gamma (shifted gamma s = s̄ + σ(Y - k)/√k, Y ~ Γ(k, 1), skewness 2/√k;
+    # k = sgs_shape, 1: exponential)
+    sgs_pdf::Symbol = :gamma
+    sgs_shape::Float64 = 0.25
 end
 
 """
@@ -573,6 +577,107 @@ function sat_deficit_v(p::Params, mc::MoistCase, T, ρ, ρv, ρc)
     return (s = ρc / ρ + a * (ρv / ρ - qvs), a, qvs, G = mc.Rv / (a * qv))
 end
 
+"""Logarithm of the gamma function (Lanczos, g = 7, |rel. error| < 1e-14 for x > 0)."""
+function lgamma_lanczos(x)
+    c = (0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313,
+         -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6,
+         1.5056327351493116e-7)
+    x < 0.5 && return log(π / abs(sin(π * x))) - lgamma_lanczos(1 - x)
+    x -= 1
+    a = c[1]
+    t = x + 7.5
+    for i in 1:8
+        a += c[i+1] / (x + i)
+    end
+    return 0.5 * log(2π) + (x + 0.5) * log(t) - t + log(a)
+end
+
+"""Regularized incomplete gamma functions `(P(a, x), Q(a, x))` (series / continued fraction)."""
+function gamma_inc(a, x)
+    x <= 0 && return (0.0, 1.0)
+    lpre = -x + a * log(x) - lgamma_lanczos(a)
+    if x < a + 1
+        ap, del = a, 1 / a
+        sum_ = del
+        for _ in 1:500
+            ap += 1
+            del *= x / ap
+            sum_ += del
+            abs(del) < abs(sum_) * 1e-15 && break
+        end
+        P = min(sum_ * exp(lpre), 1.0)
+        return (P, 1 - P)
+    else
+        b = x + 1 - a
+        c = 1 / 1e-300
+        d = 1 / b
+        h = d
+        for i in 1:500
+            an = -i * (i - a)
+            b += 2
+            d = an * d + b
+            abs(d) < 1e-300 && (d = 1e-300)
+            c = b + an / c
+            abs(c) < 1e-300 && (c = 1e-300)
+            d = 1 / d
+            del = d * c
+            h *= del
+            abs(del - 1) < 1e-15 && break
+        end
+        Q = min(exp(lpre) * h, 1.0)
+        return (1 - Q, Q)
+    end
+end
+
+"""
+Shifted-gamma deficit `s = s̄ + σ(Y - k)/√k`, `Y ~ Γ(k, 1)` (mean s̄, variance σ², skewness 2/√k): with the
+threshold `x = k + √k (λ - s̄)/σ` of Y, the fraction `P(s > λ) = Q(k, x)` and the excess
+`E[(s - λ)⁺]/σ = (k Q(k+1, x) - x Q(k, x))/√k` (x > 0; else all parcels exceed λ).
+"""
+function gamma_excess(k, x)
+    x <= 0 && return (C = 1.0, r = (k - x) / sqrt(k))
+    _, Q0 = gamma_inc(k, x)
+    _, Q1 = gamma_inc(k + 1, x)
+    return (C = Q0, r = max(k * Q1 - x * Q0, 0.0) / sqrt(k))
+end
+
+"""Cloud fraction and condensate `(C, q_c)` of the shifted-gamma deficit at λ = 0."""
+function gamma_cloud(sbar, σ, k)
+    σ <= 0 && return (C = sbar > 0 ? 1.0 : 0.0, qc = max(sbar, 0.0))
+    e = gamma_excess(k, k - sqrt(k) * sbar / σ)
+    return (C = e.C, qc = σ * e.r)
+end
+
+"""Cloud fraction and condensate of the subgrid distribution `mc.sgs_pdf` (`:gauss` or `:gamma`)."""
+sgs_cloud_pdf(mc::MoistCase, sbar, σ) = mc.sgs_pdf === :gamma ? gamma_cloud(sbar, σ, mc.sgs_shape) : gauss_cloud(sbar, σ)
+
+"""
+Clipped-variance factor `Var(min(s, λ))/σ²` of the maximum-entropy distribution of the mean condensate
+`r σ` over the parcels. Gaussian: [`clipped_variance`](@ref) at `z = -`[`condensate_shift`](@ref)`(r)`.
+Gamma (shape k): the threshold x of `r = E[(s - λ)⁺]/σ` (Newton from x = 0, monotone for the convex
+excess), `v = (E[min(Y,x)²] - E[min(Y,x)]²)/k` with `E[min] = k P(k+1,x) + x Q(k,x)`,
+`E[min²] = k(k+1) P(k+2,x) + x² Q(k,x)`; 0 when all parcels condense (x ≤ 0).
+"""
+function clipped_factor(mc::MoistCase, r)
+    mc.sgs_pdf === :gamma || return clipped_variance(-condensate_shift(r))
+    k = mc.sgs_shape
+    r <= 1e-20 && return 1.0
+    r >= sqrt(k) && return 0.0
+    x = 0.0
+    for _ in 1:300
+        e = gamma_excess(k, x)
+        dx = (e.r - r) * sqrt(k) / max(e.C, 1e-300)
+        x += dx
+        (abs(dx) < 1e-12 * (1 + x) || x > k + 60sqrt(k)) && break
+    end
+    x >= k + 60sqrt(k) && return 1.0
+    P1, Q0 = gamma_inc(k + 1, x)[1], gamma_inc(k, x)[2]
+    P2 = gamma_inc(k + 2, x)[1]
+    m1 = k * P1 + x * Q0
+    m2 = k * (k + 1) * P2 + x^2 * Q0
+    return clamp((m2 - m1^2) / k, 0.0, 1.0)
+end
+
 """
 Clipped-variance factor `v(z) = Var(min(y, σz))/σ²` of `y ~ N(0, σ²)`: 1 for `z → ∞` (no condensate),
 0 for `z → -∞` (all parcels saturated). Written without the cancellation of `E[min²] - E[min]²`.
@@ -617,14 +722,13 @@ function variance_entropy_density(p::Params, mc::MoistCase, ρ, ρv, ρc, E, sv)
     T = temperature(p, mc, ρd, ρv, ρc, E)
     G = sat_deficit_v(p, mc, T, ρ, ρv, ρc).G
     σ = sqrt(sv)
-    z = -condensate_shift(ρc / ρ / σ)
-    return -0.5 * ρ * G * sv * clipped_variance(z)
+    return -0.5 * ρ * G * sv * clipped_factor(mc, ρc / ρ / σ)
 end
 
 """
 Condensate density of maximum cell entropy (uniform cell + subgrid variance) along the isochoric
 condensation path (ρ, E and ρ_v + ρ_c fixed); to second order the Gaussian condensate `ρ q_c*(s̄, σ)`.
-Illinois iteration on the sign of the derivative (central differences).
+Illinois iteration on the derivative (central differences); returns the last iterate.
 """
 function sgs_equilibrium(p::Params, mc::MoistCase, ρ, Wt, E, sv)
     S(c) = (v = Wt - c; ρd = ρ - Wt;
@@ -637,8 +741,11 @@ function sgs_equilibrium(p::Params, mc::MoistCase, ρ, Wt, E, sv)
     fa <= 0 && return 0.0
     fb_ >= 0 && return b
     side = 0
-    for _ in 1:100
-        c = (a * fb_ - b * fa) / (fb_ - fa)
+    c = a
+    for _ in 1:200
+        cn = (a * fb_ - b * fa) / (fb_ - fa)
+        conv = abs(cn - c) < 1e-10 * Wt
+        c = cn
         fc = dS(c)
         if fc > 0
             a, fa = c, fc
@@ -649,9 +756,9 @@ function sgs_equilibrium(p::Params, mc::MoistCase, ρ, Wt, E, sv)
             side == -1 && (fa *= 0.5)
             side = -1
         end
-        b - a < 1e-9 * Wt && break
+        (conv || b - a < 1e-10 * Wt) && break
     end
-    return 0.5 * (a + b)
+    return c
 end
 
 """Column entropy of the subgrid variance `Σ Δz ΔS` [J/(K m²)] (0 without `sgs_cloud`)."""
@@ -1310,7 +1417,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         end
         S_sv = total_entropy(p, mc, g, st)
         for i in 1:nz
-            gc = gauss_cloud(sp.sbar[i], sqrt(st.sv[i]))
+            gc = sgs_cloud_pdf(mc, sp.sbar[i], sqrt(st.sv[i]))
             Wt = st.rv[i] + st.rc[i]
             ρcs = sgs_equilibrium(p, mc, st.rho[i], Wt, st.E[i], st.sv[i])
             ρc = (st.rc[i] + dt / mc.tau_c * ρcs) / (1 + dt / mc.tau_c)

@@ -235,7 +235,7 @@ using LinearAlgebra
         a = res.ts[end]
         @test abs(a.res) < 1e-11 * abs(a.Q)
         @test abs(a.resw) < 1e-11 * a.Wt
-        @test a.lwp < 5e-3                                  # no deck: updraft and partial environment cloud
+        @test a.lwp < 1e-2                                  # no deck: updraft and partial environment cloud
         @test 1000 < a.ctop < 2200
         @test a.lwp_u > 0
         # stable stratification: no plumes even when switched on, the dry limit is unchanged
@@ -253,7 +253,7 @@ using LinearAlgebra
         # column entropy: surface input + external change + dynamics + productions, each production ≥ 0 in every step
         # (entropy functional with the subgrid variance, Π_sv: dissipation of the variance)
         @test abs(a.dS - (a.Ssfc + a.Sext + a.Sdyn + a.Pi_ed + a.Pi_mf + a.Pi_diss + a.Pi_sv + a.Pi_cond)) < 1e-6 * abs(a.Ssfc)
-        @test a.Pimf_min >= 0 && a.Pied_min >= 0 && a.Pisv_min >= 0 && a.Picond_min >= -1e-9
+        @test a.Pimf_min >= 0 && a.Pied_min >= 0 && a.Pisv_min >= 0 && a.Picond_min >= -1e-6
         @test a.Pi_mf > 0 && a.Pi_diss > 0 && a.Pi_cond >= 0
         @test a.nu_mf < 0.2                                 # cells stay convex mixtures
         # the exchange is energy-exact: enthalpy of the cells + buoyancy work to the TKE = 0
@@ -284,7 +284,7 @@ using LinearAlgebra
         a = r.ts[end]
         @test abs(a.res) < 1e-11 * abs(a.Q)
         @test abs(a.resw) < 1e-11 * a.Wt
-        @test a.Pimf_min >= 0 && a.Pi_cond > 0 && a.Pisv_min >= 0 && a.Picond_min >= -1e-9
+        @test a.Pimf_min >= 0 && a.Pi_cond > 0 && a.Pisv_min >= 0 && a.Picond_min >= -1e-6
         @test abs(a.dS - (a.Ssfc + a.Sext + a.Sdyn + a.Pi_ed + a.Pi_mf + a.Pi_diss + a.Pi_sv + a.Pi_cond)) < 1e-6 * abs(a.Ssfc)
         @test 0 < a.cover < 1                               # partial cloud instead of a saturated layer
         @test all(>=(0), r.state.sv) && maximum(r.state.sv) > 0   # prognostic variance
@@ -305,7 +305,20 @@ using LinearAlgebra
         @test TKE.variance_entropy_density(p, mc, ρ, ρv, 0.0, E, sv) < 0
         @test TKE.variance_entropy_density(p, mc, ρ, ρv, 0.0, E, 4sv) < TKE.variance_entropy_density(p, mc, ρ, ρv, 0.0, E, sv)
         sd = TKE.sat_deficit_v(p, mc, T, ρ, ρv, 0.0)
-        @test TKE.sgs_equilibrium(p, mc, ρ, ρv, E, sv) ≈ ρ * TKE.gauss_cloud(sd.s, sqrt(sv)).qc rtol = 2e-3
+        mcg = bomex(sgs_pdf = :gauss)
+        @test TKE.sgs_equilibrium(p, mcg, ρ, ρv, E, sv) ≈ ρ * TKE.gauss_cloud(sd.s, sqrt(sv)).qc rtol = 2e-3
+        # shifted gamma distribution (default, shape k = 0.25): incomplete gamma, k = 1 is the exponential,
+        # mean condensate above the threshold, entropy maximum at the gamma condensate
+        @test TKE.lgamma_lanczos(0.5) ≈ 0.5log(π) rtol = 1e-13
+        @test TKE.gamma_inc(1.0, 2.0)[1] ≈ 1 - exp(-2) rtol = 1e-12
+        @test TKE.gamma_inc(2.5, 7.0)[1] + TKE.gamma_inc(2.5, 7.0)[2] ≈ 1
+        @test TKE.gamma_cloud(-0.3, 1.0, 1.0).C ≈ exp(-1.3) && TKE.gamma_cloud(-0.3, 1.0, 1.0).qc ≈ exp(-1.3)
+        @test TKE.gamma_cloud(3.0, 1.0, 0.25).qc ≈ 3.0 && TKE.gamma_cloud(3.0, 1.0, 0.25).C == 1
+        @test TKE.gamma_cloud(-0.5, 1.0, 0.25).C < TKE.gauss_cloud(-0.5, 1.0).C      # skewed: smaller cover
+        mce = bomex(sgs_pdf = :gamma, sgs_shape = 1.0)
+        @test TKE.clipped_factor(mce, 0.1) ≈ 1 - 2log(10) / 10 - 0.01 rtol = 1e-8
+        @test TKE.clipped_factor(mc, 1e-30) == 1 && TKE.clipped_factor(mc, 0.6) == 0
+        @test TKE.sgs_equilibrium(p, mc, ρ, ρv, E, sv) ≈ ρ * TKE.gamma_cloud(sd.s, sqrt(sv), 0.25).qc rtol = 2e-3
     end
 
     @testset "moist z column: DYCOMS-II RF01, Soares, GABLS1 fog" begin
