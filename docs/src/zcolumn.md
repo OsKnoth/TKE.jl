@@ -173,6 +173,18 @@ subcloud warming 0.033 K/h, total LWP 2.8 + 4.6 g/m², cloud base 400 m; DYCOMS,
 unchanged. The LES cover ≈ 0.1 is not reached: the evaporation of the cloud-base detrainment, which
 removes the subcloud warming, keeps the cloud-base layer close to saturation (s̄ ≈ −0.04 g/kg).
 
+**CliMA-like updraft closure** (`mf_closure = :clima`; the earlier closure `:siebesma` stays the
+default): diagnostic plume with the closures of the CliMA extended EDMF (Cohen et al. 2020):
+ε = λ/w (c_ε D_ε + c_δ M_ε) + ε_t, δ = λ/w (c_ε D_δ + c_δ M_δ) + ε_t with λ = min(|Δb|/Δw, c_λ|Δb|/√e), the
+logistic D_ε(μ/μ₀), the moisture deficits M from the relative humidities, the symmetric turbulent
+exchange ε_t = 2c_γ√e/(wH); pressure closure (1+α_a)∂z(w²/2) = (1−α_b)B − εw² − α_d w²/H; variable
+area a = M/(ρw) (`updraft_clima`). Coupled by the same GENERIC exchange (energy exact, Π_mf ≥ 0).
+With a_s = 0.04 (CliMA: 0.1): BOMEX subcloud +0.27 K / +0.22 g/kg, LWP 6.1 + 3.3 g/m², cover 0.15;
+DYCOMS LWP 61–89 g/m², w_e 3.1 mm/s; Soares and the fog unchanged. The surface area sets the same
+warming–moistening–cover trade-off as det_cb. The CliMA EDMF itself is not GENERIC (no entropy
+functional, linear θ_l/q_t exchanges, pressure work and limiters outside the energy budget), but its
+rates fit the GENERIC exchange form used here.
+
 **Calibration** (scan det_cb ∈ {0.1, 0.2, 0.3, 0.45} × c_sgs ∈ {0.5, 1, 2}): larger det_cb means less
 subcloud warming but more moistening and cover. Default: `sgs_cloud = true`, det_cb = 0.2, c_sgs = 0.5.
 

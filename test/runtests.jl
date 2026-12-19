@@ -274,6 +274,25 @@ using LinearAlgebra
         @test f1.ts[end].Pi_cond >= 0
     end
 
+    @testset "moist z column: CliMA-like updraft closure" begin
+        p = bomex_params(; t_end = 3600.0)
+        r = run_mzscm(p, bomex(mf_closure = :clima); verbose = false)
+        a = r.ts[end]
+        @test abs(a.res) < 1e-11 * abs(a.Q) && abs(a.resw) < 1e-11 * a.Wt
+        @test abs(a.dS - (a.Ssfc + a.Sext + a.Sdyn + a.Pi_ed + a.Pi_mf + a.Pi_diss + a.Pi_sv + a.Pi_cond)) < 1e-6 * abs(a.Ssfc)
+        @test a.Pimf_min >= 0 && a.Pied_min >= 0 && a.Pisv_min >= 0 && a.Picond_min >= -1e-6
+        st = copy(r.state)
+        d = TKE.mzstep!(p, r.mc, r.g, st)
+        up = d.up
+        @test maximum(up.M) > 0 && all(>=(0), up.ent) && all(>=(0), up.det)
+        @test sum(up.ent) + up.src.M0 ≈ sum(up.det)                   # entrained + start = detrained
+        fa = findall(>(0), up.M)
+        @test maximum(up.au[fa]) - minimum(up.au[fa]) > 0.005         # the area varies with height
+        @test all(<=(r.mc.a_max + 1e-12), up.au)
+        # the earlier closure is unchanged and still the default
+        @test bomex().mf_closure === :siebesma
+    end
+
     @testset "moist z column: subgrid cloud fraction" begin
         @test TKE.erfc_approx(0.5) ≈ 0.4795001222 atol = 2e-7
         @test TKE.gauss_cloud(1e-3, 1e-12).qc ≈ 1e-3 && TKE.gauss_cloud(-1e-3, 1e-12).qc == 0

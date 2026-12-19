@@ -92,6 +92,24 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     # extra detrainment of the cloudy updraft near its cloud base z_cb: δ = det_c + det_cb/(z - z_cb + l_cb)
     det_cb::Float64 = 0.2
     l_cb::Float64 = 100.0
+    # updraft closure: :siebesma (ε = c_ent/z + ent0, prescribed net detrainment, fixed area a_u) or
+    # :clima (diagnostic version of the CliMA extended EDMF: dynamical entrainment/detrainment from
+    # buoyancy and moisture deficit, Cohen et al. 2020; turbulent entrainment; variable area; pressure
+    # closure with buoyancy reduction, advection and drag, He et al. 2020 / Lopez-Gomez et al. 2020)
+    mf_closure::Symbol = :siebesma
+    a_s::Float64 = 0.04             # :clima surface area fraction (CliMA: 0.1; 0.04 calibrated here)
+    c_eps::Float64 = 0.13           # dynamical entrainment ∝ c_ε D_ε, detrainment ∝ c_ε D_δ
+    c_del::Float64 = 0.52           # moisture-deficit term c_δ M
+    c_lam::Float64 = 0.3            # λ = min(|Δb|/Δw, c_λ |Δb|/√e)
+    beta_rh::Float64 = 2.0          # M = max(RH_1^β - RH_2^β, 0)^(1/β)
+    mu0::Float64 = 4e-4             # logistic scale of μ = Δb (χ - a)/Δw [1/s]
+    chi_u::Float64 = 0.25           # updraft fraction of the mixtures
+    c_gam::Float64 = 0.075          # turbulent entrainment ε_t = 2 c_γ √e/(w H)
+    alpha_b::Float64 = 0.12         # pressure: buoyancy reduction
+    alpha_a::Float64 = 0.1          # pressure: advection
+    alpha_d::Float64 = 10.0         # pressure: drag α_d w²/H
+    H_min::Float64 = 500.0          # minimum plume scale H [m]
+    a_max::Float64 = 0.9            # maximum updraft area fraction
     # subgrid cloud fraction of the environment: saturation deficit s with a prognostic variance
     # (transport, eddy diffusion, production by gradients and detrainment of plume air, dissipation
     # over c_sgs k/ε)
@@ -896,7 +914,8 @@ One layer of a plume at the face pressure `pf`: the inflow `Min` of the state `(
 `dtp` at constant h and p, and the velocity update `w² → (w² + 2 dz a_b B)/(1 + 2 b_w ε dz)` with
 `B = g (θ_ρ - θ̄_ρ)/θ̄_ρ` (sign `sgn = +1` updraft, `-1` downdraft).
 """
-function plume_layer(p::Params, mc::MoistCase, Min, σ, qv, qc, E, σe, qve, qce, pf, dz, w2, ε, θρf, sgn)
+function plume_layer(p::Params, mc::MoistCase, Min, σ, qv, qc, E, σe, qve, qce, pf, dz, w2, ε, θρf, sgn;
+                     drag = -1.0)
     Mt = Min + E
     h = (Min * h_parcel(p, mc, σ, qv, qc, pf) + E * h_parcel(p, mc, σe, qve, qce, pf)) / Mt
     qvm = (Min * qv + E * qve) / Mt
@@ -906,8 +925,14 @@ function plume_layer(p::Params, mc::MoistCase, Min, σ, qv, qc, E, σe, qve, qce
     σn = sigma_p(p, mc, r.T, 1 - qt, r.qv, r.qc, pf)
     θρ = r.T * ((1 - qt) * p.Rd + r.qv * mc.Rv) / p.Rd * (p.p00 / pf)^(p.Rd / p.cp)
     B = p.g * (θρ - θρf) / θρf
-    w2n = (w2 + sgn * 2 * dz * mc.a_b * B) / (1 + 2 * mc.b_w * ε * dz)
-    return (; σ = σn, qv = r.qv, qc = r.qc, w2 = w2n)
+    if drag < 0
+        w2n = (w2 + sgn * 2 * dz * mc.a_b * B) / (1 + 2 * mc.b_w * ε * dz)
+    else                                              # :clima: (1+α_a) ∂z(w²/2) = (1-α_b)B - ε w² - α_d w²/H
+        c = 1 + mc.alpha_a
+        w2n = (w2 + sgn * 2 * dz * (1 - mc.alpha_b) * B / c) / (1 + 2 * dz * (ε + drag) / c)
+    end
+    qvs = esat(mc, r.T) * ((1 - qt) * p.Rd + r.qv * mc.Rv) / (mc.Rv * pf)
+    return (; σ = σn, qv = r.qv, qc = r.qc, w2 = w2n, B, RH = r.qv / qvs)
 end
 
 """Empty plume: face mass fluxes and states, layer exchanges (entrainment, detrainment, detrained state)."""
@@ -1013,6 +1038,12 @@ remaining mass detrains. No updraft for `B_s ≤ 0`. `z_i` is the first face whe
 the first level.
 """
 function updraft(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr, ustar, Bs, wσ0, wq0)
+    if mc.mf_closure === :clima
+        u1 = updraft_clima(p, mc, g, st, cf, pr, ustar, Bs, wσ0, wq0, mc.H_min)
+        ftop = findlast(>(0), u1.M)
+        H = ftop === nothing ? mc.H_min : max(g.zf[ftop], mc.H_min)
+        return updraft_clima(p, mc, g, st, cf, pr, ustar, Bs, wσ0, wq0, H)
+    end
     nz = g.nz
     pl = empty_plume(nz)
     zi = g.zf[end]
@@ -1075,6 +1106,97 @@ function updraft(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr, ustar,
     end
     if Min > 0                                        # reached the top cell: all of it detrains there
         det[nz] += Min
+        pl.σx[nz], pl.qvx[nz], pl.qcx[nz] = σ, qv, qc
+    end
+    return out(src)
+end
+
+"""
+    updraft_clima(p, mc, g, st, cf, pr, ustar, Bs, wσ0, wq0, H)
+
+Diagnostic (steady) updraft with the closures of the CliMA extended EDMF (Cohen et al. 2020): with
+`Δb = B/(1-a)`, `Δw = w/(1-a)` (environment at rest relative to the mean), `λ = min(|Δb|/Δw, c_λ|Δb|/√e)`,
+`μ = Δb (χ - a)/Δw`, `D_ε = 1/(1 + e^{-μ/μ₀})`, `D_δ = 1 - D_ε`, the moisture deficits
+`M_ε = max(RH_e^β - RH_u^β, 0)^{1/β}`, `M_δ = max(RH_u^β - RH_e^β, 0)^{1/β}`:
+`ε = λ/w (c_ε D_ε + c_δ M_ε) + ε_t`, `δ = λ/w (c_ε D_δ + c_δ M_δ) + ε_t`, `ε_t = 2 c_γ √e/(w H)` (symmetric
+turbulent exchange), from the buoyancy and humidity of the parcel entering the layer. Pressure closure in
+`(1+α_a) ∂z(w²/2) = (1-α_b) B - ε w² - α_d w²/H`. Surface: area `a_s`, `w = σ_w`, excess as `:siebesma`.
+The area `a = M/(ρ w)` follows from the mass budget, capped at `a_max` by extra detrainment.
+"""
+function updraft_clima(p::Params, mc::MoistCase, g::ZGrid, st::MZState, cf, pr, ustar, Bs, wσ0, wq0, H)
+    nz = g.nz
+    pl = empty_plume(nz)
+    zi = g.zf[end]
+    for f in 2:nz
+        if 0.5 * (st.theta[f-1] + st.theta[f]) > st.theta[1]
+            zi = g.zf[f]
+            break
+        end
+    end
+    zi = max(zi, 100.0)
+    out(src) = (; M = pl.M, σu = pl.σf, qtu = pl.qtf, qcu = pl.qcf, wu = pl.wf, zi, au = pl.af,
+                pl.ent, pl.det, pl.σx, pl.qvx, pl.qcx, src)
+    (!mc.edmf || Bs <= 0) && return out((i = 1, M0 = 0.0, σ = 0.0, qv = 0.0, qc = 0.0))
+    z1 = g.zc[1]
+    wstar = cbrt(Bs * zi)
+    σw = 1.3 * cbrt(ustar^3 + 0.6 * wstar^3 * z1 / zi) * sqrt(max(1 - z1 / zi, 0.05))
+    σ̄ = [c.σ for c in cf]
+    qv̄ = st.rv ./ st.rho
+    qc̄ = st.rc ./ st.rho
+    σ = σ̄[1] + mc.beta_u * wσ0 / σw
+    qc = qc̄[1]
+    qv = qv̄[1] + mc.beta_u * wq0 / σw
+    Min = st.rho[1] * mc.a_s * σw
+    src = (i = 1, M0 = Min, σ = σ, qv = qv, qc = qc)
+    w2 = σw^2
+    a = mc.a_s
+    Bp = mc.beta_u * Bs / σw                          # buoyancy excess of the start parcel
+    RHu = 0.0
+    zprev = z1
+    for f in 2:nz
+        i = f - 1
+        dz = g.zf[f] - zprev
+        pf = 0.5 * (pr[f-1] + pr[f])
+        θρf = 0.5 * (st.theta[f-1] + st.theta[f])
+        ρf = zface_density(g, st.rho, f)
+        w = sqrt(w2)
+        e = max(st.k[i], p.k_min)
+        Δb = Bp / (1 - a)
+        Δw = w / (1 - a)
+        λ = min(abs(Δb) / Δw, mc.c_lam * abs(Δb) / sqrt(e))
+        μ = Δb * (mc.chi_u - a) / Δw
+        Dε = 1 / (1 + exp(-clamp(μ / mc.mu0, -50.0, 50.0)))
+        T = cf[i].T
+        RHe = st.rv[i] / (esat(mc, T) / (mc.Rv * T))
+        β = mc.beta_rh
+        Mε = max(RHe^β - RHu^β, 0.0)^(1 / β)
+        Mδ = max(RHu^β - RHe^β, 0.0)^(1 / β)
+        εt = 2 * mc.c_gam * sqrt(e) / (w * H)
+        εd = λ / w * (mc.c_eps * Dε + mc.c_del * Mε)
+        δd = λ / w * (mc.c_eps * (1 - Dε) + mc.c_del * Mδ)
+        ε = εd + εt
+        E = Min * ε * dz
+        s = plume_layer(p, mc, Min, σ, qv, qc, E, σ̄[i], qv̄[i], qc̄[i], pf, dz, w2, ε, θρf, 1;
+                        drag = mc.alpha_d / H)
+        pl.ent[i] += E
+        Mout = 0.0
+        if s.w2 > 0
+            Mout = Min * exp((εd - δd) * dz)          # turbulent exchange is symmetric
+            Mout = min(Mout, Min + E, mc.a_max * ρf * sqrt(s.w2))
+        end
+        pl.det[i] += Min + E - Mout
+        pl.σx[i], pl.qvx[i], pl.qcx[i] = s.σ, s.qv, s.qc
+        Mout > 0 || (Min = 0.0; break)
+        pl.wf[f] = sqrt(s.w2)
+        pl.M[f] = Mout
+        pl.af[f] = Mout / (ρf * pl.wf[f])
+        pl.σf[f], pl.qtf[f], pl.qcf[f] = s.σ, s.qv + s.qc, s.qc
+        σ, qv, qc, w2, Min = s.σ, s.qv, s.qc, s.w2, Mout
+        a, Bp, RHu = pl.af[f], s.B, s.RH
+        zprev = g.zf[f]
+    end
+    if Min > 0
+        pl.det[nz] += Min
         pl.σx[nz], pl.qvx[nz], pl.qcx[nz] = σ, qv, qc
     end
     return out(src)

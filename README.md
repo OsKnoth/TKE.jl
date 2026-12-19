@@ -46,7 +46,10 @@ recorded; all productions are non-negative in every step. The environment has a 
 the entropy functional)
 and the updraft a cloud-base detrainment peak. One
 parameter set (a_u = 0.065, c_pk = 0.15, det_cb = 0.2, c_sgs = 0.5) gives BOMEX shallow cumulus (total LWP
-7.4 g/m², maximum cover 0.20) and keeps the DYCOMS-II stratocumulus deck (LWP 38–59 g/m², entrainment 4.9 mm/s).
+7.4 g/m², maximum cover 0.20) and keeps the DYCOMS-II stratocumulus deck (LWP 38–59 g/m², entrainment 4.9 mm/s). An alternative updraft
+closure after the CliMA extended EDMF (`mf_closure = :clima`: buoyancy- and humidity-dependent
+entrainment/detrainment, turbulent exchange, variable area, pressure drag) uses the same GENERIC exchange
+(BOMEX cover 0.15, DYCOMS LWP 61–89 g/m², entrainment 3.1 mm/s).
 
 ```
 julia --project=. -e 'using Pkg; Pkg.test()'                # tests

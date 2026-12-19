@@ -76,6 +76,7 @@ TKE.cloud_extent
 TKE.cloud_fraction
 TKE.updraft_lwp
 TKE.updraft
+TKE.updraft_clima
 TKE.mf_exchange
 TKE.mf_flux_form
 TKE.plume_layer
