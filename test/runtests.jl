@@ -293,6 +293,31 @@ using LinearAlgebra
         @test bomex().mf_closure === :siebesma
     end
 
+    @testset "moist z column: prognostic CliMA-like updraft" begin
+        p = bomex_params(; t_end = 3600.0)
+        r = run_mzscm(p, bomex(mf_closure = :clima_prog, a_s = 0.05); verbose = false)
+        a = r.ts[end]
+        st = r.state
+        # energy (with the updraft kinetic energy) and water exact, entropy budget closed, productions ≥ 0
+        @test abs(a.res) < 1e-11 * abs(a.Q) && abs(a.resw) < 1e-11 * a.Wt
+        @test abs(a.dS - (a.Ssfc + a.Sext + a.Sdyn + a.Pi_ed + a.Pi_mf + a.Pi_diss + a.Pi_sv + a.Pi_cond)) < 1e-6 * abs(a.Ssfc)
+        @test a.Pimf_min >= 0 && a.Pied_min >= 0 && a.Pisv_min >= 0 && a.Picond_min >= -1e-6
+        e = TKE.energy(p, r.mc, r.g, st)
+        @test e.KEu > 0 && sum(st.mu) > 0
+        m = st.rho .* r.g.dz
+        @test all(>=(0), st.mu) && all(st.mu .<= r.mc.a_max .* m)
+        @test maximum(st.qcu) > 0 && a.lwp_u > 0                       # cloudy updraft
+        # moist-adiabatic displacement: σ and q_t conserved, saturated after condensation
+        mc = r.mc
+        T0, P0, P1 = 293.0, 9.5e4, 9.3e4
+        qv0 = 0.999 * TKE.esat(mc, T0) * p.Rd / (mc.Rv * P0)
+        σ0 = TKE.sigma_p(p, mc, T0, 1 - qv0, qv0, 0.0, P0)
+        d = TKE.displace_up(p, mc, σ0, qv0, 0.0, P1)
+        T1 = TKE.T_of_h(p, mc, d.h, d.qv, d.qc)
+        @test d.qc > 0 && d.qv + d.qc ≈ qv0
+        @test TKE.sigma_p(p, mc, T1, 1 - qv0, d.qv, d.qc, P1) ≈ σ0 rtol = 1e-9
+    end
+
     @testset "moist z column: subgrid cloud fraction" begin
         @test TKE.erfc_approx(0.5) ≈ 0.4795001222 atol = 2e-7
         @test TKE.gauss_cloud(1e-3, 1e-12).qc ≈ 1e-3 && TKE.gauss_cloud(-1e-3, 1e-12).qc == 0

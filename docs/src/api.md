@@ -77,6 +77,11 @@ TKE.cloud_fraction
 TKE.updraft_lwp
 TKE.updraft
 TKE.updraft_clima
+TKE.prog_inject!
+TKE.prog_updraft!
+TKE.displace_up
+TKE.env_state
+TKE.env_parcels
 TKE.mf_exchange
 TKE.mf_flux_form
 TKE.plume_layer

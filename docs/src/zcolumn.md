@@ -185,6 +185,16 @@ warming–moistening–cover trade-off as det_cb. The CliMA EDMF itself is not G
 functional, linear θ_l/q_t exchanges, pressure work and limiters outside the energy budget), but its
 rates fit the GENERIC exchange form used here.
 
+**Prognostic updraft** (`mf_closure = :clima_prog`): state fields `mu, su, qvu, qcu, wu` (updraft mass,
+entropy, water, vertical velocity per cell, part of the cell totals). Surface source from the surface
+fluxes (`prog_inject!`); vertical advection along the moist adiabat (`displace_up`) with compensating
+environment subsidence, buoyancy work δW into ½m_u w_u² (1 − α_b) and the pressure part (α_b);
+CliMA entrainment/detrainment as in-cell exchange, drag, condensation (`prog_updraft!`). Kinetic-energy
+losses dissipated (c_pk to the TKE, rest heat); eddy diffusion, condensation and subgrid cloud act on the
+environment (`env_state`); entropy functional with Σ m_u σ_u (`total_entropy`). Energy (incl. updraft
+kinetic energy) and water exact, all productions ≥ 0. With a_s = 0.05: BOMEX +0.26 K / +0.25 g/kg, LWP
+5.6 + 3.5 g/m², cover 0.17; DYCOMS 57–86 g/m², 3.1 mm/s.
+
 **Calibration** (scan det_cb ∈ {0.1, 0.2, 0.3, 0.45} × c_sgs ∈ {0.5, 1, 2}): larger det_cb means less
 subcloud warming but more moistening and cover. Default: `sgs_cloud = true`, det_cb = 0.2, c_sgs = 0.5.
 

@@ -993,6 +993,7 @@ condensation (cells, plumes) & non-quadratic dissipation potential & rate with t
 condensation with subgrid cloud & same, gradient of $S + S_{\rm var}$ & relaxation to the maximum of the cell entropy with the variance ($\approx q_c^*$ of the distribution): $\Pi_{\rm cond} \ge 0$ \\
 subgrid variance $\sigma_s^2$ & entropy $S_{\rm var} = -\tfrac12\int\rho G\sigma_s^2v \le 0$, turbulent subsystem (as $\varepsilon$) & no energy; production stores entropy taken from $\Pi_{\rm ed}$, $\Pi_{\rm mf}$ (bounded by the mixing entropy), dissipation over $c_{\rm sgs}k/\varepsilon$: $\Pi_{\rm sv} \ge 0$ \\
 updraft, downdraft (incl.\ cloud-base detrainment) & non-local exchange $M_{\rm mf}$ & isobaric mixing of exchanged parcels: $\Pi_{\rm mf} \ge 0$ for any $D \ge 0$ \\
+prognostic updraft (option) & subsystem $(m_u, \sigma_u, q_u, w_u)$; $L$: advection, buoyancy work $\leftrightarrow$ $\tfrac12m_uw_u^2$ & entrainment, detrainment, momentum mixing, drag dissipative ($\ge 0$), fraction $c_{pk}$ to the TKE \\
 plume buoyancy work & reversible exchange with TKE, $M_{\rm diss}$ of the plume & fraction $c_{pk}$ of the positive work to the TKE, the rest heats ($\ge 0$) \\
 surface fluxes & boundary port & $J_{h,0}$, $E_s$; entropy $J_{\sigma,0} = (J_{h,0} - \Delta\mu_vE_s)/T_1$ \\
 radiation, subsidence, moisture sink & external forcing & energy $F_{\rm ext}$ and entropy recorded \\
@@ -1320,6 +1321,10 @@ CliMA, $a_s = 0.05$ & $+0.31$ / $+0.11$ & 7.6 + 3.0 & 0.12 & 400--1609 & 62--90 
 CliMA, $a_s = 0.04$ & $+0.27$ / $+0.22$ & 6.1 + 3.3 & 0.15 & 400--1591 & 61--89 & 3.1 \\
 CliMA, $a_s = 0.03$ & $+0.22$ / $+0.34$ & 5.1 + 4.1 & 0.23 & 393--1580 & 60--78 & 4.1 \\
 CliMA, $a_s = 0.1$, $\alpha_d = 1$ & $+0.50$ / $-0.30$ & 22.4 + 2.4 & 0.13 & 447--2218 & & \\
+prognostic, $a_s = 0.04$ & $+0.22$ / $+0.34$ & 4.8 + 4.0 & 0.21 & 389--1538 & 58--85 & 3.1 \\
+prognostic, $a_s = 0.05$ & $+0.26$ / $+0.25$ & 5.6 + 3.5 & 0.17 & 400--1553 & 57--86 & 3.1 \\
+prognostic, $a_s = 0.06$ & $+0.29$ / $+0.17$ & 6.4 + 3.4 & 0.15 & 400--1560 & & \\
+prognostic, $a_s = 0.1$ & $+0.40$ / $-0.10$ & 9.7 + 4.0 & 0.17 & 409--1562 & & \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -1335,6 +1340,43 @@ closure has a smaller cover (0.15 against 0.20 at $a_s = 0.04$) but a larger upd
 thicker deck with a slower entrainment (61--89\,g/m$^2$, 3.1\,mm/s, as the earlier closure with
 $\Delta z = 20$\,m). Soares ($z_i = 2350$\,m after 8\,h) and the fog are unchanged; energy and water are exact and
 all entropy productions non-negative in every step.
+
+\paragraph{Prognostic updraft.} With \texttt{mf\_closure = :clima\_prog} the updraft is prognostic: each
+cell holds an updraft mass $m_u$ with specific entropy $\sigma_u$, $q_{v,u}$, $q_{c,u}$ and vertical velocity
+$w_u$, as part of the cell totals $(\rho, \rho_v, \rho_c, E)$; the environment is the rest, occupying
+$V_e = \Delta z - m_uR_uT_u/p$. The column energy contains the updraft kinetic energy $\sum\tfrac12m_uw_u^2$, the
+entropy functional the updraft entropy,
+\begin{equation}
+S = \sum_i\big(V_{e,i}\,s(\rho_e, \rho_{v,e}, \rho_{c,e}, E_e) + m_{u,i}\sigma_{u,i}\big) + S_{\rm var}.
+\end{equation}
+A step consists of (i) the surface source: the updraft mass of the lowest cell is restored to $a_s\rho_1\Delta z_1$
+with environment air plus the excess $\beta\langle w'\phi'\rangle_0/\sigma_w$, which is taken from the surface fluxes
+(the eddy-diffusion surface fluxes are reduced by it), and with $w = \sigma_w$, whose kinetic energy is taken
+from the TKE; (ii) the vertical advection (upwind, substeps for $w\Delta t/\Delta z \le 0.7$): the updraft mass
+$X = m_uw\Delta t/\Delta z$ rises into the cell above along the moist adiabat ($\sigma$, $q_t$ fixed, phase equilibrium
+where it would be supersaturated, which is reversible) and the same environment mass sinks into the cell
+below, both with the exact enthalpies at the new pressure; the cell-total enthalpy change is
+$-\sum_f\delta W_f$ with the released buoyancy work
+$\delta W_f = X[(h_u(p_j) - h_u(p_{j+1})) - (h_e(p_j) - h_e(p_{j+1}))]$, which goes with $1 - \alpha_b$ to the
+updraft kinetic energy (parcels that cannot rise detrain) and with $\alpha_b$ to the pressure part; arriving
+and resident updraft air mix isobarically at exact enthalpies; (iii) entrainment and detrainment with the
+CliMA rates, $E = m_uw\varepsilon$, $D = m_uw\delta$, as an exchange inside the cell; (iv) the pressure drag
+$w/(1 + \alpha_dw\Delta t/H)$ and condensation in the updraft at constant $h$ and $p$. Every loss of updraft kinetic
+energy (momentum mixing, detrained kinetic energy, drag, pressure part) is dissipated: the fraction $c_{pk}$
+goes to the TKE, the rest heats the cell. Eddy diffusion, condensation and the subgrid cloud act on the
+environment. So the prognostic updraft is a GENERIC subsystem: the buoyancy work is a reversible exchange
+between enthalpy and updraft kinetic energy, the advection is reversible, entrainment, detrainment,
+momentum mixing and drag are dissipative ($\Pi \ge 0$ by convexity of $h$ and of the kinetic energy), and
+energy and water are exact (residuals $10^{-13}$).
+
+The prognostic plume is close to the diagnostic one (BOMEX, $a_s = 0.04$: $w_u \approx 1$\,m/s, $\varepsilon \approx
+1.5\cdot10^{-3}$\,m$^{-1}$, $\delta \approx 2.8\cdot10^{-3}$\,m$^{-1}$ in the cloud layer), with a smaller cloud-base mass flux
+(0.015 against 0.02\,kg/(m$^2$s)) because the surface source restores the updraft mass of the lowest cell
+instead of prescribing the flux; so the same trade-off appears at a slightly larger $a_s$
+(Table~\ref{tab:clima}; the grid-mean LWP now contains the updraft condensate, given as updraft +
+environment). With $a_s = 0.05$: subcloud $+0.26$\,K / $+0.25$\,g/kg, LWP 5.6 + 3.5\,g/m$^2$, cover 0.17; DYCOMS
+57--86\,g/m$^2$, 3.1\,mm/s; Soares $z_i = 2300$\,m; fog unchanged. All entropy productions are non-negative in
+every step.
 
 \paragraph{Is the CliMA EDMF GENERIC?} Not as formulated. Its prognostic equations follow from
 conditional averaging over subdomains and conserve mass and (in the later versions) total energy, and

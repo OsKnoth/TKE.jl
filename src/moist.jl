@@ -246,10 +246,16 @@ mutable struct MZState <: ColumnState
     k::Vector{Float64}
     eps::Vector{Float64}
     sv::Vector{Float64}             # variance of the environment saturation deficit [kg²/kg²] (sgs_cloud)
+    mu::Vector{Float64}             # prognostic updraft (mf_closure = :clima_prog): mass per cell [kg/m²],
+    su::Vector{Float64}             #   specific entropy [J/(kg K)], vapour and condensate [kg/kg],
+    qvu::Vector{Float64}
+    qcu::Vector{Float64}
+    wu::Vector{Float64}             #   vertical velocity [m/s]
     t::Float64
 end
 Base.copy(s::MZState) = MZState(copy(s.rho), copy(s.rv), copy(s.rc), copy(s.E), copy(s.W), copy(s.u),
-                                copy(s.v), copy(s.theta), copy(s.k), copy(s.eps), copy(s.sv), s.t)
+                                copy(s.v), copy(s.theta), copy(s.k), copy(s.eps), copy(s.sv), copy(s.mu),
+                                copy(s.su), copy(s.qvu), copy(s.qcu), copy(s.wu), s.t)
 
 # ------------------------------------------------------------------------------------------
 # Rankine–Kirchhoff thermodynamics in (ρ_d, ρ_v, ρ_c, E)
@@ -376,7 +382,8 @@ function init_mzstate(p::Params, mc::MoistCase, g::ZGrid)
     k = [max(p.k_min, mc.tke0(z)) for z in g.zc]
     l = [(p.kappa * z) / (1.0 + p.kappa * z / p.l_inf) for z in g.zc]
     eps = max.(p.C_mu^0.75 .* k .^ 1.5 ./ l, p.eps_min)
-    st = MZState(rho, rv, rc, E, zeros(nz + 1), mc.u0.(g.zc), mc.v0.(g.zc), zeros(nz), k, eps, zeros(nz), 0.0)
+    st = MZState(rho, rv, rc, E, zeros(nz + 1), mc.u0.(g.zc), mc.v0.(g.zc), zeros(nz), k, eps, zeros(nz),
+                 zeros(nz), zeros(nz), zeros(nz), zeros(nz), zeros(nz), 0.0)
     return set_theta!(p, mc, st)
 end
 
@@ -389,7 +396,8 @@ function energy(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     IE = sum(g.dz .* st.E)
     PE = sum(m .* p.g .* g.zc)
     Wt = sum(g.dz .* (st.rv .+ st.rc))
-    return (; KE, KEw, TKE, IE, PE, E = KE + KEw + TKE + IE + PE, Wt, M = sum(m))
+    KEu = sum(0.5 .* st.mu .* st.wu .^ 2)              # kinetic energy of the prognostic updraft
+    return (; KE, KEw, TKE, IE, PE, KEu, E = KE + KEw + TKE + IE + PE + KEu, Wt, M = sum(m))
 end
 
 # ------------------------------------------------------------------------------------------
@@ -1300,9 +1308,311 @@ column_entropy(p::Params, mc::MoistCase, g::ZGrid, st::MZState) =
     sum(g.dz[i] * entropy_density(p, mc, temperature(p, mc, st.rho[i] - st.rv[i] - st.rc[i], st.rv[i], st.rc[i], st.E[i]),
                                   st.rho[i] - st.rv[i] - st.rc[i], st.rv[i], st.rc[i]) for i in eachindex(st.rho))
 
-"""Entropy functional of the column: uniform cells plus the subgrid variance ([`variance_entropy`](@ref))."""
-total_entropy(p::Params, mc::MoistCase, g::ZGrid, st::MZState) =
-    column_entropy(p, mc, g, st) + variance_entropy(p, mc, g, st)
+"""
+    env_state(p, mc, g, st, i, P) -> (; Ve, ρ, ρv, ρc, E, Vu, Uu)
+
+Environment of cell `i` with a prognostic updraft (mass `m_u`, entropy `σ_u`, `q_v,u`, `q_c,u`) at the cell
+pressure `P`: updraft volume `V_u = m_u R_u T_u/P`, internal energy `U_u = m_u (h_u - R_u T_u)`; the environment
+occupies `V_e = Δz - V_u` with the rest of mass, water and energy (densities on `V_e`). Without updraft the
+cell itself.
+"""
+function env_state(p::Params, mc::MoistCase, g::ZGrid, st::MZState, i, P)
+    mu = st.mu[i]
+    mu > 0 || return (Ve = g.dz[i], ρ = st.rho[i], ρv = st.rv[i], ρc = st.rc[i], E = st.E[i], Vu = 0.0, Uu = 0.0)
+    qvu, qcu = st.qvu[i], st.qcu[i]
+    qdu = 1 - qvu - qcu
+    Tu = T_of_sigma(p, mc, st.su[i], qdu, qvu, qcu, P)
+    Ru = qdu * p.Rd + qvu * mc.Rv
+    Vu = mu * Ru * Tu / P
+    Uu = mu * (h_of_T(p, mc, Tu, qvu, qcu) - Ru * Tu)
+    Ve = g.dz[i] - Vu
+    return (Ve = Ve, ρ = (st.rho[i] * g.dz[i] - mu) / Ve, ρv = (st.rv[i] * g.dz[i] - mu * qvu) / Ve,
+            ρc = (st.rc[i] * g.dz[i] - mu * qcu) / Ve, E = (st.E[i] * g.dz[i] - Uu) / Ve, Vu, Uu)
+end
+
+"""
+Entropy functional of the column: environment (uniform on its volume) plus the prognostic updraft
+`Σ m_u σ_u`, plus the subgrid variance ([`variance_entropy`](@ref)); without updraft the uniform cells.
+"""
+function total_entropy(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
+    any(>(0), st.mu) || return column_entropy(p, mc, g, st) + variance_entropy(p, mc, g, st)
+    pr = pressures(p, mc, st)
+    S = 0.0
+    for i in eachindex(st.rho)
+        e = env_state(p, mc, g, st, i, pr[i])
+        ρd = e.ρ - e.ρv - e.ρc
+        S += e.Ve * entropy_density(p, mc, temperature(p, mc, ρd, e.ρv, e.ρc, e.E), ρd, e.ρv, e.ρc) + st.mu[i] * st.su[i]
+        mc.sgs_cloud && (S += e.Ve * variance_entropy_density(p, mc, e.ρ, e.ρv, e.ρc, e.E, st.sv[i]))
+    end
+    return S
+end
+
+"""Specific (σ, q_v, q_c) and temperature of the environment of every cell."""
+function env_parcels(p::Params, mc::MoistCase, g::ZGrid, st::MZState, pr)
+    map(eachindex(st.rho)) do i
+        e = env_state(p, mc, g, st, i, pr[i])
+        ρd = e.ρ - e.ρv - e.ρc
+        T = temperature(p, mc, ρd, e.ρv, e.ρc, e.E)
+        qv, qc = e.ρv / e.ρ, e.ρc / e.ρ
+        (σ = sigma_p(p, mc, T, 1 - qv - qc, qv, qc, pr[i]), qv, qc, T, m = e.ρ * e.Ve)
+    end
+end
+
+"""
+    prog_inject!(p, mc, g, st, pr, ustar, Bs, wσ0, wq0, dt) -> (; dH, dW, dS, dKE, L, M0)
+
+Surface source of the prognostic updraft: the updraft mass of the lowest cell is restored to
+`a_s ρ₁ Δz₁` with environment air plus the excess `β <w'φ'>₀/σ_w` of σ and q_v, which is taken from the
+surface fluxes (`dH`, `dW` are subtracted from the eddy-diffusion surface fluxes; `dS` is the entropy the
+excess carries), and with `w = σ_w`, whose kinetic energy `dKE` is taken from the TKE; `L ≥ 0` is the
+kinetic energy lost by mixing with the updraft already in the cell.
+"""
+function prog_inject!(p::Params, mc::MoistCase, g::ZGrid, st::MZState, pr, ustar, Bs, wσ0, wq0, dt)
+    none = (dH = 0.0, dW = 0.0, dS = 0.0, dKE = 0.0, L = 0.0, M0 = 0.0)
+    (mc.edmf && Bs > 0) || return none
+    nz = g.nz
+    zi = g.zf[end]
+    for f in 2:nz
+        if 0.5 * (st.theta[f-1] + st.theta[f]) > st.theta[1]
+            zi = g.zf[f]
+            break
+        end
+    end
+    zi = max(zi, 100.0)
+    z1 = g.zc[1]
+    σw = 1.3 * cbrt(ustar^3 + 0.6 * Bs * zi * z1 / zi) * sqrt(max(1 - z1 / zi, 0.05))
+    Δm = mc.a_s * st.rho[1] * g.dz[1] - st.mu[1]
+    Δm > 0 || return none
+    e = env_parcels(p, mc, g, st, pr)[1]
+    σi = e.σ + mc.beta_u * wσ0 / σw
+    qvi = e.qv + mc.beta_u * wq0 / σw
+    hi = h_parcel(p, mc, σi, qvi, e.qc, pr[1])
+    dH = Δm * (hi - h_parcel(p, mc, e.σ, e.qv, e.qc, pr[1]))
+    dW = Δm * (qvi - e.qv)
+    dS = Δm * (σi - e.σ)
+    mu = st.mu[1]
+    Hu = mu > 0 ? mu * h_parcel(p, mc, st.su[1], st.qvu[1], st.qcu[1], pr[1]) : 0.0
+    mu1 = mu + Δm
+    h = (Hu + Δm * hi) / mu1
+    qv = (mu * st.qvu[1] + Δm * qvi) / mu1
+    qc = (mu * st.qcu[1] + Δm * e.qc) / mu1
+    st.su[1] = sigma_p(p, mc, T_of_h(p, mc, h, qv, qc), 1 - qv - qc, qv, qc, pr[1])
+    st.qvu[1], st.qcu[1] = qv, qc
+    w1 = (mu * st.wu[1] + Δm * σw) / mu1
+    dKE = 0.5 * Δm * σw^2
+    L = 0.5 * mu * st.wu[1]^2 + dKE - 0.5 * mu1 * w1^2
+    st.mu[1], st.wu[1] = mu1, w1
+    st.E[1] += dH / g.dz[1]
+    st.rv[1] += dW / g.dz[1]
+    return (; dH, dW, dS, dKE, L, M0 = Δm / dt)
+end
+
+"""
+    displace_up(p, mc, σ, qv, qc, P) -> (; qv, qc, h)
+
+Updraft parcel (σ, q_v, q_c) moved to the pressure P along the moist adiabat: σ and q_t fixed, frozen
+composition while subsaturated, phase equilibrium (reversible, Δμ = 0) where it would be supersaturated.
+"""
+function displace_up(p::Params, mc::MoistCase, σ, qv, qc, P)
+    qt = qv + qc
+    qd = 1 - qt
+    sup(c) = (T = T_of_sigma(p, mc, σ, qd, qt - c, c, P);
+              (qt - c) - esat(mc, T) * (qd * p.Rd + (qt - c) * mc.Rv) / (mc.Rv * P))
+    if sup(qc) > 0                                    # supersaturated: condense to equilibrium
+        a, b = qc, qt
+        fa, fb_ = sup(a), sup(b)
+        if fb_ < 0
+            for _ in 1:60
+                c = 0.5 * (a + b)
+                sup(c) > 0 ? (a = c) : (b = c)
+                b - a < 1e-14 && break
+            end
+            qc = 0.5 * (a + b)
+        else
+            qc = qt
+        end
+        qv = qt - qc
+    end
+    T = T_of_sigma(p, mc, σ, qd, qv, qc, P)
+    return (; qv, qc, h = h_of_T(p, mc, T, qv, qc))
+end
+
+"""
+    prog_updraft!(p, mc, g, st, pr, dt) -> (; Pb, up, nu)
+
+One step of the prognostic CliMA-like updraft (state `st.mu, st.su, st.qvu, st.qcu, st.wu`, part of the cell
+totals):
+
+1. vertical advection (upwind, CFL substeps): the updraft mass `X = m_u w Δt/Δz` of cell `j` rises into
+   `j+1` along the moist adiabat ([`displace_up`](@ref)) and the same environment mass sinks from `j+1` into
+   `j` (σ, q conserved), with
+   the enthalpies at the new pressure; the released buoyancy work `δW = X[(h_u(p_j) - h_u(p_{j+1})) -
+   (h_e(p_j) - h_e(p_{j+1}))]` goes with `1 - α_b` to the updraft kinetic energy and with `α_b` to the pressure
+   part; where parcels cannot rise (`w² + 2(1-α_b)δW/X ≤ 0`) the updraft of the cell detrains completely;
+2. entrainment/detrainment with the CliMA rates ([`updraft_clima`](@ref)), `E = m_u w ε`, `D = m_u w δ`, as an
+   exchange inside the cell (enthalpy mixing; the cell totals are unchanged);
+3. pressure drag `w/(1 + α_d w Δt/H)` and condensation at constant h and p.
+
+All mixing is isobaric at exact enthalpies (Π ≥ 0); every loss of updraft kinetic energy (momentum mixing,
+detrained kinetic energy, drag, the pressure part) is dissipated: the fraction `c_pk` goes to the TKE
+(`Pb`), the rest heats the cell. The cell-total enthalpy change of the advection is `-Σ δW`, so the total
+energy (with `½ m_u w²`) is exact.
+"""
+function prog_updraft!(p::Params, mc::MoistCase, g::ZGrid, st::MZState, pr, dt)
+    nz = g.nz
+    m = st.rho .* g.dz
+    pool = zeros(nz)                                  # dissipated updraft kinetic energy [J/m²]
+    neg = zeros(nz)                                   # negative pressure work, taken from the TKE
+    Mflux = zeros(nz + 1)
+    blocked = falses(nz)                              # updraft that cannot rise out of its cell
+    cfl = maximum((st.mu[i] > 0 ? st.wu[i] * dt / g.dz[i] : 0.0) for i in 1:nz)
+    ns = max(1, ceil(Int, cfl / 0.7))
+    dts = dt / ns
+    hp(σ, qv, qc, P) = h_parcel(p, mc, σ, qv, qc, P)
+    function setu!(i, H, Qv, Qc, mass, mom, KEb)      # new updraft content of cell i
+        if mass <= 1e-12 * m[i]
+            pool[i] += KEb
+            st.mu[i] = st.su[i] = st.qvu[i] = st.qcu[i] = st.wu[i] = 0.0
+            return
+        end
+        h, qv, qc = H / mass, Qv / mass, Qc / mass
+        st.su[i] = sigma_p(p, mc, T_of_h(p, mc, h, qv, qc), 1 - qv - qc, qv, qc, pr[i])
+        st.qvu[i], st.qcu[i], st.mu[i] = qv, qc, mass
+        st.wu[i] = mom / mass
+        pool[i] += KEb - 0.5 * mass * st.wu[i]^2
+    end
+    for _ in 1:ns
+        e = env_parcels(p, mc, g, st, pr)
+        mu0, su0, qv0, qc0, w0 = copy(st.mu), copy(st.su), copy(st.qvu), copy(st.qcu), copy(st.wu)
+        X = zeros(nz + 1); dW = zeros(nz + 1); win = zeros(nz + 1)
+        dsp = Vector{NamedTuple{(:qv, :qc, :h), NTuple{3, Float64}}}(undef, nz + 1)
+        for f in 2:nz
+            j = f - 1
+            (mu0[j] > 0 && w0[j] > 0) || continue
+            dsp[f] = displace_up(p, mc, su0[j], qv0[j], qc0[j], pr[f])
+            dw = (hp(su0[j], qv0[j], qc0[j], pr[j]) - dsp[f].h) -
+                 (hp(e[f].σ, e[f].qv, e[f].qc, pr[j]) - hp(e[f].σ, e[f].qv, e[f].qc, pr[f]))
+            w2 = w0[j]^2 + 2 * (1 - mc.alpha_b) * dw
+            w2 > 0 || (blocked[j] = true; continue)
+            X[f] = mu0[j] * w0[j] * dts / g.dz[j]
+            dW[f] = X[f] * dw
+            win[f] = sqrt(w2)
+        end
+        for i in 1:nz
+            xin, xout = X[i], X[i+1]
+            (xin > 0 || xout > 0) || continue
+            hu = mu0[i] > 0 ? hp(su0[i], qv0[i], qc0[i], pr[i]) : 0.0
+            dH = 0.0; dqv = 0.0; dqc = 0.0
+            H = (mu0[i] - xout) * hu
+            Qv = (mu0[i] - xout) * qv0[i]
+            Qc = (mu0[i] - xout) * qc0[i]
+            mom = (mu0[i] - xout) * w0[i]
+            KEb = 0.5 * (mu0[i] - xout) * w0[i]^2
+            if xout > 0                               # updraft out, environment in from above
+                dH += xout * (hp(e[i+1].σ, e[i+1].qv, e[i+1].qc, pr[i]) - hu)
+                dqv += xout * (e[i+1].qv - qv0[i])
+                dqc += xout * (e[i+1].qc - qc0[i])
+            end
+            if xin > 0                                # updraft in from below, environment out
+                d = dsp[i]                            # arrives along the moist adiabat
+                hin = d.h
+                dH += xin * (hin - hp(e[i].σ, e[i].qv, e[i].qc, pr[i]))
+                dqv += xin * (d.qv - e[i].qv)
+                dqc += xin * (d.qc - e[i].qc)
+                H += xin * hin
+                Qv += xin * d.qv
+                Qc += xin * d.qc
+                mom += xin * win[i]
+                KEb += 0.5 * xin * win[i]^2
+            end
+            st.E[i] += dH / g.dz[i]
+            st.rv[i] += dqv / g.dz[i]
+            st.rc[i] += dqc / g.dz[i]
+            setu!(i, H, Qv, Qc, mu0[i] - xout + xin, mom, KEb)
+        end
+        for f in 2:nz                                 # pressure part of the buoyancy work
+            a = mc.alpha_b * dW[f]
+            tgt = a >= 0 ? pool : neg
+            tgt[f-1] += 0.5a
+            tgt[f] += 0.5a
+        end
+        Mflux .+= X ./ dt
+    end
+    # entrainment and detrainment (CliMA rates), drag, condensation
+    ftop = findlast(>(0), st.mu)
+    H = ftop === nothing ? mc.H_min : max(g.zf[ftop+1], mc.H_min)
+    e = env_parcels(p, mc, g, st, pr)
+    ent = zeros(nz); det = zeros(nz); σx = zeros(nz); qvx = zeros(nz); qcx = zeros(nz)
+    κ = p.Rd / p.cp
+    for i in 1:nz
+        mu = st.mu[i]
+        mu > 0 || continue
+        w = st.wu[i]
+        hu = hp(st.su[i], st.qvu[i], st.qcu[i], pr[i])
+        qdu = 1 - st.qvu[i] - st.qcu[i]
+        Tu = T_of_sigma(p, mc, st.su[i], qdu, st.qvu[i], st.qcu[i], pr[i])
+        a = mu / m[i]
+        if w > 1e-3 && i < nz && !blocked[i]
+            θρu = Tu * (qdu * p.Rd + st.qvu[i] * mc.Rv) / p.Rd * (p.p00 / pr[i])^κ
+            θρe = e[i].T * ((1 - e[i].qv - e[i].qc) * p.Rd + e[i].qv * mc.Rv) / p.Rd * (p.p00 / pr[i])^κ
+            Δb = p.g * (θρu - θρe) / θρe
+            Δw = w / (1 - a)
+            k = max(st.k[i], p.k_min)
+            λ = min(abs(Δb) / Δw, mc.c_lam * abs(Δb) / sqrt(k))
+            μ = Δb * (mc.chi_u - a) / Δw
+            Dε = 1 / (1 + exp(-clamp(μ / mc.mu0, -50.0, 50.0)))
+            qvs(T, qv, qd) = esat(mc, T) * (qd * p.Rd + qv * mc.Rv) / (mc.Rv * pr[i])
+            RHu = st.qvu[i] / qvs(Tu, st.qvu[i], qdu)
+            RHe = e[i].qv / qvs(e[i].T, e[i].qv, 1 - e[i].qv - e[i].qc)
+            β = mc.beta_rh
+            Mε = max(RHe^β - RHu^β, 0.0)^(1 / β)
+            Mδ = max(RHu^β - RHe^β, 0.0)^(1 / β)
+            εt = 2 * mc.c_gam * sqrt(k) / (w * H)
+            ε = λ / w * (mc.c_eps * Dε + mc.c_del * Mε) + εt
+            δ = λ / w * (mc.c_eps * (1 - Dε) + mc.c_del * Mδ) + εt
+            Ex = mu * w * ε * dt
+            Dx = min(mu * (1 - exp(-w * δ * dt)), mu)
+            Dx = max(Dx, mu + Ex - mc.a_max * m[i])   # area cap
+        else                                          # no ascent, blocked, or top cell: all detrains
+            Ex, Dx = 0.0, mu
+        end
+        ent[i], det[i] = Ex / dt, Dx / dt
+        σx[i], qvx[i], qcx[i] = st.su[i], st.qvu[i], st.qcu[i]
+        he = hp(e[i].σ, e[i].qv, e[i].qc, pr[i])
+        setu!(i, (mu - Dx) * hu + Ex * he, (mu - Dx) * st.qvu[i] + Ex * e[i].qv,
+              (mu - Dx) * st.qcu[i] + Ex * e[i].qc, mu - Dx + Ex, (mu - Dx) * w, 0.5 * mu * w^2)
+        st.mu[i] > 0 || continue
+        w = st.wu[i]                                  # pressure drag
+        wn = w / (1 + mc.alpha_d * abs(w) * dt / H)
+        pool[i] += 0.5 * st.mu[i] * (w^2 - wn^2)
+        st.wu[i] = wn
+        qt = st.qvu[i] + st.qcu[i]                    # condensation at constant h and p
+        Tu = T_of_sigma(p, mc, st.su[i], 1 - qt, st.qvu[i], st.qcu[i], pr[i])
+        r = plume_condense(p, mc, Tu, qt, st.qcu[i], pr[i], dt)
+        st.qvu[i], st.qcu[i] = r.qv, r.qc
+        st.su[i] = sigma_p(p, mc, r.T, 1 - qt, r.qv, r.qc, pr[i])
+    end
+    Pb = zeros(nz)
+    for i in 1:nz
+        st.E[i] += (1 - mc.c_pk) * pool[i] / g.dz[i]
+        Pb[i] = (mc.c_pk * pool[i] + neg[i]) / (m[i] * dt)
+    end
+    pl = empty_plume(nz)
+    for f in 2:nz
+        j = f - 1
+        Mflux[f] > 0 || continue
+        pl.M[f] = Mflux[f]
+        pl.af[f] = st.mu[j] / m[j]
+        pl.wf[f] = st.wu[j]
+        pl.σf[f] = st.su[j]
+        pl.qtf[f] = st.qvu[j] + st.qcu[j]
+        pl.qcf[f] = st.qcu[j]
+    end
+    zi = ftop === nothing ? 100.0 : g.zf[ftop+1]
+    up = (; M = pl.M, σu = pl.σf, qtu = pl.qtf, qcu = pl.qcf, wu = pl.wf, zi, au = pl.af,
+          ent, det, σx, qvx, qcx, src = (i = 1, M0 = 0.0, σ = 0.0, qv = 0.0, qc = 0.0))
+    return (; Pb, up, nu = cfl)
+end
 
 """
     mirreversible!(p, mc, g, st) -> diagnostics
@@ -1352,10 +1662,28 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         zeta = clamp(g.zc[1] / Ls, -5.0, 2.0)
     end
     # plumes of the start state
-    up = updraft(p, mc, g, st, cf, pr, ustar, p.g * vd0, Jσ0 / rho_s, Es / rho_s)
+    prog = mc.mf_closure === :clima_prog
+    Jh0_in, Es_in = Jh0, Es                            # total surface input (energy and water budgets)
+    if prog                                            # prognostic updraft: exchange of the downdraft only
+        up = (; (k => v for (k, v) in pairs(empty_plume(nz)))..., σu = zeros(nz + 1), qtu = zeros(nz + 1),
+              qcu = zeros(nz + 1), wu = zeros(nz + 1), au = zeros(nz + 1), zi = 100.0,
+              src = (i = 1, M0 = 0.0, σ = 0.0, qv = 0.0, qc = 0.0))
+    else
+        up = updraft(p, mc, g, st, cf, pr, ustar, p.g * vd0, Jσ0 / rho_s, Es / rho_s)
+    end
     dn = downdraft(p, mc, g, st, cf, pr)
     mf = mc.mf_form === :flux ? mf_flux_form(p, mc, g, st, cf, pr, up, dn) : mf_exchange(p, mc, g, st, cf, pr, up, dn)
     S0 = total_entropy(p, mc, g, st)
+    inj = (dH = 0.0, dW = 0.0, dS = 0.0, dKE = 0.0, L = 0.0, M0 = 0.0)
+    S_inj = S0
+    if prog                                            # surface source of the updraft, from the surface fluxes
+        inj = prog_inject!(p, mc, g, st, pr, ustar, p.g * vd0, Jσ0 / rho_s, Es / rho_s, dt)
+        Jh0 -= inj.dH / dt
+        Es -= inj.dW / dt
+        Jσ0 = (Jh0 - cf[1].Δμv * Es) / cf[1].T
+        vd0 = cf[1].υσ * Jσ0 + cf[1].υv * Es
+        S_inj = total_entropy(p, mc, g, st)
+    end
     c = closure(p, g, st)
     zero_src = zeros(nz)
     Km, Kh = c.Km, c.Kh
@@ -1380,16 +1708,26 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     Ps ./= m
 
 
-    # GENERIC mixing of σ, q_v, q_c with one diffusivity (eddy diffusion)
+    # GENERIC mixing of σ, q_v, q_c with one diffusivity (eddy diffusion; of the environment when the
+    # updraft is prognostic)
     Dh = conductance(p, g, st, Kh)
-    σ = [cf[i].σ for i in 1:nz]
-    qv = st.rv ./ st.rho
-    qc = st.rc ./ st.rho
+    if prog
+        ev = [env_state(p, mc, g, st, i, pr[i]) for i in 1:nz]
+        cfe = [mixing_coefficients(p, mc, e.ρ, e.ρv, e.ρc, e.E) for e in ev]
+        me = [e.ρ * e.Ve for e in ev]
+        qv = [e.ρv / e.ρ for e in ev]
+        qc = [e.ρc / e.ρ for e in ev]
+    else
+        cfe, me = cf, m
+        qv = st.rv ./ st.rho
+        qc = st.rc ./ st.rho
+    end
+    σ = [cfe[i].σ for i in 1:nz]
     σ0, qv0, qc0 = copy(σ), copy(qv), copy(qc)
-    Ssfc = Jσ0 * dt
-    diffusion_step!(σ, m, Dh, Jσ0, zero_src, dt; w)
-    diffusion_step!(qv, m, Dh, Es, zero_src, dt; w)
-    diffusion_step!(qc, m, Dh, 0.0, zero_src, dt; w)
+    Ssfc = Jσ0 * dt + inj.dS
+    diffusion_step!(σ, me, Dh, Jσ0, zero_src, dt; w)
+    diffusion_step!(qv, me, Dh, Es, zero_src, dt; w)
+    diffusion_step!(qc, me, Dh, 0.0, zero_src, dt; w)
     flux(φ, φ0, f) = -Dh[f] * ((w * φ[f] + (1 - w) * φ0[f]) - (w * φ[f-1] + (1 - w) * φ0[f-1]))
     Jh = zeros(nz + 1)
     Wk = zeros(nz + 1)                                 # pressure work of the drift v_d δp (= -P_b)
@@ -1398,7 +1736,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     Fq = zeros(nz + 1)
     Fq[1] = Es
     for f in 2:nz
-        a, b = cf[f-1], cf[f]
+        a, b = cfe[f-1], cfe[f]
         Js, jv, jc = flux(σ, σ0, f), flux(qv, qv0, f), flux(qc, qc0, f)
         Jh[f] = 0.5 * (a.T + b.T) * Js + 0.5 * (a.Δμv + b.Δμv) * jv + 0.5 * (a.Δμc + b.Δμc) * jc
         vd = 0.5 * (a.υσ + b.υσ) * Js + 0.5 * (a.υv + b.υv) * jv + 0.5 * (a.υc + b.υc) * jc
@@ -1410,9 +1748,10 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         wk = (i == 1 ? Wk[1] : 0.5 * Wk[i]) + (i < nz ? 0.5 * Wk[i+1] : 0.0)
         st.E[i] += dt * (Jh[i] - Jh[i+1] + wk) / g.dz[i]
         Pb[i] = -wk / m[i]
-        st.rv[i] = st.rho[i] * qv[i]
-        st.rc[i] = st.rho[i] * qc[i]
+        st.rv[i] = (me[i] * qv[i] + st.mu[i] * st.qvu[i]) / g.dz[i]
+        st.rc[i] = (me[i] * qc[i] + st.mu[i] * st.qcu[i]) / g.dz[i]
     end
+    Pb[1] -= inj.dKE / (m[1] * dt)                     # kinetic energy of the injected updraft air
     S_ed = total_entropy(p, mc, g, st)
     # mass-flux part: the plume exchanges of the start state (explicit), buoyancy work to the TKE
     for i in 1:nz
@@ -1421,6 +1760,14 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         st.rv[i] += dt * mf.dqv[i] / g.dz[i]
         st.rc[i] += dt * mf.dqc[i] / g.dz[i]
         Pb[i] += mf.Pb[i] - heat
+    end
+    if prog                                            # prognostic updraft step
+        st.E[1] += (1 - mc.c_pk) * inj.L / g.dz[1]
+        Pb[1] += mc.c_pk * inj.L / (m[1] * dt)
+        pu = prog_updraft!(p, mc, g, st, pr, dt)
+        Pb .+= pu.Pb
+        up = merge(pu.up, (src = (i = 1, M0 = inj.M0, σ = 0.0, qv = 0.0, qc = 0.0),))
+        mf = merge(mf, (nu = pu.nu,))
     end
     S_mf = total_entropy(p, mc, g, st)
     set_theta!(p, mc, st)
@@ -1505,55 +1852,77 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     Cenv = zeros(nz)
     store_ed = store_mf = 0.0
     S_sv = S_ext
+    # with a prognostic updraft the condensation and the subgrid cloud act on the environment (densities on
+    # its volume V_e); the updraft content is added back afterwards
+    stc, dzv = st, g.dz
+    if prog
+        prc = pressures(p, mc, st)
+        ev = [env_state(p, mc, g, st, i, prc[i]) for i in 1:nz]
+        stc = copy(st)
+        stc.rho .= [e.ρ for e in ev]; stc.rv .= [e.ρv for e in ev]; stc.rc .= [e.ρc for e in ev]
+        stc.E .= [e.E for e in ev]
+        stc.mu .= 0.0
+        dzv = [e.Ve for e in ev]
+    end
+    function backmap!()
+        prog || return
+        for i in 1:nz
+            st.rv[i] = (stc.rv[i] * dzv[i] + st.mu[i] * st.qvu[i]) / g.dz[i]
+            st.rc[i] = (stc.rc[i] * dzv[i] + st.mu[i] * st.qcu[i]) / g.dz[i]
+        end
+        st.sv .= stc.sv
+    end
     if mc.sgs_cloud
-        sp = sgs_production(p, mc, g, st, Kh, up, dn, pressures(p, mc, st))
+        sp = sgs_production(p, mc, g, stc, Kh, up, dn, pressures(p, mc, stc))
         # detrained variance (explicit): the entropy stored in it is bounded by the mixing entropy of the
         # detrainment, so that the net production of the mass flux stays ≥ 0
         for i in 1:nz
             sp.prod_mf[i] > 0 || continue
-            Sv(x) = g.dz[i] * variance_entropy_density(p, mc, st.rho[i], st.rv[i], st.rc[i], st.E[i], x)
-            S0i = Sv(st.sv[i])
+            Sv(x) = dzv[i] * variance_entropy_density(p, mc, stc.rho[i], stc.rv[i], stc.rc[i], stc.E[i], x)
+            S0i = Sv(stc.sv[i])
             add = dt * sp.prod_mf[i]
-            if S0i - Sv(st.sv[i] + add) > sp.Πdet[i]
+            if S0i - Sv(stc.sv[i] + add) > sp.Πdet[i]
                 lo, hi = 0.0, 1.0
                 for _ in 1:50
                     f = 0.5 * (lo + hi)
-                    S0i - Sv(st.sv[i] + f * add) > sp.Πdet[i] ? (hi = f) : (lo = f)
+                    S0i - Sv(stc.sv[i] + f * add) > sp.Πdet[i] ? (hi = f) : (lo = f)
                 end
                 add *= lo
             end
-            store_mf += Sv(st.sv[i] + add) - S0i
-            st.sv[i] += add
+            store_mf += Sv(stc.sv[i] + add) - S0i
+            stc.sv[i] += add
         end
         # implicit diffusion, production by the mean gradients, dissipation over c_sgs τ; the entropy stored
         # by the gradient production (secant slope per cell) is booked against the eddy diffusion
-        sv0 = copy(st.sv)
-        diffusion_step!(st.sv, m, Dh, 0.0, sp.prod_ed, dt; sink = 1 ./ (mc.c_sgs .* sp.τ), w)
-        st.sv .= max.(st.sv, 0.0)
+        sv0 = copy(stc.sv)
+        diffusion_step!(stc.sv, m, Dh, 0.0, sp.prod_ed, dt; sink = 1 ./ (mc.c_sgs .* sp.τ), w)
+        stc.sv .= max.(stc.sv, 0.0)
         for i in 1:nz
-            Sv(x) = g.dz[i] * variance_entropy_density(p, mc, st.rho[i], st.rv[i], st.rc[i], st.E[i], x)
-            d = st.sv[i] - sv0[i]
+            Sv(x) = dzv[i] * variance_entropy_density(p, mc, stc.rho[i], stc.rv[i], stc.rc[i], stc.E[i], x)
+            d = stc.sv[i] - sv0[i]
             h = 1e-6 * max(sv0[i], 1e-12)
-            k = abs(d) > h ? (Sv(st.sv[i]) - Sv(sv0[i])) / d : (Sv(sv0[i] + h) - Sv(sv0[i])) / h
+            k = abs(d) > h ? (Sv(stc.sv[i]) - Sv(sv0[i])) / d : (Sv(sv0[i] + h) - Sv(sv0[i])) / h
             store_ed += k * dt * sp.prod_ed[i]
         end
+        backmap!()
         S_sv = total_entropy(p, mc, g, st)
         for i in 1:nz
-            gc = sgs_cloud_pdf(mc, sp.sbar[i], sqrt(st.sv[i]))
-            Wt = st.rv[i] + st.rc[i]
-            ρcs = sgs_equilibrium(p, mc, st.rho[i], Wt, st.E[i], st.sv[i])
-            ρc = (st.rc[i] + dt / mc.tau_c * ρcs) / (1 + dt / mc.tau_c)
-            cond += (ρc - st.rc[i]) * g.dz[i]
-            st.rv[i], st.rc[i] = Wt - ρc, ρc
+            gc = sgs_cloud_pdf(mc, sp.sbar[i], sqrt(stc.sv[i]))
+            Wt = stc.rv[i] + stc.rc[i]
+            ρcs = sgs_equilibrium(p, mc, stc.rho[i], Wt, stc.E[i], stc.sv[i])
+            ρc = (stc.rc[i] + dt / mc.tau_c * ρcs) / (1 + dt / mc.tau_c)
+            cond += (ρc - stc.rc[i]) * dzv[i]
+            stc.rv[i], stc.rc[i] = Wt - ρc, ρc
             Cenv[i] = gc.C
         end
     else
         for i in 1:nz
-            r = condense(p, mc, st.rho[i], st.rv[i], st.rc[i], st.E[i], dt)
-            cond += (r.ρc - st.rc[i]) * g.dz[i]
-            st.rv[i], st.rc[i] = r.ρv, r.ρc
+            r = condense(p, mc, stc.rho[i], stc.rv[i], stc.rc[i], stc.E[i], dt)
+            cond += (r.ρc - stc.rc[i]) * dzv[i]
+            stc.rv[i], stc.rc[i] = r.ρv, r.ρc
         end
     end
+    backmap!()
     set_theta!(p, mc, st)
     S_c = total_entropy(p, mc, g, st)
 
@@ -1566,9 +1935,10 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     tau0 = hypot(Fu, Fv) / rho_s
     # entropy budget of the step [J/(K m²)]: surface input, productions of the eddy diffusion, the mass
     # flux, the dissipation and the condensation, and the change by the external forcing
-    ent = (Ssfc = Ssfc, Pi_ed = S_ed - S0 - Ssfc + store_ed, Pi_mf = S_mf - S_ed + store_mf, Pi_diss = S_diss - S_mf,
+    ent = (Ssfc = Ssfc, Pi_ed = S_ed - S_inj - Jσ0 * dt + store_ed, Pi_mf = S_mf - S_ed + store_mf + (S_inj - S0 - inj.dS),
+           Pi_diss = S_diss - S_mf,
            Sext = S_ext - S_diss, Pi_sv = S_sv - S_ext - store_ed - store_mf, Pi_cond = S_c - S_sv)
-    return (; ustar, tau0, c, Ps, Pb, eps, clip, Q = Jh0 * dt, Qw = Es * dt, Fext, Fw, cond, Fq, ps, up, dn, mf, ent, Cenv)
+    return (; ustar, tau0, c, Ps, Pb, eps, clip, Q = Jh0_in * dt, Qw = Es_in * dt, Fext, Fw, cond, Fq, ps, up, dn, mf, ent, Cenv)
 end
 
 """Exact Coriolis rotation of the ageostrophic wind about the geostrophic profile of the case."""
