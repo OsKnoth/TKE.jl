@@ -84,6 +84,11 @@ Base.@kwdef struct MoistCase{F1,F2,F3,F4,F5,F6,F7,F8,F9,F10,F11,F12}
     a_d::Float64 = 0.1              # downdraft area fraction
     beta_d::Float64 = 0.3           # initial deficit σ_d - σ̄ = -β_d ΔF/(ρ T σ_w,d)
     c_wd::Float64 = 0.5             # σ_w,d = c_wd w*_d, w*_d = (g ΔF z_ct/(ρ c_p T))^(1/3)
+    # saturated buoyancy frequency (Durran & Klemp 1982) at faces below a cloudy cell in the closure
+    n2_sat::Bool = false
+    # saturated (phase-equilibrium) drift work of the eddy diffusion in cloudy faces, weighted by the
+    # cloud fraction and Da/(1 + Da), Da = (k/ε)/τ_c, limited by the frozen entropy production of the face
+    sat_drift::Bool = false
     # mass flux as GENERIC exchanges (:exchange) or the earlier face-flux form (:flux, for comparison)
     mf_form::Symbol = :exchange
     # fraction of the (positive) plume buoyancy work that goes to the TKE; the rest is dissipated in the
@@ -955,6 +960,72 @@ end
 # EDMF cloud-top downdraft
 # ------------------------------------------------------------------------------------------
 """
+    saturated_coefficients(p, mc, c, qt) -> (; υσ, υq)
+
+Drift coefficients of saturated air in phase equilibrium (exact Rankine–Kirchhoff, GENERIC note eq.
+(sat_coeff)) at the temperature and pressure of the mixing coefficients `c` and total water `qt`:
+`υ_σ = (υ/c_*)(1 + L r_s/(R_d T))`, `υ_q = -R_d T/p_d - a_s υ_σ`, `a_s = σ_l - σ_d - r_s L/T`.
+"""
+function saturated_coefficients(p::Params, mc::MoistCase, c, qt)
+    T, P = c.T, c.p
+    es = esat(mc, T); pd = P - es; rs = p.Rd / mc.Rv * es / pd
+    Lv = mc.L0 + (mc.cpv - mc.cl) * (T - mc.T0)
+    qd = 1 - qt; qv = min(qd * rs, qt); ql = qt - qv
+    cst = qd * p.cp + qv * mc.cpv + ql * mc.cl + qv * (P / pd) * Lv^2 / (mc.Rv * T^2)
+    υ = qd * p.Rd * T / pd
+    υσ = υ / cst * (1 + Lv * rs / (p.Rd * T))
+    σd = p.cp * log(T / mc.T0) - p.Rd * log(pd / p.p00)
+    as = mc.cl * log(T / mc.T0) - σd - rs * Lv / T
+    return (; υσ, υq = -p.Rd * T / pd - as * υσ)
+end
+
+"""
+Cloud fraction of the mixing state of each cell for the saturated drift: with `mc.sgs_cloud` the
+fraction of the subgrid distribution of the isochoric deficit, otherwise 1 where the cell holds
+condensate at saturation.
+"""
+function drift_cloud_fraction(p::Params, mc::MoistCase, cells, cfe, sv)
+    return map(eachindex(cells)) do i
+        x = cells[i]
+        d = sat_deficit_v(p, mc, cfe[i].T, x.ρ, x.ρv, x.ρc)
+        mc.sgs_cloud ? sgs_cloud_pdf(mc, d.s, sqrt(max(sv[i], 0.0))).C :
+                       (x.ρc / x.ρ > 1e-6 && x.ρv >= 0.99 * d.qvs * x.ρ ? 1.0 : 0.0)
+    end
+end
+
+"""
+    buoyancy_frequency_moist(p, mc, g, st, pr) -> N2
+
+Squared buoyancy frequency at the faces for the closure: that of θ_ρ ([`buoyancy_frequency`](@ref)),
+except at faces below a cloudy cell (cloud layer and cloud base, where a lifted parcel is saturated),
+which take the saturated value of Durran & Klemp (1982),
+`N_m² = (g/T)(∂T/∂z + Γ_m)(1 + L q_s/(R_d T)) - g/(1 + q_w) ∂q_w/∂z`,
+`Γ_m = g (1 + L q_s/(R_d T))/(c_p + L² q_s/(R_v T²))`, minus the counter-gradient term. The cloud-top face
+(dry cell above) keeps the θ_ρ value.
+"""
+function buoyancy_frequency_moist(p::Params, mc::MoistCase, g::ZGrid, st::MZState, pr)
+    N2 = buoyancy_frequency(p, g, st)
+    nz = g.nz
+    T = [temperature(p, mc, st.rho[i] - st.rv[i] - st.rc[i], st.rv[i], st.rc[i], st.E[i]) for i in 1:nz]
+    qs = [esat(mc, T[i]) * p.Rd / (mc.Rv * pr[i]) for i in 1:nz]
+    qw = (st.rv .+ st.rc) ./ st.rho
+    for f in 2:nz
+        st.rc[f] / st.rho[f] > 1e-6 || continue
+        dzf = g.zc[f] - g.zc[f-1]
+        Tf = 0.5 * (T[f-1] + T[f])
+        qsf = 0.5 * (qs[f-1] + qs[f])
+        L = mc.L0 + (mc.cpv - mc.cl) * (Tf - mc.T0)
+        a = 1 + L * qsf / (p.Rd * Tf)
+        Γm = p.g * a / (p.cp + L^2 * qsf / (mc.Rv * Tf^2))
+        thf = 0.5 * (st.theta[f-1] + st.theta[f])
+        kf = 0.5 * (st.k[f-1] + st.k[f])
+        N2[f] = p.g / Tf * ((T[f] - T[f-1]) / dzf + Γm) * a -
+                p.g / (1 + 0.5 * (qw[f-1] + qw[f])) * (qw[f] - qw[f-1]) / dzf - (p.g / thf) * gamma_cg(p, thf, kf)
+    end
+    return N2
+end
+
+"""
     downdraft(p, mc, g, st, cf, pr) -> (; M, σd, qtd, qcd, wd, ΔF, ent, det, σx, qvx, qcx, src)
 
 Diagnostic steady downdraft from the cloudy cell of the strongest radiative cooling (the cloud top),
@@ -1684,7 +1755,7 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
         vd0 = cf[1].υσ * Jσ0 + cf[1].υv * Es
         S_inj = total_entropy(p, mc, g, st)
     end
-    c = closure(p, g, st)
+    c = mc.n2_sat ? closure(p, g, st; N2 = buoyancy_frequency_moist(p, mc, g, st, pr)) : closure(p, g, st)
     zero_src = zeros(nz)
     Km, Kh = c.Km, c.Kh
 
@@ -1735,12 +1806,31 @@ function mirreversible!(p::Params, mc::MoistCase, g::ZGrid, st::MZState)
     Wk[1] = vd0 * (pr[1] - ps)
     Fq = zeros(nz + 1)
     Fq[1] = Es
+    if mc.sat_drift
+        sc = [saturated_coefficients(p, mc, cfe[i], qv0[i] + qc0[i]) for i in 1:nz]
+        Ccell = drift_cloud_fraction(p, mc, prog ? [(ρ = e.ρ, ρv = e.ρv, ρc = e.ρc, E = e.E) for e in ev] :
+                                     [(ρ = st.rho[i], ρv = st.rv[i], ρc = st.rc[i], E = st.E[i]) for i in 1:nz],
+                                     cfe, st.sv)
+    end
     for f in 2:nz
         a, b = cfe[f-1], cfe[f]
         Js, jv, jc = flux(σ, σ0, f), flux(qv, qv0, f), flux(qc, qc0, f)
         Jh[f] = 0.5 * (a.T + b.T) * Js + 0.5 * (a.Δμv + b.Δμv) * jv + 0.5 * (a.Δμc + b.Δμc) * jc
-        vd = 0.5 * (a.υσ + b.υσ) * Js + 0.5 * (a.υv + b.υv) * jv + 0.5 * (a.υc + b.υc) * jc
-        Wk[f] = vd * (pr[f] - pr[f-1])
+        υσ, υv, υc = 0.5 * (a.υσ + b.υσ), 0.5 * (a.υv + b.υv), 0.5 * (a.υc + b.υc)
+        vd = υσ * Js + υv * jv + υc * jc
+        δp = pr[f] - pr[f-1]
+        if mc.sat_drift && min(Ccell[f-1], Ccell[f]) > 0
+            vs = 0.5 * (sc[f-1].υσ + sc[f].υσ) * Js + 0.5 * (sc[f-1].υq + sc[f].υq) * (jv + jc)
+            Da = 0.5 * (st.k[f-1] + st.k[f]) / max(0.5 * (st.eps[f-1] + st.eps[f]), p.eps_min) / mc.tau_c
+            φ = min(Ccell[f-1], Ccell[f]) * Da / (1 + Da)
+            gain = -(vs - vd) * δp                     # extra work to the TKE for φ = 1 [W/m²]
+            if gain > 0                                # limiter: at most the frozen entropy production × T
+                TΠ = -(Js * (b.T - a.T - υσ * δp) + jv * (b.Δμv - a.Δμv - υv * δp) + jc * (b.Δμc - a.Δμc - υc * δp))
+                φ = min(φ, max(TΠ, 0.0) / gain)
+            end
+            vd += φ * (vs - vd)
+        end
+        Wk[f] = vd * δp
         Fq[f] = jv + jc
     end
     Pb = zeros(nz)

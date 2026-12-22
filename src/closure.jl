@@ -19,14 +19,15 @@ end
 """
     closure(p, g, st) -> (; Km, Kh, Kk, Ke, lm, Ri, N2)
 
-Kinematic diffusivities at the faces and the length scale at the layer centres.
+Kinematic diffusivities at the faces and the length scale at the layer centres. `N2` (default
+[`buoyancy_frequency`](@ref)) is the squared buoyancy frequency at the faces.
 
 * `:keps`: `ν_t = C_μ k²/ε`, `K_m = ν_t`, `K_h = ν_t/Pr_t`, `K_k = ν_t/σ_k`, `K_ε = ν_t/σ_ε`;
   `lm = C_μ^{3/4} k^{3/2}/ε`.
 * `:mixing_length`: `l = min(l_Blackadar, c_b √k/N)`, `K_m = c_k l √k f_stab(Ri)`, `K_h = c_h K_m`,
   `K_k = c_e K_m`; dissipation `ε = c_ε k^{3/2}/lm`.
 """
-function closure(p::Params, g::ColumnGrid, st::ColumnState)
+function closure(p::Params, g::ColumnGrid, st::ColumnState; N2 = buoyancy_frequency(p, g, st))
     nz = g.nz
     Km = zeros(nz + 1)
     Kh = zeros(nz + 1)
@@ -34,7 +35,6 @@ function closure(p::Params, g::ColumnGrid, st::ColumnState)
     Ke = zeros(nz + 1)
     Ri = zeros(nz + 1)
     lm = zeros(nz)
-    N2 = buoyancy_frequency(p, g, st)
     for f in 2:nz
         dzf = g.zc[f] - g.zc[f-1]
         S2 = ((st.u[f] - st.u[f-1])^2 + (st.v[f] - st.v[f-1])^2) / dzf^2

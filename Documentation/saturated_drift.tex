@@ -1,0 +1,244 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{microtype}
+\usepackage{hyperref}
+
+\geometry{margin=2.4cm}
+\hypersetup{colorlinks=true, linkcolor=blue!60!black, citecolor=blue!60!black, urlcolor=blue!60!black}
+
+\newtheorem{proposition}{Proposition}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+\title{\textbf{Saturated drift work of the eddy diffusion in the moist column}}
+\author{}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The moist column diffuses $\sigma$, $q_v$ and $q_c$ separately and couples them to the TKE through the
+pressure work of the turbulent drift with frozen-composition coefficients. Condensation follows as a
+Fischer--Burmeister relaxation. In a stratocumulus layer the frozen drift work is negative, so the eddy
+diffusion takes TKE out of the cloud instead of producing it. This note derives the saturated
+(phase-equilibrium) drift work for the same fluxes, shows that energy stays exact, and gives the entropy
+production: it equals the frozen one minus the additional TKE production over $T$, which on the
+saturated manifold is the equilibrium entropy production of \cite{GenericNote} and therefore
+non-negative. Off the manifold a correction of first order in the condensation affinity appears; a face
+limiter makes non-negativity hold in every case. DYCOMS-II RF01 numbers show the size of the effect.
+\end{abstract}
+
+\section{The present scheme}
+
+The eddy diffusion of the moist column \cite[Sect.~Turbulent mixing]{Gabls1Doc} diffuses
+$\phi = (\sigma, q_v, q_c)$ with one diffusivity $K_s$, which gives the face fluxes
+$\mathbf J = (J_\sigma, j_v, j_c) = -\rho K_s\nabla\phi$. With the frozen-composition coefficients
+\begin{equation}
+\upsilon^{\rm fr}_\sigma = \frac{\upsilon}{c_{pm}}, \qquad
+\upsilon^{\rm fr}_v = \frac{(R_v - R_d)T}{p} - (\sigma_v - \sigma_d)\,\upsilon^{\rm fr}_\sigma, \qquad
+\upsilon^{\rm fr}_c = -\frac{R_dT}{p} - (\sigma_l - \sigma_d)\,\upsilon^{\rm fr}_\sigma ,
+\end{equation}
+the enthalpy flux and the drift velocity are
+\begin{equation}
+J_h = TJ_\sigma + \Delta\mu_v\,j_v + \Delta\mu_c\,j_c, \qquad
+v^{\rm fr}_d = \upsilon^{\rm fr}_\sigma J_\sigma + \upsilon^{\rm fr}_v j_v + \upsilon^{\rm fr}_c j_c ,
+\end{equation}
+the internal energy receives $-\nabla\cdot J_h + v_d\cdot\nabla p$ and the TKE $P_b = -v_d\cdot\nabla p/\rho$
+(per unit mass). The frozen enthalpy $h(\sigma, q_v, q_c, p)$ has $\mathrm dh = T\,\mathrm d\sigma +
+\upsilon\,\mathrm dp + \Delta\mu_v\,\mathrm dq_v + \Delta\mu_c\,\mathrm dq_c$, its Hessian $\mathbb H_{\rm fr}$ in $\phi$ at
+fixed $p$ is positive definite, and $\upsilon^{\rm fr} = \partial_p\nabla_\phi h$. The force cancellation of
+\cite[Sect.~7.6.4]{GenericNote} then gives
+\begin{equation}
+\pi_{\rm fr} = -\frac1T\,\mathbf J\cdot\big(\nabla T - \upsilon^{\rm fr}_\sigma\nabla p,\
+\nabla\Delta\mu_v - \upsilon^{\rm fr}_v\nabla p,\ \nabla\Delta\mu_c - \upsilon^{\rm fr}_c\nabla p\big)
+= \frac{\rho K_s}{T}\,\nabla\phi\cdot\mathbb H_{\rm fr}\nabla\phi \;\ge\; 0 .
+\label{eq:pifr}
+\end{equation}
+
+In this description a turbulent displacement does not condense: the parcel keeps its $q_v$, $q_c$, and
+the latent heating of a rising saturated parcel appears only afterwards, in the cell mean, as the
+Fischer--Burmeister relaxation at constant $E$. That heating goes into internal energy, not into TKE.
+The in-cloud enhancement of the buoyancy flux (the water coefficient $\approx 3\theta$ instead of
+$0.6\theta$ \cite[Sect.~7.6.9]{GenericNote}, \cite{CuijpersDuynkerke1993}) is therefore missing.
+
+\paragraph{Time scales.} The relaxation time is $\tau_c = 10$\,s. In the DYCOMS cloud layer the turbulent
+time scale is $\tau_t = k/\varepsilon \approx 900$--$1300$\,s (hour 2, below), so the Damköhler number
+$\mathrm{Da} = \tau_t/\tau_c \approx 100$. Eddies in the cloud are in phase equilibrium to a good
+approximation, and the drift should be that of saturated parcels.
+
+\section{Saturated drift}
+
+\paragraph{Equilibrium coefficients.} On the saturated manifold ($\mu_v = \mu_l$) the state is
+$(\sigma, q_t, p)$ with $\mathrm dh = T\,\mathrm d\sigma + \upsilon\,\mathrm dp + \Delta\mu_w\,\mathrm dq_t$,
+$\Delta\mu_w = \Delta\mu_c$. The exact Rankine--Kirchhoff coefficients are
+\cite[eq.~(sat\_coeff)]{GenericNote}
+\begin{equation}
+\upsilon^{\rm s}_\sigma = \frac{\upsilon}{c_*}\Big(1 + \frac{L_vr_s}{R_dT}\Big), \qquad
+\upsilon^{\rm s}_q = -\frac{R_dT}{p_d} - a_s\,\upsilon^{\rm s}_\sigma, \qquad
+a_s = \sigma_l - \sigma_d - r_s\frac{L_v}{T},
+\label{eq:satcoeff}
+\end{equation}
+with $c_* = c_p^{\rm mix} + q_v(p/p_d)L_v^2/(R_vT^2)$, $p_d = p - e_s$, $r_s = \varepsilon_Re_s/p_d$, and the
+Hessian $\mathbb H_s$ of rank one (made positive definite by the configurational entropy of the
+condensate, \cite[eq.~(deltac)]{GenericNote}).
+
+\paragraph{Proposal.} Keep the fluxes $\mathbf J$ and $J_h$ of the frozen scheme and replace only the drift:
+\begin{equation}
+v_d = v^{\rm fr}_d + \varphi\,\big(v^{\rm s}_d - v^{\rm fr}_d\big), \qquad
+v^{\rm s}_d = \upsilon^{\rm s}_\sigma J_\sigma + \upsilon^{\rm s}_q\,(j_v + j_c), \qquad 0 \le \varphi \le 1 ,
+\label{eq:vd}
+\end{equation}
+so that $P_b = P_b^{\rm fr} + \varphi\,\Delta P_b$ with $\Delta P_b = -(v^{\rm s}_d - v^{\rm fr}_d)\cdot\nabla p/\rho$.
+The weight $\varphi$ is the fraction of the face in phase equilibrium: the cloud fraction of the subgrid
+scheme (as in the partial-cloudiness paragraph of \cite[Sect.~7.6.9]{GenericNote}), times
+$\mathrm{Da}/(1 + \mathrm{Da})$, and limited by \eqref{eq:limiter} below. Since $j_v + j_c = j_t$ and
+$\Delta\mu_v = \Delta\mu_c$ at saturation, $J_h$ is also the equilibrium enthalpy flux; only the split of the
+face energy between internal energy and TKE changes.
+
+\paragraph{Energy.} The internal energy receives $+v_d\cdot\nabla p$ and the TKE $-v_d\cdot\nabla p$ with the
+same face quantity, for any $v_d$. Energy conservation is exact, discretely as well (the face work
+$v_d\,\delta p$ is split half to each cell, as now).
+
+\section{Entropy production}
+
+\begin{proposition}
+For any state, the entropy production of the eddy diffusion with the drift \eqref{eq:vd} is
+\begin{equation}
+\pi = \pi_{\rm fr} - \frac{\rho\,\varphi\,\Delta P_b}{T} .
+\label{eq:identity}
+\end{equation}
+\end{proposition}
+
+\begin{proof}
+From the Gibbs relation at fixed $\rho$, as in \cite[Sect.~7.6.6]{GenericNote}, the thermal entropy
+changes by $-\nabla\cdot J_\sigma + \pi$ with
+$\pi = -\frac1T\big[J_\sigma\cdot(\nabla T - \upsilon_{D,\sigma}\nabla p) + j_v\cdot(\nabla\Delta\mu_v - \upsilon_{D,v}\nabla p)
++ j_c\cdot(\nabla\Delta\mu_c - \upsilon_{D,c}\nabla p)\big]$, where $\upsilon_D$ are the coefficients used
+in $v_d$; the TKE entropy $P_b/\Theta$ is $O(1/\Theta)$ and dropped. Subtracting \eqref{eq:pifr} leaves
+$\frac1T(v_d - v^{\rm fr}_d)\cdot\nabla p = -\rho\varphi\Delta P_b/T$.
+\end{proof}
+
+The extra TKE is paid from the entropy production of the frozen mixing. That production contains the
+free energy of the supersaturation created by mixing saturated parcels along a moist adiabat; the frozen
+scheme dissipates it, and the equilibrium eddy turns part of it into buoyancy work.
+
+\begin{proposition}
+On the saturated manifold ($A := \mu_v - \mu_l = 0$ at all levels) and with $\varphi = 1$,
+\begin{equation}
+\pi = \pi_{\rm eq} = \frac{\rho K_s}{T}\,\nabla\psi\cdot\mathbb H_s\nabla\psi \;\ge\; 0, \qquad \psi = (\sigma, q_t) .
+\end{equation}
+Off the manifold,
+\begin{equation}
+\pi = -\frac1T\Big[J_\sigma\cdot(\nabla T - \upsilon^{\rm s}_\sigma\nabla p) + j_t\cdot(\nabla\Delta\mu_c - \upsilon^{\rm s}_q\nabla p)\Big]
+ - \frac{j_v\cdot\nabla A}{T},
+\label{eq:offmanifold}
+\end{equation}
+where the bracket differs from its equilibrium value by terms of first order in $A$.
+\end{proposition}
+
+\begin{proof}
+With $q_c = q_t - q_v$ the frozen Gibbs relation reads $\mathrm dh = T\,\mathrm d\sigma + \upsilon\,\mathrm dp +
+\Delta\mu_c\,\mathrm dq_t + A\,\mathrm dq_v$. Inserting $\upsilon_D = (\upsilon^{\rm s}_\sigma, \upsilon^{\rm s}_q, \upsilon^{\rm s}_q)$ in the
+expression of the previous proof and regrouping $j_v\nabla\Delta\mu_v + j_c\nabla\Delta\mu_c = j_t\nabla\Delta\mu_c +
+j_v\nabla A$ gives \eqref{eq:offmanifold}. On the manifold $A \equiv 0$, and $T$, $\Delta\mu_c$ are the
+equilibrium functions of $(\sigma, q_t, p)$, whose $p$-derivatives are $\upsilon^{\rm s}$ and whose
+$\psi$-Hessian is $\mathbb H_s$; the bracket is then $-\rho K_s\nabla\psi\cdot\mathbb H_s\nabla\psi$, the
+equilibrium production of \cite[Sect.~7.6.7]{GenericNote}.
+\end{proof}
+
+The relaxation keeps $A = R_vT\ln(e/e_s)$ small in the cloud ($\tau_c = 10$\,s), but not in cells that
+contain only subgrid condensate while the mean is unsaturated (cloud base, cloud edges). There the
+saturated coefficients do not describe the mean state, and $\pi$ can become negative (the 560\,m face
+in Table~\ref{tab:dycoms}). Two safeguards:
+\begin{itemize}
+\item the cloud-fraction weight in $\varphi$, so that only the saturated part of a face uses
+\eqref{eq:satcoeff};
+\item a face limiter that makes \eqref{eq:identity} non-negative for every state,
+\begin{equation}
+\varphi\,\Delta P_b \le \frac{T\,\pi_{\rm fr}}{\rho} \qquad (\text{only needed for } \Delta P_b > 0).
+\label{eq:limiter}
+\end{equation}
+\end{itemize}
+For $\Delta P_b < 0$ the change only raises $\pi$. With the limiter the step conserves energy exactly and
+produces entropy at every face, whatever the departure from equilibrium; this is the same kind of
+bounded transfer as the fraction $c_{pk}$ of the plume work.
+
+\begin{remark}[Not a bracket in the frozen variables]
+Inserting $\upsilon^{\rm s}$ into the maps $\mathcal D_\sigma$, $\mathcal D_q$ of \cite[Sect.~7.6.2]{GenericNote}
+with the frozen state would keep $M = \mathcal D^*\mathbb W\mathcal D$ positive semidefinite and degenerate,
+but the pressure parts of the forces would no longer cancel. With $\mathbb W = (\rho K_s/T)\mathbb H_{\rm fr}^{-1}$
+the fluxes would gain a gravitational term $\rho g\,\mathbb H_{\rm fr}^{-1}(\upsilon^{\rm s} - \upsilon^{\rm fr})$ that is not
+small: in the $\sigma$ channel about $0.5\,g/T \approx 0.017$\,J/(kg\,K\,m), against
+$\partial_z\sigma \approx -0.027$\,J/(kg\,K\,m) in the DYCOMS cloud. The proposal instead keeps the frozen
+fluxes, i.e.\ it is the equilibrium bracket of \cite{GenericNote} carried over to the nearly equilibrated
+frozen state: exact on the manifold, with \eqref{eq:identity} and \eqref{eq:limiter} controlling the
+departure.
+\end{remark}
+
+\section{DYCOMS-II RF01, hour 2}
+
+Table~\ref{tab:dycoms} evaluates the face quantities explicitly on the state after 2\,h
+(\texttt{:clima\_prog}, $a_s = 0.05$, $c_\varepsilon = 0.2$, $\alpha_d = 5$, $\Delta z = 10$\,m), with $\varphi = 1$ at faces
+whose two cells are cloudy and $\varphi = 0$ elsewhere, and without the limiter.
+\begin{table}[ht]
+\centering
+\caption{Face values per unit mass [m$^2$/s$^3$]: frozen and saturated drift work, the difference, the
+frozen and new entropy production times $T/\rho$, and the dissipation. $K_h$ in m$^2$/s.}
+\label{tab:dycoms}
+\small
+\begin{tabular}{rrrrrrrr}
+\toprule
+$z_f$ [m] & $K_h$ & $P_b^{\rm fr}$ & $P_b^{\rm s}$ & $\Delta P_b$ & $T\pi_{\rm fr}/\rho$ & $T\pi/\rho$ & $\varepsilon$ \\
+\midrule
+510 & 15.8 & $-2.3\cdot10^{-5}$ & $-2.3\cdot10^{-5}$ & 0 & $8.8\cdot10^{-6}$ & $8.8\cdot10^{-6}$ & $1.0\cdot10^{-4}$ \\
+560 & 6.0 & $-1.6\cdot10^{-4}$ & $7.2\cdot10^{-5}$ & $2.4\cdot10^{-4}$ & $7.8\cdot10^{-5}$ & $\mathbf{-1.6\cdot10^{-4}}$ & $1.1\cdot10^{-4}$ \\
+610 & 1.9 & $-1.2\cdot10^{-4}$ & $1.4\cdot10^{-4}$ & $2.6\cdot10^{-4}$ & $3.4\cdot10^{-4}$ & $7.9\cdot10^{-5}$ & $6.4\cdot10^{-5}$ \\
+660 & 3.4 & $-7.8\cdot10^{-5}$ & $3.7\cdot10^{-4}$ & $4.5\cdot10^{-4}$ & $7.1\cdot10^{-4}$ & $2.6\cdot10^{-4}$ & $4.2\cdot10^{-5}$ \\
+710 & 4.9 & $-6.1\cdot10^{-5}$ & $5.8\cdot10^{-4}$ & $6.4\cdot10^{-4}$ & $1.1\cdot10^{-3}$ & $4.1\cdot10^{-4}$ & $3.4\cdot10^{-5}$ \\
+760 & 5.3 & $-3.2\cdot10^{-5}$ & $6.5\cdot10^{-4}$ & $6.8\cdot10^{-4}$ & $1.1\cdot10^{-3}$ & $4.5\cdot10^{-4}$ & $3.6\cdot10^{-5}$ \\
+800 & 3.6 & $1.9\cdot10^{-5}$ & $4.6\cdot10^{-4}$ & $4.4\cdot10^{-4}$ & $7.9\cdot10^{-4}$ & $3.5\cdot10^{-4}$ & $4.4\cdot10^{-5}$ \\
+820 & 1.3 & $-3.0\cdot10^{-5}$ & $1.4\cdot10^{-4}$ & $1.7\cdot10^{-4}$ & $2.9\cdot10^{-4}$ & $1.3\cdot10^{-4}$ & $5.7\cdot10^{-5}$ \\
+830 & 0.17 & $-5.5\cdot10^{-5}$ & $-1.7\cdot10^{-5}$ & $3.8\cdot10^{-5}$ & $6.6\cdot10^{-5}$ & $2.8\cdot10^{-5}$ & $1.6\cdot10^{-4}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+\begin{itemize}
+\item In the cloud the frozen drift work is negative: the eddy diffusion removes TKE from the cloud
+layer. With the saturated coefficients it is $+1.4$ to $+6.5\cdot10^{-4}$\,m$^2$/s$^3$, up to 18 times
+the dissipation, with the same fluxes. This is the missing source of cloud-layer TKE found in the
+DYCOMS runs ($k \approx 0.01$--$0.04$\,m$^2$/s$^2$ in the cloud).
+\item In the fully cloudy faces $T\pi/\rho$ stays positive, at 25--45\,\% of the frozen value: the limiter
+\eqref{eq:limiter} would not act there.
+\item At the 560\,m face (cells with subgrid condensate only) $\pi < 0$: this is the off-manifold case,
+handled by the cloud-fraction weight and the limiter.
+\end{itemize}
+The table is diagnostic only (fluxes of the present $K_h$); with the new source $k$ and $K_h$ in the cloud
+will grow, and the closure should then also use the saturated $N^2$ (option \texttt{n2\_sat}), consistent
+with equilibrium eddies.
+
+\section{Implementation}
+
+In the eddy-diffusion part of \texttt{mzstep!}, per face: the frozen $v_d$ as now; $v^{\rm s}_d$ from
+\eqref{eq:satcoeff} with the cell means of the coefficients; $\varphi$ from the cloud fraction and
+$\mathrm{Da} = (k/\varepsilon)/\tau_c$; the limiter \eqref{eq:limiter} with $\pi_{\rm fr}$ of the face; then
+$W_k = v_d\,\delta p$ as now. A switch (default off) keeps the present results. Checks: energy residual,
+the recorded $\min\Pi_{\rm ed} \ge 0$, then DYCOMS with $\chi_d$ and BOMEX.
+
+\begin{thebibliography}{9}
+\bibitem{GenericNote} \emph{Thermodynamic Derivation of Turbulent Kinetic Energy Models in the GENERIC
+Formalism}, \texttt{generic\_tke\_compressible\_atmosphere.tex} (this directory).
+\bibitem{Gabls1Doc} \emph{An Energy-Consistent Compressible Single-Column TKE Model for the GABLS1 Stable Boundary Layer}, \texttt{gabls1\_scm.tex} (this directory), section on the moist
+column.
+\bibitem{CuijpersDuynkerke1993} J.\,W.\,M. Cuijpers and P.\,G. Duynkerke, Large eddy simulation of trade wind
+cumulus clouds, \emph{J. Atmos. Sci.} 50 (1993) 3894--3908.
+\end{thebibliography}
+
+\end{document}
